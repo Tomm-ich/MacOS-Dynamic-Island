@@ -9,12 +9,13 @@
 - [Terminal](#terminal)
 - [Settings](#settings)
 - [Troubleshooting](#troubleshooting)
+- [Updating](#updating)
 - [Your files, and uninstalling](#your-files-and-uninstalling)
 - [For developers](#for-developers)
 
 ## Your first five minutes
 
-1. **Build and open the app.** See [Install](../README.md#install). A short welcome appears at the notch.
+1. **Install and open the app.** See [Install](../README.md#install). A short welcome appears at the notch.
 2. **Open the island.** Move the pointer to the notch, then press and hold. You see the overview, with timers and your battery.
 3. **Write a note.** Press ⌃⌥K, type something and press Return. The island closes and you are back where you were.
 4. **Play a song** in Spotify or Apple Music. macOS asks whether Eiland may control the player. Allow it to get the artwork and working buttons.
@@ -94,13 +95,13 @@ Alerts wait while the island is open.
 
 ## Terminal
 
-Put the `eiland` command in your path once. Run this from the project folder, then open a new Terminal window:
+Put the `eiland` command in your path once. Run this, then open a new Terminal window:
 
 ```bash
-mkdir -p ~/.local/bin && ln -sf "$PWD/dist/Eiland.app/Contents/Helpers/eiland" ~/.local/bin/eiland && echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
+mkdir -p ~/.local/bin && ln -sf /Applications/Eiland.app/Contents/Helpers/eiland ~/.local/bin/eiland && echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 ```
 
-Did you move the app to Applications? Then link to `/Applications/Eiland.app/Contents/Helpers/eiland` instead.
+Is your app in another place than Applications? Then change that part of the line.
 
 ### Follow a command
 
@@ -164,6 +165,8 @@ Eiland follows **Reduce motion** and **Increase contrast** in System Settings > 
 
 ## Troubleshooting
 
+**macOS does not want to open Eiland.** Click **Done**, go to **System Settings** > **Privacy & Security**, scroll down and click **Open Anyway**. The button shows up only after you tried to open Eiland.
+
 **I do not see anything.** At rest the island hides behind the notch. Right-click the notch: if a menu opens, Eiland is running.
 
 **The music buttons do nothing, or there is no artwork.** Allow Eiland in **System Settings** > **Privacy & Security** > **Automation**.
@@ -176,9 +179,13 @@ Eiland follows **Reduce motion** and **Increase contrast** in System Settings > 
 
 **`eiland: command not found`.** Open a new Terminal window, or repeat the step under [Terminal](#terminal).
 
-**macOS asks for permission again after a rebuild.** Without a certificate, each build is a new app to macOS. With an Apple Development certificate in your keychain, the build script uses it and the permission stays.
+**macOS asks for permission again after an update.** Without a paid certificate, each version is a new app to macOS. If you build Eiland yourself with an Apple Development certificate in your keychain, the permission stays.
 
 **The notepad says it cannot save.** Your disk may be full. What you typed stays in the field until saving works.
+
+## Updating
+
+Choose **Quit Eiland** in the menu, download the new version from the [releases page](https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases) and replace the app in Applications. Your notes and settings stay. macOS checks the new version again, as it did the first time.
 
 ## Your files, and uninstalling
 
@@ -189,7 +196,7 @@ Eiland follows **Reduce motion** and **Increase contrast** in System Settings > 
 
 If the notes file is ever damaged, Eiland sets it aside as `notes-damaged-….json` instead of overwriting it.
 
-Eiland sends nothing. It fetches one thing from the internet: album artwork, from the address Spotify provides.
+Eiland sends nothing. It fetches one thing from the internet: album artwork, from the address Spotify provides. It does not look for updates.
 
 To uninstall, turn off **Open at Login**, choose **Quit Eiland**, and move the app to the Trash. To remove your notes as well, delete the `Eiland` folder above.
 
@@ -202,7 +209,7 @@ To uninstall, turn off **Open at Login**, choose **Quit Eiland**, and move the a
 | `Sources/Eiland/Services` | Music, audio, power, privacy, notepad and the command server |
 | `Sources/Eiland/Views` | SwiftUI views |
 | `Sources/EilandCLI` | The `eiland` command |
-| `scripts` | Builds the app bundle and its icon |
+| `scripts` | Builds the app bundle, its icon and the downloads |
 
 Run the unit tests:
 
@@ -222,5 +229,7 @@ swift build && mkdir -p .build/pictures && .build/debug/Eiland --selftest .build
 | `EILAND_FOLDER=<folder>` | Runs a separate copy with its own notes, next to the real one |
 | `EILAND_LANGUAGE=en` or `nl` | Overrides the language |
 | `EILAND_IDENTITY=-` | Makes the build script sign without a certificate |
+
+To make a release, raise `VERSION` and `BUILD` in `scripts/build-app.sh`, update `.github/release-notes.md`, and push a tag such as `v1.2`. GitHub tests the code, builds the app for Apple Silicon and Intel, and publishes it.
 
 Every text in the app is written as `tr("English", "Nederlands")`, so both languages stay together.

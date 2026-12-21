@@ -17,15 +17,35 @@ Music, timers, terminal commands and system alerts live around the notch. Drag a
 
 ## Install
 
-You need macOS 14.4 or later, Apple Silicon, and the Command Line Tools (`xcode-select --install`).
+**[Download Eiland.dmg](https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest/download/Eiland.dmg)** for macOS 14.4 or later, on Apple Silicon or Intel.
+
+1. Open the file and drag Eiland to Applications.
+2. Open Eiland. macOS says that it could not verify the app. Click **Done**.
+3. Go to **System Settings** > **Privacy & Security**, scroll down and click **Open Anyway**.
+
+You do this once. macOS asks because Eiland is not notarized by Apple, which takes a paid developer account. GitHub builds every release from the source code you see here.
+
+Eiland has no Dock icon. Right-click the island for all options.
+
+<details>
+<summary>Install from Terminal</summary>
+
+```bash
+curl -fL https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest/download/Eiland.zip -o /tmp/Eiland.zip && ditto -xk /tmp/Eiland.zip /Applications && open /Applications/Eiland.app
+```
+
+macOS does not show that warning for files downloaded this way, so you skip steps 2 and 3. Only do this if you trust this project.
+</details>
+
+<details>
+<summary>Build it yourself</summary>
+
+You need the Command Line Tools (`xcode-select --install`). Building takes about a minute.
 
 ```bash
 git clone https://github.com/Tomm-ich/MacOS-Dynamic-Island.git && cd MacOS-Dynamic-Island && ./scripts/build-app.sh && open dist/Eiland.app
 ```
-
-Building takes about a minute. An app you build yourself opens without a security warning. To keep it, drag `dist/Eiland.app` to your Applications folder.
-
-Eiland has no Dock icon. Right-click the island for all options.
+</details>
 
 ## The essentials
 

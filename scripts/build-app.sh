@@ -1,17 +1,24 @@
 #!/bin/bash
-# Builds dist/Eiland.app for Apple Silicon.
+# Builds dist/Eiland.app for this Mac. EILAND_ARCHS="arm64 x86_64" makes one app for every Mac.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-swift build -c release --arch arm64
-BIN="$(swift build -c release --arch arm64 --show-bin-path)"
+VERSION=1.1
+BUILD=2
 # Sign outside Documents: iCloud adds file attributes there that codesign refuses.
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 APP="$STAGE/Eiland.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources"
-cp "$BIN/Eiland" "$APP/Contents/MacOS/Eiland"
+# One architecture at a time: both at once needs all of Xcode instead of the Command Line Tools.
+for ARCH in ${EILAND_ARCHS:-$(uname -m)}; do
+  swift build -c release --arch "$ARCH"
+  BIN="$(swift build -c release --arch "$ARCH" --show-bin-path)"
+  mkdir "$STAGE/$ARCH"
+  cp "$BIN/Eiland" "$BIN/EilandCLI" "$STAGE/$ARCH/"
+done
+lipo -create "$STAGE"/*/Eiland -output "$APP/Contents/MacOS/Eiland"
 # In its own folder: 'Eiland' and 'eiland' are the same file name on a Mac.
-cp "$BIN/EilandCLI" "$APP/Contents/Helpers/eiland"
+lipo -create "$STAGE"/*/EilandCLI -output "$APP/Contents/Helpers/eiland"
 # The debug symbols contain the folder names of whoever built it.
 strip -S "$APP/Contents/MacOS/Eiland" "$APP/Contents/Helpers/eiland"
 swift scripts/icon.swift "$STAGE/AppIcon.iconset"
@@ -25,8 +32,8 @@ cat > "$APP/Contents/Info.plist" <<P
   <key>CFBundleExecutable</key><string>Eiland</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.1</string>
-  <key>CFBundleVersion</key><string>2</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$BUILD</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>nl</string></array>
   <key>LSMinimumSystemVersion</key><string>14.4</string>
