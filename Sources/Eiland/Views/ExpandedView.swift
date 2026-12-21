@@ -9,7 +9,7 @@ struct ExpandedView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Left and right of the notch there is room for three buttons each.
+            Color.clear.frame(height: geometry.shoulder)
             HStack(spacing: 2) {
                 ForEach(model.pages.filter { if case .activity = $0 { true } else { false } }, id: \.self, content: tab)
                 Spacer()
@@ -22,7 +22,8 @@ struct ExpandedView: View {
                 .accessibilityLabel(tr("Options", "Opties"))
             }
             .padding(.horizontal, 14)
-            .frame(height: model.metrics.height)
+            .padding(.top, 8)
+            .frame(height: IslandModel.tabsHeight)
 
             Group {
                 switch page {
@@ -40,13 +41,13 @@ struct ExpandedView: View {
         .background { if page == .activity(IslandModel.musicID) { glow } }
     }
 
-    /// The colour of the artwork shines softly through. It fades out towards the notch, where only pure black blends in.
+    /// The colour of the artwork shines softly through. It fades out towards the neck, where only pure black blends in.
     private var glow: some View {
         RadialGradient(colors: [model.music.tint.opacity(0.34), model.music.tint.opacity(0.1), .clear],
                        center: UnitPoint(x: 0.13, y: 0.45), startRadius: 0, endRadius: 230)
             .mask {
                 VStack(spacing: 0) {
-                    Color.clear.frame(height: model.metrics.height)
+                    Color.clear.frame(height: geometry.shoulder)
                     LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 24)
                     Rectangle()
                 }

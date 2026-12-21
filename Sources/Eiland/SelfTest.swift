@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import CoreAudio
 import EilandCore
 
 /// Debug builds only: `Eiland --selftest <folder>` plays through every state with real mouse events sent to
@@ -18,9 +19,10 @@ final class SelfTest {
     private var at = CGPoint(x: -400, y: 250)
     private var down = false
     private var failures = 0
-    /// The parts do not depend on each other, so `--selftest <folder> 1` to `4` can run side by side.
-    /// 5 only makes pictures of the notepad.
-    private let part = CommandLine.arguments.last.flatMap(Int.init)
+    /// The parts do not depend on each other, so `--selftest <folder> 1` to `4` can run side by side. Only part 1
+    /// opens a menu, and macOS shows one menu at a time, so do not run that part twice at once.
+    /// 5 only makes pictures of the notepad, 6 is about the menu bar icons and downloads.
+    private let part = CommandLine.arguments.compactMap(Int.init).first
     private var count = 0
 
     init(model: IslandModel, controller: IslandController, folder: URL) {
@@ -34,6 +36,8 @@ final class SelfTest {
         controller.mouseIsDown = { self.down }
         controller.ignoresOthers = true
         model.muted = true
+        // Room enough for everything; part 6 is about less.
+        model.firstIcon = model.metrics.width / 2 + 140
         Task { [self] in
             await wait(0.5)
             if part == nil || part == 1 { await alertsAndPointer() }
@@ -41,6 +45,7 @@ final class SelfTest {
             if part == nil || part == 3 { await tasksAndTimer() }
             if part == nil || part == 4 { await notepad() }
             if part == 5 { await notepadPictures() }
+            if part == nil || part == 6 { await besideTheIcons() }
             print(failures == 0 ? "SELF TEST PASSED" : "SELF TEST: \(failures) FAILED")
             exit(failures == 0 ? 0 : 1)
         }
@@ -54,8 +59,10 @@ final class SelfTest {
         at = CGPoint(x: x, y: y)
         controller.trackPointer()
     }
-    /// Height of the round buttons in an open island.
-    private var buttons: CGFloat { model.metrics.topInset + model.metrics.height + 34 }
+    /// Where the content of an open island starts, below the menu bar.
+    private var top: CGFloat { model.metrics.barHeight + IslandGeometry.gap }
+    /// The same, below the row with tabs.
+    private var row: CGFloat { top + IslandModel.tabsHeight }
     private func away() { move(-400, 250) }
     private func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
 
@@ -96,6 +103,8 @@ final class SelfTest {
     private func snap(_ name: String, settle: Double = 0.9) async {
         await wait(settle)
         guard let layer = controller.panel.contentView?.layer else { return }
+        let covered = overIcons(layer)
+        check(covered == 0, "icons stay clear: \(name)" + (covered > 0 ? " (\(covered) pixels)" : ""))
         // The presentation layer is what is on screen right now, animations included.
         let size = layer.bounds.size, scale: CGFloat = 2
         guard let context = CGContext(data: nil, width: Int(size.width * scale), height: Int(size.height * scale),
@@ -106,7 +115,13 @@ final class SelfTest {
         context.setFillColor(NSColor.systemTeal.cgColor)
         context.fill(CGRect(origin: .zero, size: size))
         context.setFillColor(NSColor(white: 1, alpha: 0.4).cgColor)
-        context.fill(CGRect(x: 0, y: size.height - 32, width: size.width, height: 32))
+        let bar = model.metrics.barHeight
+        context.fill(CGRect(x: 0, y: size.height - bar, width: size.width, height: bar))
+        // Stand-ins for the icons of other apps.
+        context.setFillColor(NSColor(white: 0, alpha: 0.6).cgColor)
+        for x in stride(from: size.width / 2 + model.firstIcon + 9, to: size.width - 18, by: 36) {
+            context.fillEllipse(in: CGRect(x: x, y: size.height - bar / 2 - 8, width: 16, height: 16))
+        }
         if layer.contentsAreFlipped() {
             context.translateBy(x: 0, y: size.height)
             context.scaleBy(x: 1, y: -1)
@@ -116,6 +131,40 @@ final class SelfTest {
         guard let image = context.makeImage(),
               let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return }
         try? png.write(to: folder.appendingPathComponent("\(part ?? 0)-\(count)-\(name).png"))
+    }
+
+    /// Looks at every frame of an animation, because on the way from one shape to the next the island must stay off the icons too.
+    private func film(_ name: String, seconds: Double = 0.6, _ action: () -> Void) async {
+        guard let layer = controller.panel.contentView?.layer else { return }
+        action()
+        let start = Date()
+        var frames = 0, worst = 0
+        while Date().timeIntervalSince(start) < seconds {
+            await wait(0.008)
+            worst = max(worst, overIcons(layer))
+            frames += 1
+        }
+        check(worst == 0 && frames > 8, "icons stay clear while moving: \(name), \(frames) frames" + (worst > 0 ? " (\(worst) pixels)" : ""))
+    }
+
+    /// Nothing of the island may lie over or under the icons, however it looks. Returns the number of pixels that do.
+    private func overIcons(_ layer: CALayer) -> Int {
+        let bar = model.metrics.barHeight, start = layer.bounds.width / 2 + model.firstIcon
+        guard start < layer.bounds.width else { return 0 }
+        let width = Int(layer.bounds.width - start), height = Int(bar)
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        guard let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return 0 }
+        if layer.contentsAreFlipped() {
+            context.translateBy(x: 0, y: bar)
+            context.scaleBy(x: 1, y: -1)
+            context.translateBy(x: -start, y: 0)
+        } else {
+            context.translateBy(x: -start, y: bar - layer.bounds.height)
+        }
+        (layer.presentation() ?? layer).render(in: context)
+        return stride(from: 3, to: pixels.count, by: 4).filter { pixels[$0] > 12 }.count
     }
 
     private func key(_ characters: String, code: UInt16 = 0) {
@@ -162,6 +211,7 @@ final class SelfTest {
         await press(0, 10)
         check(model.page == .home, "a click at rest opens the overview")
         await snap("overview")
+        move(0, top + 15)
         // From the run loop, like a real event: a menu opened inside a task would block all other tasks.
         RunLoop.main.perform { MainActor.assumeIsolated { self.send(.rightMouseDown) } }
         await wait(0.4)
@@ -172,8 +222,16 @@ final class SelfTest {
         controller.openMenu?.cancelTracking()
         await wait(1)
         check(model.page == nil, "closes when the pointer leaves")
-        model.power.onPlugChange(.init(level: 91, pluggedIn: true, charging: true))
-        await snap("charging")
+        typealias Power = PowerMonitor
+        let battery = Power.Reading(level: 21, pluggedIn: false, charging: false)
+        check(Power.event(from: battery, to: .init(level: 21, pluggedIn: true, charging: false)) == .plug, "notices the charger")
+        check(Power.event(from: battery, to: .init(level: 20, pluggedIn: false, charging: false)) == .low, "notices a low battery")
+        check(Power.event(from: battery, to: .init(level: 19, pluggedIn: false, charging: true)) == .low, "one warning per level")
+        check(Power.event(from: .init(level: 80, pluggedIn: true, charging: true), to: .init(level: 81, pluggedIn: true, charging: true)) == nil, "charging on is no news")
+        model.power.onPlugChange(.init(level: 91, pluggedIn: true, charging: false))
+        await snap("plugged-in")
+        model.power.onChargingChange(.init(level: 91, pluggedIn: true, charging: true))
+        await snap("charging", settle: 0.4)
         await wait(3)
         check(model.presentation == .idle, "alert goes away by itself")
 
@@ -203,13 +261,13 @@ final class SelfTest {
     }
 
     private func activities() async {
+        model.alert.map { model.dismiss($0.id) }
         playMusic()
         await snap("music-compact")
         check(model.presentation == .compact(IslandModel.musicID), "music appears in the island")
         await press(model.metrics.width / 2 + 18, 14, hold: 0.5)
         check(model.page == .activity(IslandModel.musicID), "a long press expands the music")
         await snap("music-open")
-        let row = model.metrics.topInset + model.metrics.height
         await press(0, row + 122)
         check(!model.music.isPlaying, "pause button of the music works")
         check(model.page != nil, "pressing a button does not also open the player")
@@ -218,7 +276,7 @@ final class SelfTest {
         check(model.page != nil, "time bar does not also open the player")
         await press(0, row + 122)
         check(model.music.isPlaying, "play works")
-        move(0, 170)
+        move(0, 150)
         await wait(0.8)
         check(model.page != nil, "stays open under the pointer")
         swipe(dx: 0.5, dy: -8)
@@ -232,14 +290,17 @@ final class SelfTest {
         check(startBuild().ok, "activity from Terminal starts")
         await snap("three-activities")
         check(model.bubbles.count == 2, "three activities at once")
+        move(-145, 14)
+        await wait(0.1)
+        check(!model.hovering, "beside the island at rest, clicks go to the menu bar")
         let r = model.geometry.bubbleRect(1, metrics: model.metrics)
         await press(r.midX, r.midY, hold: 0.5)
         check(model.page == .activity(IslandModel.musicID), "a long press on a circle opens that activity")
         model.expand(.activity(IslandModel.timerID))
         await snap("timer-open")
-        await press(-150, buttons)
+        await press(-150, row + 34)
         check(model.timer.isPaused, "pause button of the timer works")
-        await press(-150, buttons)
+        await press(-150, row + 34)
         check(!model.timer.isPaused, "resume works")
         model.expand(.activity("task:build"))
         await snap("task-open")
@@ -272,11 +333,122 @@ final class SelfTest {
         await wait(1.6)
         if case .timerDone = model.alert?.kind { check(true, "timer goes off") } else { check(false, "timer goes off") }
         await snap("timer-done")
-        await press(139, buttons)
+        await press(139, top + 37)
         check(model.alert == nil, "stop button ends the alarm")
         check(!model.timer.isActive, "timer has ended")
         away()
         await snap("back-to-music")
+    }
+
+    private func besideTheIcons() async {
+        model.alert.map { model.dismiss($0.id) }
+        playMusic()
+        // From a menu bar that is full to one that is hidden.
+        for room in [0, 30, 44, 60, 90, 130, CGFloat.infinity] {
+            let name = room == .infinity ? "none" : "\(Int(room))"
+            model.firstIcon = model.metrics.width / 2 + room
+            model.timer.cancel()
+            await snap("room-\(name)-music", settle: 0.6)
+            model.timer.start(272)
+            _ = startBuild()
+            await snap("room-\(name)-three", settle: 0.6)
+            move(0, 10)
+            await snap("room-\(name)-hover", settle: 0.4)
+            away()
+            _ = command(.stop, "build")
+        }
+        check(model.strip.bubbles == 1 && !model.strip.minimal, "with a hidden menu bar everything fits")
+        for room in [0, 30, 60] {
+            model.firstIcon = model.metrics.width / 2 + CGFloat(room)
+            await wait(0.5)
+            await film("open with room \(room)") { model.expand(.activity(IslandModel.musicID)) }
+            await film("notepad with room \(room)") { model.expand(.notes) }
+            await film("close with room \(room)") { model.collapse() }
+            await film("alert with room \(room)") { model.audio.onBluetoothConnected("AirPods", "airpods.pro") }
+            await film("alert away with room \(room)") { model.alert.map { model.dismiss($0.id) } }
+        }
+        model.timer.cancel()
+        await wait(0.4)
+
+        // Pressed beside the notch, where an open island is not. It must wait for the pointer to come down.
+        await press(-model.metrics.width / 2 - 18, 14, hold: 0.5)
+        check(model.page == .activity(IslandModel.musicID), "a long press beside the notch expands the music")
+        await wait(1)
+        check(model.page != nil, "stays open while the pointer is still there")
+        await snap("open-beside-icons")
+        move(120, 60)
+        await wait(0.2)
+        move(130, 14)
+        check(controller.panel.ignoresMouseEvents, "beside the neck, clicks go to the icons")
+        await wait(1)
+        check(model.page == nil, "and the island closes")
+        model.music.stop()
+
+        // A real published download, as browsers do it, in the folder of the test.
+        let folder = DownloadMonitor.folder!
+        model.downloads.start()
+        for (name, shown) in [("Report.pdf", "Report.pdf"), ("Photos.zip.crdownload", "Photos.zip"), ("Unconfirmed 866618.crdownload", "Download")] {
+            let done = await download(folder.appendingPathComponent(name), size: 4_000_000, cancel: false)
+            check(done.title == shown, "download shows its name: \(done.title ?? "nothing")")
+            check(done.progress.map { $0 > 0.2 && $0 < 0.9 } == true, "download shows its progress: \(done.progress ?? -1)")
+            if case .downloaded(let title, _) = model.alert?.kind { check(title == shown, "tells that \(title) is there") } else { check(false, "tells that it is there") }
+            await snap("downloaded", settle: 0.6)
+            model.alert.map { model.dismiss($0.id) }
+        }
+        _ = await download(folder.appendingPathComponent("Film.mp4"), size: 4_000_000, cancel: true)
+        check(model.alert == nil && model.tasks.isEmpty, "a cancelled download disappears quietly")
+        let endless = await download(folder.appendingPathComponent("Stream.bin"), size: -1, cancel: false)
+        check(endless.title == "Stream.bin" && endless.progress == nil, "unknown size: spins without a percentage")
+        model.alert.map { model.dismiss($0.id) }
+
+        // Headphones: a private device that only this process sees plays their part.
+        var connected: [String] = []
+        model.audio.onBluetoothConnected = { name, _ in connected.append(name) }
+        var fake: AudioObjectID = 0
+        model.audio.isWireless = { AudioProperty($0, kAudioObjectPropertyName).string() == "Test AirPods" }
+        model.audio.start()
+        let output = AudioProperty.system(kAudioHardwarePropertyDefaultOutputDevice).uint32()
+        let uid = output.flatMap { AudioProperty($0, kAudioDevicePropertyDeviceUID).string() } ?? ""
+        let made = AudioHardwareCreateAggregateDevice([
+            kAudioAggregateDeviceNameKey: "Test AirPods", kAudioAggregateDeviceUIDKey: "eiland-test-\(getpid())",
+            kAudioAggregateDeviceIsPrivateKey: 1, kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: uid]],
+        ] as CFDictionary, &fake)
+        await wait(1)
+        check(made == noErr && connected == ["Test AirPods"], "headphones that connect are noticed, once: \(connected)")
+        AudioHardwareDestroyAggregateDevice(fake)
+        await wait(0.3)
+
+        model.demo()
+        await wait(1)
+        if case .power(let reading) = model.alert?.kind { check(reading.level == model.power.reading?.level ?? 80, "demo starts with charging") } else { check(false, "demo starts with charging") }
+        await wait(8.5)
+        await snap("demo-download", settle: 0)
+        check(model.tasks[IslandModel.downloadsID]?.progress != nil, "demo shows a download")
+        await wait(6)
+        if case .downloaded = model.alert?.kind { check(true, "demo ends with a finished download") } else { check(false, "demo ends with a finished download") }
+    }
+
+    /// Publishes progress the way a browser does and tells what the island showed halfway.
+    private func download(_ file: URL, size: Int64, cancel: Bool) async -> (title: String?, progress: Double?) {
+        let progress = Progress(parent: nil, userInfo: [.fileOperationKindKey: Progress.FileOperationKind.downloading, .fileURLKey: file])
+        progress.kind = .file
+        progress.totalUnitCount = size
+        progress.publish()
+        for step in 1...6 {
+            await wait(0.2)
+            progress.completedUnitCount = abs(size) / 10 * Int64(step)
+        }
+        await wait(0.4)
+        let task = model.tasks[IslandModel.downloadsID]
+        if task != nil, file.lastPathComponent == "Report.pdf" { model.expand(.activity(IslandModel.downloadsID)); await snap("download-open"); model.collapse() }
+        if cancel { progress.cancel() } else {
+            if size < 0 { progress.totalUnitCount = 6 }
+            progress.completedUnitCount = progress.totalUnitCount
+        }
+        await wait(0.1)
+        progress.unpublish()
+        await wait(0.5)
+        return (task?.title, task?.progress)
     }
 
     /// The notepad for the README. Checks nothing and leaves the keyboard to whoever is using the Mac.
@@ -348,7 +520,7 @@ final class SelfTest {
 
         model.expand(.notes)
         await snap("notepad-full")
-        let y = model.metrics.topInset + model.metrics.height + 8 + NotesPage.fieldHeight + 8 + NotesPage.rowHeight * 3.5
+        let y = row + 8 + NotesPage.fieldHeight + 8 + NotesPage.rowHeight * 3.5
         await press(-60, y)
         check(notes.clipboard.string(forType: .string)?.hasPrefix("Recipe") == true, "a click on a note copies it")
         check(model.page == .notes, "copying leaves the notepad open")

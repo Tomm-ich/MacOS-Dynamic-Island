@@ -2,14 +2,15 @@
 
 A Dynamic Island for your MacBook, with a notepad inside.
 
-Music, timers, terminal commands and system alerts live around the notch. Drag anything onto it, or press ⌃⌥K and type, and it lands on your notepad. On a Mac without a notch, Eiland floats as a pill at the top of the screen.
+Music, timers, downloads, terminal commands and system alerts live around the notch, beside your menu bar icons and never over them. Drag anything onto it, or press ⌃⌥K and type, and it lands on your notepad. On a Mac without a notch, Eiland floats as a pill at the top of the screen.
 
-![Eiland showing music, the notepad, a running task, a drop, three activities and a timer](docs/preview.png)
+![Eiland showing music, the notepad, a download, a drop, three activities and a timer, with the menu bar icons in view](docs/preview.png)
 
 *Drawn by the app itself during its self test, on a made-up background.*
 
 - **Native.** Swift and SwiftUI, no dependencies, no private APIs. Close to no CPU use at rest.
 - **Private.** No account, no tracking. Your notes stay on your Mac.
+- **Out of the way.** Eiland finds out where your menu bar icons begin and stays off them.
 - **Scriptable.** `eiland run make` shows your build in the notch.
 - **Two languages.** Dutch on a Mac set to Dutch, English everywhere else.
 
@@ -62,7 +63,8 @@ git clone https://github.com/Tomm-ich/MacOS-Dynamic-Island.git && cd MacOS-Dynam
 
 ## What it cannot do
 
-- Show Live Activities of other apps, phone calls, AirDrop or navigation. macOS does not give apps access to those.
+- Show Live Activities of other apps, phone calls or navigation. macOS does not give apps access to those.
+- Show downloads outside your Downloads folder.
 - Show music from a browser. Only Spotify and Apple Music offer this officially.
 - Ring a timer while your Mac sleeps. It rings as soon as you open it again.
 

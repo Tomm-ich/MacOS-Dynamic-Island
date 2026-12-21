@@ -13,6 +13,8 @@ final class PowerMonitor {
     /// nil on a Mac without a battery.
     private(set) var reading: Reading?
     @ObservationIgnored var onPlugChange: (Reading) -> Void = { _ in }
+    /// Still plugged in, but now it charges, or no longer does.
+    @ObservationIgnored var onChargingChange: (Reading) -> Void = { _ in }
     @ObservationIgnored var onLow: (Int) -> Void = { _ in }
     @ObservationIgnored private var source: CFRunLoopSource?
 
@@ -31,18 +33,27 @@ final class PowerMonitor {
         guard let new = Self.read(), new != reading else { return }
         let old = reading
         reading = new
-        guard let old else { return }
-        if old.pluggedIn != new.pluggedIn {
-            // macOS needs a moment before it reports whether it is really charging.
+        guard let old, let event = Self.event(from: old, to: new) else { return }
+        switch event {
+        case .plug:
+            // macOS needs a moment before it reports whether it is really charging. If that takes longer, the alert changes.
             Task { [weak self] in
-                try? await Task.sleep(for: .seconds(1))
+                try? await Task.sleep(for: .seconds(0.6))
                 guard let self, let now = Self.read(), now.pluggedIn == new.pluggedIn else { return }
                 self.reading = now
                 self.onPlugChange(now)
             }
-        } else if !new.pluggedIn, let mark = [10, 20].first(where: { new.level <= $0 && old.level > $0 }) {
-            onLow(min(mark, new.level))
+        case .charging: onChargingChange(new)
+        case .low: onLow(new.level)
         }
+    }
+
+    enum Event { case plug, charging, low }
+
+    static func event(from old: Reading, to new: Reading) -> Event? {
+        if old.pluggedIn != new.pluggedIn { return .plug }
+        if new.pluggedIn { return old.charging != new.charging ? .charging : nil }
+        return [10, 20].contains { new.level <= $0 && old.level > $0 } ? .low : nil
     }
 
     private static func read() -> Reading? {

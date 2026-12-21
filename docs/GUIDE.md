@@ -5,6 +5,7 @@
 - [Notepad](#notepad)
 - [Music](#music)
 - [Timer](#timer)
+- [Downloads](#downloads)
 - [Alerts and the privacy dot](#alerts-and-the-privacy-dot)
 - [Terminal](#terminal)
 - [Settings](#settings)
@@ -21,7 +22,7 @@
 4. **Play a song** in Spotify or Apple Music. macOS asks whether Eiland may control the player. Allow it to get the artwork and working buttons.
 5. **Keep it around.** Right-click the island and choose **Open at Login**.
 
-At rest the island is exactly as large as the notch, so there is nothing to see. That is on purpose. Right-click the notch and choose **Show Demo** to see it in action.
+At rest the island is exactly as large as the notch, so there is nothing to see. That is on purpose. Right-click the notch and choose **Show Demo** to see it in action. Everything in the demo also happens for real: plugging in, connecting AirPods, a timer and a download.
 
 ## Moving around the island
 
@@ -38,7 +39,9 @@ At rest the island is exactly as large as the notch, so there is nothing to see.
 
 Up to three activities show at once: one in the island and two in circles beside it. Press and hold a circle to open that activity.
 
-![One activity in the island and two in circles](images/activities.png)
+![One activity in the island and two in circles, beside the menu bar icons](images/activities.png)
+
+**Your menu bar icons stay free.** Eiland looks where they begin and fits in the room beside the notch. With little room you see fewer circles, or only the essence of an activity on the left of the notch. An open island hangs below the menu bar.
 
 Would you rather open the island with a click, or by pointing at it? Right-click and choose **Expand By**.
 
@@ -84,11 +87,23 @@ Open the island and pick a time, or right-click and choose **New Timer** for mor
 
 The alarm rings for a minute, or until you stop it. If you are typing in the notepad, it stays open and shows a stop button. A running or paused timer survives a restart of the app.
 
+## Downloads
+
+![A download in the open island](images/download.png)
+
+A download shows its progress in the island. When it is there, a short alert tells you. Click that alert to see the file in Finder. Several downloads at once show as one activity.
+
+This works for browsers and apps that share their progress with macOS and save in your **Downloads** folder. It was tested with Firefox and Chrome. Eiland does not need access to your files for this. Very small downloads are done before there is any progress to show, so you only get the alert.
+
+Chrome keeps the name of a file to itself until it has arrived, so there you see **Download** instead.
+
 ## Alerts and the privacy dot
+
+![The alert for connected AirPods](images/airpods.png)
 
 ![The charging alert](images/charging.png)
 
-- **Alerts** appear when you plug in or unplug, when the battery is low, when AirPods or other Bluetooth audio connect, and when you unlock your Mac.
+- **Alerts** appear when you plug in or unplug, when the battery is low, when AirPods or other Bluetooth audio connect, when a download is done, and when you unlock your Mac. For AirPods you also see the battery, if macOS knows it.
 - **An orange dot** means an app is using the microphone. **A green dot** means the camera is on. Open the overview to see which app uses the microphone.
 
 Alerts wait while the island is open.
@@ -175,7 +190,11 @@ Eiland follows **Reduce motion** and **Increase contrast** in System Settings > 
 
 **Add to Notepad is missing from Services.** Open Eiland once and restart the other app. You can switch the item on in **System Settings** > **Keyboard** > **Keyboard Shortcuts** > **Services**.
 
-**The island covers a menu bar item.** Swipe the activity away sideways. Swipe sideways again at rest to bring it back.
+**The island covers a menu of an app.** Eiland can see where the icons on the right begin, but macOS does not tell where the menus on the left end. In an app with many menus the left edge of an activity can cover the last one. Swipe the activity away sideways. Swipe sideways again at rest to bring it back.
+
+**An icon in the menu bar disappears for a moment.** macOS hides icons when the menu bar is full. To find out how much room there is, Eiland now and then adds an invisible icon for a fraction of a second. In a full menu bar it does this only when an app starts or quits, or when you switch to another space or screen.
+
+**A download does not show.** Check that the browser saves in **Downloads**, and that **Live Activities** > **Downloads** is on in the menu.
 
 **`eiland: command not found`.** Open a new Terminal window, or repeat the step under [Terminal](#terminal).
 
@@ -206,7 +225,7 @@ To uninstall, turn off **Open at Login**, choose **Quit Eiland**, and move the a
 |---|---|
 | `Sources/EilandCore` | Logic without a user interface: activities, geometry, notes on disk, the command protocol, languages |
 | `Sources/Eiland` | The app. `IslandModel` decides what shows, `IslandWindow` handles the window, pointer, keyboard and drags |
-| `Sources/Eiland/Services` | Music, audio, power, privacy, notepad and the command server |
+| `Sources/Eiland/Services` | Music, audio, power, downloads, privacy, notepad, the room in the menu bar and the command server |
 | `Sources/Eiland/Views` | SwiftUI views |
 | `Sources/EilandCLI` | The `eiland` command |
 | `scripts` | Builds the app bundle, its icon and the downloads |
@@ -217,7 +236,7 @@ Run the unit tests:
 swift test
 ```
 
-The self test plays through every state in the real window, checks the outcome and saves pictures. Part 1 opens a menu and part 4 uses your keyboard for a few seconds, so leave the Mac alone while they run. Part 5 only makes pictures of the notepad.
+The self test plays through every state in the real window, checks the outcome and saves pictures. Part 1 opens a menu and part 4 uses your keyboard for a few seconds, so leave the Mac alone while they run. Part 5 only makes pictures of the notepad. Part 6 checks that nothing is ever drawn over the menu bar icons, and tests downloads and headphones.
 
 ```bash
 swift build && mkdir -p .build/pictures && .build/debug/Eiland --selftest .build/pictures 2
@@ -227,9 +246,10 @@ swift build && mkdir -p .build/pictures && .build/debug/Eiland --selftest .build
 |---|---|
 | `EILAND_FLOATING=1` | Shows the style for Macs without a notch |
 | `EILAND_FOLDER=<folder>` | Runs a separate copy with its own notes, next to the real one |
+| `EILAND_DOWNLOADS=<folder>` | Watches another folder than Downloads |
 | `EILAND_LANGUAGE=en` or `nl` | Overrides the language |
 | `EILAND_IDENTITY=-` | Makes the build script sign without a certificate |
 
-To make a release, raise `VERSION` and `BUILD` in `scripts/build-app.sh`, update `.github/release-notes.md`, and push a tag such as `v1.2`. GitHub tests the code, builds the app for Apple Silicon and Intel, and publishes it.
+To make a release, raise `VERSION` and `BUILD` in `scripts/build-app.sh`, update `.github/release-notes.md`, and push a tag such as `v2.1`. GitHub tests the code, builds the app for Apple Silicon and Intel, and publishes it.
 
 Every text in the app is written as `tr("English", "Nederlands")`, so both languages stay together.

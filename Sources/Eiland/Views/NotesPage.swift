@@ -226,7 +226,6 @@ private struct NoteRow: View {
 struct DropZone: View {
     var targeted: Bool
     var geometry: IslandGeometry
-    var notchHeight: CGFloat
 
     var body: some View {
         HStack(spacing: 10) {
@@ -243,9 +242,8 @@ struct DropZone: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(.yellow.opacity(targeted ? 0.9 : 0.35), style: StrokeStyle(lineWidth: 1.5, dash: targeted ? [] : [6, 5]))
         }
-        .padding(.top, 4)
-        .padding([.horizontal, .bottom], 12)
-        .padding(.top, notchHeight)
+        .padding(10)
+        .padding(.top, geometry.shoulder)
         .frame(width: geometry.width, height: geometry.height)
         .animation(.spring(response: 0.3, dampingFraction: 0.65), value: targeted)
     }

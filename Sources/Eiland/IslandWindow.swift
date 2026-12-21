@@ -5,7 +5,7 @@ import SwiftUI
 
 /// A transparent window over the menu bar. It only takes clicks while the pointer is on the island.
 final class IslandPanel: NSPanel {
-    static let size = CGSize(width: 860, height: 340)
+    static let size = CGSize(width: 860, height: 400)
 
     init() {
         super.init(contentRect: CGRect(origin: .zero, size: Self.size),
@@ -85,6 +85,7 @@ final class IslandController: NSObject, NSMenuDelegate {
     private var shortcutTaken = false
     private let relay = RelayPanel()
     private(set) weak var openMenu: NSMenu?
+    private let menuBarRoom = MenuBarRoom()
     private var swipe = (dx: CGFloat(0), dy: CGFloat(0), done: false)
 
     init(model: IslandModel) {
@@ -98,6 +99,9 @@ final class IslandController: NSObject, NSMenuDelegate {
         view.onDragEnd = { [weak self] in self?.model.setDrag(nearby: false) }
         view.onDrop = { [weak self] in self?.dropped($0) ?? false }
         panel.contentView = view
+        menuBarRoom.screen = { Self.screen }
+        menuBarRoom.isNeeded = { [weak model] in model.map { $0.presentation != .idle || $0.showsPrivacyDot } ?? false }
+        menuBarRoom.onChange = { [weak model] in if model?.firstIcon != $0 { model?.firstIcon = $0 } }
         place()
         panel.orderFrontRegardless()
         NotificationCenter.default.addObserver(self, selector: #selector(place),
@@ -107,6 +111,9 @@ final class IslandController: NSObject, NSMenuDelegate {
         model.mouseIsDown = { [weak self] in self?.mouseIsDown() ?? false }
         model.onPreferences = { [weak self] in self?.updateShortcut() }
     }
+
+    /// Not in the self test, which decides for itself how much room there is.
+    func watchMenuBar() { menuBarRoom.start() }
 
     // MARK: Keyboard
 
@@ -167,13 +174,13 @@ final class IslandController: NSObject, NSMenuDelegate {
         let reach = model.dragNearby ? CGSize(width: 300, height: 190) : CGSize(width: 210, height: 90)
         let near = abs(point.x) < reach.width && point.y < reach.height && point.y > -10
         guard near || model.dragNearby else { return }
-        model.setDrag(nearby: near, onIsland: near && islandRect.contains(point))
+        model.setDrag(nearby: near, onIsland: near && model.geometry.contains(point))
         trackPointer()
     }
 
     private func dragged(to screenPoint: CGPoint) -> Bool {
         let point = CGPoint(x: screenPoint.x - panel.frame.midX, y: panel.frame.maxY - screenPoint.y)
-        let inside = islandRect.contains(point)
+        let inside = model.geometry.contains(point)
         model.setDrag(nearby: true, onIsland: inside)
         return inside && model.dragNearby
     }
@@ -196,10 +203,11 @@ final class IslandController: NSObject, NSMenuDelegate {
         let forced = ProcessInfo.processInfo.environment["EILAND_FLOATING"] != nil
         if !forced, screen.safeAreaInsets.top > 0,
            let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
-            model.metrics = NotchMetrics(width: right.minX - left.maxX, height: screen.safeAreaInsets.top, floating: false)
+            model.metrics = NotchMetrics(width: right.minX - left.maxX, height: screen.safeAreaInsets.top, floating: false,
+                                         barHeight: max(screen.safeAreaInsets.top, screen.frame.maxY - screen.visibleFrame.maxY))
         } else {
             let bar = max(24, screen.frame.maxY - screen.visibleFrame.maxY)
-            model.metrics = NotchMetrics(width: 74, height: min(bar - 4, 26), floating: true, topInset: 3)
+            model.metrics = NotchMetrics(width: 74, height: min(bar - 4, 26), floating: true, topInset: 3, barHeight: bar)
         }
         // In full screen the notch sits in a black bar anyway; a loose pill would lie over the film.
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle,
@@ -207,6 +215,7 @@ final class IslandController: NSObject, NSMenuDelegate {
         let size = IslandPanel.size
         panel.setFrame(CGRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height,
                               width: size.width, height: size.height), display: true)
+        menuBarRoom.measure(after: 1)
     }
 
     // MARK: Pointer
@@ -258,6 +267,7 @@ final class IslandController: NSObject, NSMenuDelegate {
         }
         trackPointer()
         if !model.hovering, !model.dragNearby {
+            model.openedFrom = nil
             pointerTimer?.invalidate()
             pointerTimer = nil
         }
@@ -269,17 +279,11 @@ final class IslandController: NSObject, NSMenuDelegate {
         return CGPoint(x: mouse.x - panel.frame.midX, y: panel.frame.maxY - mouse.y)
     }
 
-    /// The island, up to the very edge of the screen.
-    private var islandRect: CGRect {
-        var main = model.geometry.rect(topInset: 0)
-        main.size.height += model.metrics.topInset + 2
-        main.origin.y -= 2
-        return main
-    }
-
     private var pointerIsOnIsland: Bool {
         let point = islandPoint, m = model.metrics, g = model.geometry
-        if islandRect.contains(point) { return true }
+        if g.contains(point) { model.openedFrom = nil; return true }
+        // Just opened by pressing beside the notch: give the pointer time to come down to the island.
+        if model.page != nil, let from = model.openedFrom, from.contains(point.x), (-2...m.barHeight).contains(point.y) { return true }
         return model.bubbles.indices.contains { g.bubbleRect($0, metrics: m).insetBy(dx: -3, dy: -3).contains(point) }
     }
 

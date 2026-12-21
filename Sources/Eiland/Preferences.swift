@@ -4,12 +4,13 @@ import Observation
 
 /// What the user can switch off, like iOS does per app under "Live Activities".
 enum Feature: String, CaseIterable {
-    case music, notes, power, audio, privacy, unlock, tasks
+    case music, notes, downloads, power, audio, privacy, unlock, tasks
 
     var title: String {
         switch self {
         case .music: tr("Music", "Muziek")
         case .notes: tr("Notepad", "Kladblok")
+        case .downloads: "Downloads"
         case .power: tr("Battery and Charging", "Batterij en opladen")
         case .audio: tr("AirPods and Audio", "AirPods en audio")
         case .privacy: tr("Microphone and Camera", "Microfoon en camera")

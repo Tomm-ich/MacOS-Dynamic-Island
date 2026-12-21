@@ -9,16 +9,20 @@ struct AlertView: View {
     var body: some View {
         switch alert.kind {
         case .power(let reading):
-            strip {
+            HStack {
                 Text(reading.charging ? tr("Charging", "Opladen") : reading.pluggedIn ? tr("Plugged In", "Aangesloten") : tr("On Battery", "Op batterij"))
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-            } trailing: {
+                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                Spacer()
                 HStack(spacing: 5) {
                     Text("\(reading.level)%").font(.system(size: 12.5, weight: .semibold)).monospacedDigit()
                         .foregroundStyle(reading.pluggedIn ? .green : .white)
                     BatteryGlyph(reading: reading)
                 }
             }
+            .padding(.horizontal, 20)
+            .frame(width: geometry.width, height: geometry.height - geometry.shoulder)
+            .padding(.top, geometry.shoulder)
+            .accessibilityElement(children: .combine)
         case .unlocked:
             strip { UnlockIcon() } trailing: { EmptyView() }
         case .lowBattery(let level):
@@ -41,6 +45,8 @@ struct AlertView: View {
             panel(symbol: success ? "checkmark.circle.fill" : "xmark.circle.fill", color: success ? .green : .red,
                   title: task.title, detail: success ? tr("Done after \(clockText(elapsed))", "Klaar na \(clockText(elapsed))")
                                              : tr("Failed after \(clockText(elapsed))", "Mislukt na \(clockText(elapsed))")) { EmptyView() }
+        case .downloaded(let name, _):
+            panel(symbol: "arrow.down.circle.fill", color: .blue, title: name, detail: tr("Downloaded", "Gedownload")) { EmptyView() }
         case .noteAdded(let note):
             panel(symbol: "note.text", color: .yellow, title: tr("Added to Notepad", "Op je kladblok"), detail: note.headline) {
                 if let image = model.notes.image(for: note) {
@@ -96,8 +102,8 @@ struct AlertView: View {
         }
         .padding(.leading, symbol == nil ? 24 : 18)
         .padding(.trailing, 20)
-        .frame(width: geometry.width, height: geometry.height - model.metrics.height - 4)
-        .padding(.top, model.metrics.height - 4)
+        .frame(width: geometry.width, height: geometry.height - geometry.shoulder)
+        .padding(.top, geometry.shoulder)
     }
 }
 

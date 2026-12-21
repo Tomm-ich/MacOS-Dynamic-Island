@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
         model.start()
+        controller?.watchMenuBar()
         controller?.updateShortcut()
         NSApp.servicesProvider = self
         let server = CommandServer { [model] in model.handle($0) }

@@ -2,32 +2,65 @@ import CoreAudio
 import Foundation
 import Observation
 
-/// Notices when sound moves to AirPods or another Bluetooth device.
+/// Notices when AirPods or another Bluetooth device connects, and when sound moves to it.
 @MainActor @Observable
 final class AudioMonitor {
     private(set) var outputName = ""
     private(set) var outputSymbol = "speaker.wave.2.fill"
     @ObservationIgnored var onBluetoothConnected: (_ name: String, _ symbol: String) -> Void = { _, _ in }
     @ObservationIgnored private var current: AudioObjectID = 0
-
-    func start() {
-        update(announce: false)
-        AudioProperty.system(kAudioHardwarePropertyDefaultOutputDevice).listen { [weak self] in
-            self?.update(announce: true)
-        }
+    @ObservationIgnored private var connected: Set<AudioObjectID> = []
+    @ObservationIgnored private var announced: [String: Date] = [:]
+    /// Replaceable, because a test cannot conjure up a real Bluetooth device.
+    @ObservationIgnored var isWireless: (AudioObjectID) -> Bool = {
+        let transport = AudioProperty($0, kAudioDevicePropertyTransportType).uint32()
+        return transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE
     }
 
-    private func update(announce: Bool) {
+    func start() {
+        connected = wirelessOutputs()
+        outputChanged(announce: false)
+        // Connecting does not always move the sound: whoever is in a call may want to keep the speakers.
+        AudioProperty.system(kAudioHardwarePropertyDevices).listen { [weak self] in self?.devicesChanged() }
+        AudioProperty.system(kAudioHardwarePropertyDefaultOutputDevice).listen { [weak self] in self?.outputChanged(announce: true) }
+    }
+
+    /// AirPods show up twice, as headphones and as a microphone. Only the first counts.
+    private func wirelessOutputs() -> Set<AudioObjectID> {
+        Set(AudioProperty.system(kAudioHardwarePropertyDevices).objects().filter {
+            isWireless($0) && !AudioProperty($0, kAudioDevicePropertyStreams, scope: kAudioObjectPropertyScopeOutput).objects().isEmpty
+        })
+    }
+
+    private func devicesChanged() {
+        let now = wirelessOutputs()
+        let new = now.subtracting(connected)
+        connected = now
+        new.forEach(announce)
+    }
+
+    private func outputChanged(announce tell: Bool) {
         guard let device = AudioProperty.system(kAudioHardwarePropertyDefaultOutputDevice).uint32(),
               device != current else { return }
         current = device
-        let name = AudioProperty(device, kAudioObjectPropertyName).string() ?? "Audio"
-        let transport = AudioProperty(device, kAudioDevicePropertyTransportType).uint32()
-        let bluetooth = transport == kAudioDeviceTransportTypeBluetooth
-            || transport == kAudioDeviceTransportTypeBluetoothLE
-        outputName = name
-        outputSymbol = Self.symbol(name: name, transport: transport, bluetooth: bluetooth)
-        if announce, bluetooth { onBluetoothConnected(name, outputSymbol) }
+        outputName = Self.name(device)
+        outputSymbol = symbol(device)
+        if tell, isWireless(device) { announce(device) }
+    }
+
+    private func announce(_ device: AudioObjectID) {
+        let name = Self.name(device)
+        // Connecting and becoming the output happen seconds apart; that is one event to the user.
+        if let last = announced[name], Date().timeIntervalSince(last) < 10 { return }
+        announced[name] = Date()
+        onBluetoothConnected(name, symbol(device))
+    }
+
+    private static func name(_ device: AudioObjectID) -> String { AudioProperty(device, kAudioObjectPropertyName).string() ?? "Audio" }
+
+    private func symbol(_ device: AudioObjectID) -> String {
+        Self.symbol(name: Self.name(device), transport: AudioProperty(device, kAudioDevicePropertyTransportType).uint32(),
+                    bluetooth: isWireless(device))
     }
 
     static func symbol(name: String, transport: UInt32?, bluetooth: Bool) -> String {

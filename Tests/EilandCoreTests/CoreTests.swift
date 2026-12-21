@@ -42,7 +42,7 @@ final class CoreTests: XCTestCase {
         let m = NotchMetrics(width: 185, height: 32, floating: false)
         let g = IslandGeometry.row(m, leading: 40, trailing: 60)
         XCTAssertEqual(g.width, 285)
-        let r = g.rect(topInset: 0)
+        let r = CGRect(x: g.minX, y: g.y, width: g.width, height: g.height)
         XCTAssertEqual(r.midX, g.centerOffset)
         XCTAssertEqual(r.minX, -92.5 - 40)
     }
@@ -52,10 +52,54 @@ final class CoreTests: XCTestCase {
                   NotchMetrics(width: 70, height: 24, floating: true, topInset: 3)] {
             let g = IslandGeometry.row(m, leading: 40, trailing: 40)
             let first = g.bubbleRect(0, metrics: m), second = g.bubbleRect(1, metrics: m)
-            XCTAssertGreaterThan(first.minX, g.rect(topInset: m.topInset).maxX)
+            XCTAssertGreaterThan(first.minX, CGRect(x: g.minX, y: g.y, width: g.width, height: g.height).maxX)
             XCTAssertGreaterThan(second.minX, first.maxX)
             XCTAssertGreaterThanOrEqual(first.minY, 0)
         }
+    }
+
+    func testTheStripStaysOffTheIcons() {
+        for room in stride(from: CGFloat(0), through: 220, by: 1) {
+            for bubbles in 0...2 {
+                for dot in [false, true] {
+                    let strip = StripLayout.fit(leading: 36, trailing: 54, minimalLeading: 54, bubbles: bubbles, bubbleSize: 27,
+                                                dot: dot, room: room)
+                    let used = strip.trailing + (strip.dot == .trailing ? 20 : 0) + CGFloat(strip.bubbles) * 35
+                    XCTAssertLessThanOrEqual(used, room)
+                    XCTAssertGreaterThanOrEqual(strip.slack, 0)
+                    XCTAssertEqual(strip.dot != .none, dot, "The dot is about privacy, so it always shows")
+                }
+            }
+        }
+        let wide = StripLayout.fit(leading: 38, trailing: 38, minimalLeading: 38, bubbles: 2, bubbleSize: 27, dot: false, room: .infinity)
+        XCTAssertEqual([wide.leading, wide.trailing, CGFloat(wide.bubbles)], [38, 38, 2])
+        // Two activities next to each other rather than one in full.
+        let tight = StripLayout.fit(leading: 38, trailing: 38, minimalLeading: 38, bubbles: 1, bubbleSize: 27, dot: false, room: 60)
+        XCTAssertTrue(tight.minimal && tight.bubbles == 1)
+    }
+
+    func testBesideTheNeckClicksGoToTheMenuBar() {
+        let m = NotchMetrics(width: 185, height: 32, floating: false, barHeight: 33)
+        let open = IslandGeometry.panel(m, width: 390, body: 150)
+        XCTAssertTrue(open.contains(CGPoint(x: 0, y: 0)))
+        XCTAssertTrue(open.contains(CGPoint(x: 90, y: 20)))
+        XCTAssertFalse(open.contains(CGPoint(x: 100, y: 20)))
+        XCTAssertTrue(open.contains(CGPoint(x: 190, y: 60)))
+        let loose = NotchMetrics(width: 74, height: 20, floating: true, topInset: 3, barHeight: 24)
+        let panel = IslandGeometry.panel(loose, width: 390, body: 150)
+        XCTAssertEqual(panel.y, 30)
+        XCTAssertFalse(panel.contains(CGPoint(x: 100, y: 12)))
+        XCTAssertTrue(panel.contains(CGPoint(x: 0, y: 25)), "The way down from the pill to the open island")
+        XCTAssertTrue(IslandGeometry.row(loose, leading: 38, trailing: 38).contains(CGPoint(x: 60, y: 0)), "Up to the very edge")
+    }
+
+    func testDownloadNames() {
+        XCTAssertEqual(downloadName("Report.pdf"), "Report.pdf")
+        XCTAssertEqual(downloadName("Photos.zip.crdownload"), "Photos.zip")
+        XCTAssertEqual(downloadName("Film 2024.mp4.download"), "Film 2024.mp4")
+        XCTAssertEqual(downloadName("archive.tar.gz.part"), "archive.tar.gz")
+        XCTAssertNil(downloadName("Unconfirmed 866618.crdownload"))
+        XCTAssertNil(downloadName("Niet bevestigd 866618.crdownload"))
     }
 
     func testClock() {

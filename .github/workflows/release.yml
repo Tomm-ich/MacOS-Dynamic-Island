@@ -1,4 +1,4 @@
-# Pushing a tag such as v1.1 tests the code, builds the app for every Mac and publishes both downloads.
+# Pushing a tag such as v2.0 tests the code, builds the app for every Mac and publishes both downloads.
 name: Release
 on:
   push:

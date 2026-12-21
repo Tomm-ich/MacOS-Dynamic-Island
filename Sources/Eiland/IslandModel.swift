@@ -15,6 +15,8 @@ struct TaskInfo: Equatable, Identifiable {
     var source: String?
     /// Belongs to a running `eiland run`, which ends it itself.
     var attached = false
+    /// For a download: what Finder shows after a click.
+    var file: URL?
 }
 
 struct IslandAlert: Equatable, Identifiable {
@@ -26,6 +28,7 @@ struct IslandAlert: Equatable, Identifiable {
         case unlocked
         case timerDone(TimeInterval)
         case taskDone(TaskInfo, success: Bool, elapsed: TimeInterval)
+        case downloaded(name: String, file: URL?)
         case noteAdded(Note)
     }
 
@@ -36,7 +39,7 @@ struct IslandAlert: Equatable, Identifiable {
     /// Old news is no news: a charger from a minute ago needs no announcement.
     var isStale: Bool {
         switch kind {
-        case .power, .audio, .unlocked, .noteAdded: Date().timeIntervalSince(created) > 8
+        case .power, .audio, .unlocked, .noteAdded, .downloaded: Date().timeIntervalSince(created) > 8
         default: false
         }
     }
@@ -47,7 +50,7 @@ struct IslandAlert: Equatable, Identifiable {
         case .welcome: 7
         case .power, .unlocked, .noteAdded: 2.5
         case .audio: 3.5
-        case .lowBattery, .taskDone: 5
+        case .lowBattery, .taskDone, .downloaded: 5
         case .timerDone: 60
         }
     }
@@ -60,9 +63,13 @@ final class IslandModel {
 
     static let musicID = "music"
     static let timerID = "timer"
+    static let downloadsID = "downloads"
     static let maxTasks = 10
 
     var metrics = NotchMetrics(width: 185, height: 32, floating: false)
+    /// From the middle of the notch to the first menu bar icon. Careful until it has been measured.
+    var firstIcon: CGFloat = 140
+    var room: CGFloat { max(0, firstIcon - metrics.width / 2) }
     private(set) var stack = ActivityStack()
     private(set) var tasks: [String: TaskInfo] = [:]
     private(set) var alerts: [IslandAlert] = []
@@ -80,6 +87,7 @@ final class IslandModel {
     let timer = Countdown()
     let power = PowerMonitor()
     let audio = AudioMonitor()
+    let downloads = DownloadMonitor()
     let privacy = PrivacyMonitor()
     let notes: NotesStore
 
@@ -97,6 +105,8 @@ final class IslandModel {
 
     /// True while the context menu is open, so the island does not close underneath it.
     @ObservationIgnored var menuOpen = false
+    /// Where the strip was when the island opened. The pointer is still there, beside the neck of the open island.
+    @ObservationIgnored var openedFrom: ClosedRange<CGFloat>?
     @ObservationIgnored private var staleTicks = 0
     @ObservationIgnored private var pressTask: Task<Void, Never>?
     @ObservationIgnored private var hoverTask: Task<Void, Never>?
@@ -124,7 +134,19 @@ final class IslandModel {
     }
 
     var bubbles: [String] {
-        if case .compact = presentation { stack.bubbles } else { [] }
+        if case .compact = presentation { Array(stack.bubbles.prefix(strip.bubbles)) } else { [] }
+    }
+
+    /// What fits between the notch and the menu bar icons.
+    var strip: StripLayout {
+        var sides: (leading: CGFloat, trailing: CGFloat, minimal: CGFloat) = (0, 0, 0)
+        var bubbles = 0
+        if case .compact(let id) = presentation {
+            sides = compactSides(id)
+            bubbles = stack.bubbles.count
+        }
+        return .fit(leading: sides.leading, trailing: sides.trailing, minimalLeading: sides.minimal, bubbles: bubbles,
+                    bubbleSize: IslandGeometry.bubbleSize(metrics), dot: showsPrivacyDot, room: room)
     }
 
     var pages: [Page] { stack.visible.map(Page.activity) + [.home] + (preferences.isOn(.notes) ? [.notes] : []) }
@@ -145,41 +167,56 @@ final class IslandModel {
             // Exactly the notch itself, so nothing shows until there is something to show.
             if !metrics.floating { g.topRadius = 0 }
             return g
-        case .compact(let id):
-            let sides = compactSides(id)
-            return .row(metrics, leading: sides.leading, trailing: sides.trailing)
+        case .compact:
+            let strip = strip
+            return .row(metrics, leading: strip.leading, trailing: strip.trailing)
         case .alert: return alertGeometry
-        case .expanded(let page): return .panel(metrics, width: 390, body: bodyHeight(page))
+        case .expanded(let page): return .panel(metrics, width: 390, body: Self.tabsHeight + bodyHeight(page))
         case .drop: return .panel(metrics, width: dragOnIsland ? 350 : 330, body: dragOnIsland ? 92 : 84)
         }
     }
 
     var geometry: IslandGeometry {
+        var g = outline
+        // The little curves at the top reach outside the island. With an icon right there, they have to go.
+        if !metrics.floating { g.topRadius = min(g.topRadius, max(0, firstIcon - (g.isPanel ? metrics.width / 2 : g.maxX))) }
+        return g
+    }
+
+    private var outline: IslandGeometry {
         var g = restingGeometry
-        if showsPrivacyDot {
-            g.trailing += 20
+        let strip = strip
+        if strip.dot != .none {
+            if strip.dot == .leading { g.leading += StripLayout.dotWidth } else { g.trailing += StripLayout.dotWidth }
             if !metrics.floating { g.topRadius = 6 }
         }
         guard page == nil, !dragNearby, hovering else { return g }
         if !metrics.floating { g.topRadius = max(6, g.topRadius) }
-        return pressed == Self.mainTarget ? g.grown(side: 2, height: 1) : g.grown(side: 5, height: 4)
+        let (side, down): (CGFloat, CGFloat) = pressed == Self.mainTarget ? (2, 1) : (5, 4)
+        // Grows towards the icons only as far as there is room.
+        return g.grown(leading: side, trailing: g.isPanel ? side : min(side, strip.slack), height: down)
     }
 
-    private func compactSides(_ id: String) -> (leading: CGFloat, trailing: CGFloat) {
+    private func compactSides(_ id: String) -> (leading: CGFloat, trailing: CGFloat, minimal: CGFloat) {
         switch id {
-        case Self.musicID: (38, 38)
-        case Self.timerID: (36, timer.total >= 3600 ? 68 : 54)
-        default: (38, 38)
+        case Self.timerID:
+            // Too little room: the time itself, without the symbol.
+            let time: CGFloat = timer.total >= 3600 ? 68 : 54
+            return (36, time, time)
+        default: return (38, 38, 38)
         }
     }
 
+    /// The row of buttons at the top of an open island.
+    static let tabsHeight: CGFloat = 36
+
     private var alertGeometry: IslandGeometry {
         switch alert?.kind {
-        case .power: .row(metrics, leading: 96, trailing: 96)
-        case .unlocked, nil: .row(metrics, leading: 38, trailing: 38)
+        case .power: .panel(metrics, width: 250, body: 44)
+        case .unlocked, nil: .row(metrics, leading: 38, trailing: room >= 46 ? 38 : 0)
         case .timerDone: .panel(metrics, width: 360, body: 74)
         case .welcome: .panel(metrics, width: 380, body: 66)
-        case .lowBattery, .audio, .taskDone, .noteAdded: .panel(metrics, width: 340, body: 64)
+        case .lowBattery, .audio, .taskDone, .noteAdded, .downloaded: .panel(metrics, width: 340, body: 64)
         }
     }
 
@@ -200,7 +237,10 @@ final class IslandModel {
         timer.onChange = { [weak self] in self?.timerChanged() }
         timer.onFinish = { [weak self] total in self?.timerFinished(total) }
         power.onPlugChange = { [weak self] in self?.show(.power($0), feature: .power) }
+        power.onChargingChange = { [weak self] in self?.chargingChanged($0) }
         power.onLow = { [weak self] in self?.show(.lowBattery($0), feature: .power) }
+        downloads.onChange = { [weak self] in self?.downloadsChanged($0) }
+        downloads.onFinish = { [weak self] name, file in self?.downloaded(name, file) }
         audio.onBluetoothConnected = { [weak self] name, symbol in self?.audioConnected(name, symbol) }
     }
 
@@ -210,6 +250,7 @@ final class IslandModel {
         timer.restore()
         power.start()
         audio.start()
+        if preferences.isOn(.downloads) { downloads.start() }
         privacy.start()
         if preferences.consumeFirstLaunch() { show(.welcome) }
     }
@@ -258,10 +299,41 @@ final class IslandModel {
     private func audioConnected(_ name: String, _ symbol: String) {
         guard let id = show(.audio(name: name, symbol: symbol, battery: nil), feature: .audio) else { return }
         Task {
-            guard let level = await AudioMonitor.bluetoothBattery(of: name),
-                  let index = alerts.firstIndex(where: { $0.id == id }) else { return }
-            alerts[index].kind = .audio(name: name, symbol: symbol, battery: level)
+            // Right after connecting, the battery is often not known yet.
+            for _ in 0..<4 {
+                let level = await AudioMonitor.bluetoothBattery(of: name)
+                guard let index = alerts.firstIndex(where: { $0.id == id }) else { return }
+                if let level { alerts[index].kind = .audio(name: name, symbol: symbol, battery: level); return }
+                try? await Task.sleep(for: .seconds(0.7))
+            }
         }
+    }
+
+    /// Goes from "Plugged In" to "Charging" while it is on screen, but is no news by itself.
+    private func chargingChanged(_ reading: PowerMonitor.Reading) {
+        guard let index = alerts.firstIndex(where: { if case .power = $0.kind { true } else { false } }) else { return }
+        alerts[index].kind = .power(reading)
+    }
+
+    private func downloadsChanged(_ summary: DownloadMonitor.Summary?) {
+        guard preferences.isOn(.downloads), let summary else { return remove(Self.downloadsID) }
+        let format = { (bytes: Int64) in ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
+        let title = summary.count > 1 ? "\(summary.count) downloads" : summary.name ?? "Download"
+        let detail = summary.total.map { tr("\(format(summary.received)) of \(format($0))", "\(format(summary.received)) van \(format($0))") }
+            ?? (summary.received > 0 ? format(summary.received) : nil)
+        tasks[Self.downloadsID] = TaskInfo(id: Self.downloadsID, title: title, detail: detail, symbol: "arrow.down", color: .blue,
+                                           progress: summary.progress, started: tasks[Self.downloadsID]?.started ?? Date(),
+                                           attached: true, file: summary.file ?? DownloadMonitor.folder)
+        stack.add(Self.downloadsID)
+    }
+
+    private func downloaded(_ name: String?, _ file: URL?) {
+        show(.downloaded(name: name ?? "Download", file: file ?? DownloadMonitor.folder), feature: .downloads)
+    }
+
+    /// In Finder, which may look at files that Eiland itself has no access to.
+    private func reveal(_ file: URL) {
+        if file == DownloadMonitor.folder { NSWorkspace.shared.open(file) } else { NSWorkspace.shared.activateFileViewerSelecting([file]) }
     }
 
     private func remove(_ id: String) {
@@ -286,7 +358,8 @@ final class IslandModel {
         preferences.toggle(feature)
         switch feature {
         case .music: if preferences.isOn(.music) { music.start() } else { music.stop() }
-        case .tasks where !preferences.isOn(.tasks): tasks.keys.forEach(remove)
+        case .tasks where !preferences.isOn(.tasks): tasks.keys.filter { $0 != Self.downloadsID }.forEach(remove)
+        case .downloads: if preferences.isOn(.downloads) { downloads.start() } else { downloads.stop() }
         case .notes where page == .notes: collapse()
         default: break
         }
@@ -317,7 +390,7 @@ final class IslandModel {
                 return Reply(ok: false, error: tr("Terminal commands are turned off in the menu of Eiland", "Opdrachten uit Terminal staan uit in het menu van Eiland"))
             }
             guard let id = taskID(command) else { return Reply(ok: false, error: tr("No name given", "Geen naam opgegeven")) }
-            guard tasks[id] != nil || tasks.count < Self.maxTasks else {
+            guard tasks[id] != nil || tasks.keys.filter({ $0 != Self.downloadsID }).count < Self.maxTasks else {
                 return Reply(ok: false, error: tr("There are already \(Self.maxTasks) activities", "Er lopen al \(Self.maxTasks) activiteiten"))
             }
             tasks[id] = TaskInfo(id: id, title: command.title ?? command.id ?? "", detail: command.detail,
@@ -405,29 +478,18 @@ final class IslandModel {
                 try? await Task.sleep(for: .seconds(seconds))
                 return !Task.isCancelled
             }
-            self?.show(.power(.init(level: 80, pluggedIn: true, charging: true)))
+            self?.show(.power(.init(level: self?.power.reading?.level ?? 80, pluggedIn: true, charging: true)))
             guard await pause(3) else { return }
             self?.show(.audio(name: "AirPods (demo)", symbol: "airpods.pro", battery: 92))
             guard await pause(4) else { return }
-            var command = Command(.start)
-            command.id = "demo"
-            command.title = tr("Demo: building firmware", "Demo: firmware bouwen")
-            command.detail = tr("Compiling", "Compileren")
-            command.symbol = "hammer.fill"
-            command.progress = 0
-            _ = self?.handle(command)
-            for step in 1...20 {
+            let name = tr("Holiday photos (demo).zip", "Vakantiefoto's (demo).zip"), size: Int64 = 48_000_000
+            for step in 0...20 {
+                self?.downloadsChanged(.init(count: 1, name: name, progress: Double(step) / 20,
+                                             received: size / 20 * Int64(step), total: size))
                 guard await pause(0.3) else { break }
-                command = Command(.update)
-                command.id = "demo"
-                command.progress = Double(step) / 20
-                if step == 14 { command.detail = tr("Linking", "Koppelen") }
-                _ = self?.handle(command)
             }
-            command = Command(.stop)
-            command.id = "demo"
-            command.outcome = .success
-            _ = self?.handle(command)
+            self?.downloadsChanged(nil)
+            self?.downloaded(name, nil)
         }
     }
 
@@ -630,6 +692,7 @@ final class IslandModel {
         guard page == nil else { return }
         if target == Self.mainTarget, let alert {
             if case .taskDone(let task, _, _) = alert.kind, let source = task.source { openApp(source) }
+            if case .downloaded(_, let file?) = alert.kind { reveal(file) }
             return dismiss(alert.id)
         }
         guard let id = target == Self.mainTarget ? stack.primary : target else { return expand(.home) }
@@ -649,6 +712,7 @@ final class IslandModel {
     /// Opens the app behind an activity. False when there is none, such as for the timer.
     private func open(_ id: String) -> Bool {
         if id == Self.musicID { music.openPlayer(); return true }
+        if let file = tasks[id]?.file { reveal(file); return true }
         guard let source = tasks[id]?.source else { return false }
         openApp(source)
         return true
@@ -664,6 +728,10 @@ final class IslandModel {
             if id == Self.musicID { music.sync() }
         }
         // Whoever opens the island has seen what was on it.
+        if page == nil {
+            let g = geometry
+            openedFrom = g.minX...max(g.maxX, bubbles.indices.last.map { g.bubbleRect($0, metrics: metrics).maxX } ?? 0)
+        }
         if page == nil, let alert { alerts.removeAll { $0.id == alert.id }; if alert.isTimer { alarm?.stop() } }
         page = new
         if new == .notes { keyboardRequests += 1 }
@@ -712,6 +780,7 @@ final class IslandModel {
         case .audio(let name, _, _): tr("\(name) connected", "\(name) verbonden")
         case .unlocked: ""
         case .timerDone: tr("Timer is done", "Timer is klaar")
+        case .downloaded(let name, _): tr("\(name) downloaded", "\(name) gedownload")
         case .taskDone(let task, let success, _): task.title + " " + (success ? tr("done", "klaar") : tr("failed", "mislukt"))
         case .noteAdded(let note): tr("Added to notepad: \(note.headline)", "Op je kladblok: \(note.headline)")
         }
