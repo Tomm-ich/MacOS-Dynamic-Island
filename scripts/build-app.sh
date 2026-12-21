@@ -2,8 +2,8 @@
 # Builds dist/Eiland.app for this Mac. EILAND_ARCHS="arm64 x86_64" makes one app for every Mac.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION=2.0
-BUILD=3
+VERSION=2.1
+BUILD=4
 # Sign outside Documents: iCloud adds file attributes there that codesign refuses.
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
@@ -27,6 +27,7 @@ cat > "$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>Eiland</string>
   <key>CFBundleIdentifier</key><string>local.eiland</string>
   <key>CFBundleExecutable</key><string>Eiland</string>
@@ -39,6 +40,7 @@ cat > "$APP/Contents/Info.plist" <<P
   <key>LSMinimumSystemVersion</key><string>14.4</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>LSUIElement</key><true/>
+  <key>NSHumanReadableCopyright</key><string>© 2026 Tomm-ich. MIT License.</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSServices</key><array><dict>
     <key>NSMenuItem</key><dict><key>default</key><string>Add to Notepad</string></dict>

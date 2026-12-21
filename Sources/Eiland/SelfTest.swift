@@ -4,7 +4,8 @@ import CoreAudio
 import EilandCore
 
 /// Debug builds only: `Eiland --selftest <folder>` plays through every state with real mouse events sent to
-/// its own window, checks the outcome and saves what the window shows. The real mouse stays untouched.
+/// its own window, checks the outcome and saves what the window shows. The real mouse stays untouched, and the
+/// window stays out of sight unless EILAND_SHOW is set.
 @MainActor
 final class SelfTest {
     static var folder: URL? {
@@ -36,6 +37,10 @@ final class SelfTest {
         controller.mouseIsDown = { self.down }
         controller.ignoresOthers = true
         model.muted = true
+        // Far below the screen, so nobody who works on this Mac is bothered. Only the menu of part 1 shows.
+        if ProcessInfo.processInfo.environment["EILAND_SHOW"] == nil {
+            controller.panel.setFrameOrigin(CGPoint(x: controller.panel.frame.minX, y: -4000))
+        }
         // Room enough for everything; part 6 is about less.
         model.firstIcon = model.metrics.width / 2 + 140
         Task { [self] in
@@ -45,7 +50,7 @@ final class SelfTest {
             if part == nil || part == 3 { await tasksAndTimer() }
             if part == nil || part == 4 { await notepad() }
             if part == 5 { await notepadPictures() }
-            if part == nil || part == 6 { await besideTheIcons() }
+            if part == nil || part == 6 { outline(); await besideTheIcons() }
             print(failures == 0 ? "SELF TEST PASSED" : "SELF TEST: \(failures) FAILED")
             exit(failures == 0 ? 0 : 1)
         }
@@ -100,6 +105,14 @@ final class SelfTest {
         if !ok { failures += 1 }
     }
 
+    /// Our own window as macOS draws it, which needs no permission. Drawing the layers by hand misses small things.
+    private func picture() -> CGImage? {
+        typealias Take = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        guard let take = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return nil }
+        let only = CGWindowListOption.optionIncludingWindow.rawValue, bare = CGWindowImageOption.boundsIgnoreFraming.rawValue
+        return unsafeBitCast(take, to: Take.self)(.null, only, UInt32(controller.panel.windowNumber), bare)?.takeRetainedValue()
+    }
+
     private func snap(_ name: String, settle: Double = 0.9) async {
         await wait(settle)
         guard let layer = controller.panel.contentView?.layer else { return }
@@ -122,11 +135,15 @@ final class SelfTest {
         for x in stride(from: size.width / 2 + model.firstIcon + 9, to: size.width - 18, by: 36) {
             context.fillEllipse(in: CGRect(x: x, y: size.height - bar / 2 - 8, width: 16, height: 16))
         }
-        if layer.contentsAreFlipped() {
-            context.translateBy(x: 0, y: size.height)
-            context.scaleBy(x: 1, y: -1)
+        if let window = picture() {
+            context.draw(window, in: CGRect(origin: .zero, size: size))
+        } else {
+            if layer.contentsAreFlipped() {
+                context.translateBy(x: 0, y: size.height)
+                context.scaleBy(x: 1, y: -1)
+            }
+            (layer.presentation() ?? layer).render(in: context)
         }
-        (layer.presentation() ?? layer).render(in: context)
         count += 1
         guard let image = context.makeImage(),
               let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return }
@@ -211,14 +228,19 @@ final class SelfTest {
         await press(0, 10)
         check(model.page == .home, "a click at rest opens the overview")
         await snap("overview")
-        move(0, top + 15)
-        // From the run loop, like a real event: a menu opened inside a task would block all other tasks.
-        RunLoop.main.perform { MainActor.assumeIsolated { self.send(.rightMouseDown) } }
-        await wait(0.4)
+        for attempt in 1...4 {
+            // A key or a click by whoever is at the Mac closes the menu, and with it the island. Then try again.
+            if attempt > 1 { await wait(1); if model.page == nil { await press(0, 10) } }
+            move(0, top + 15)
+            // From the run loop, like a real event: a menu opened inside a task would block all other tasks.
+            RunLoop.main.perform { MainActor.assumeIsolated { self.send(.rightMouseDown) } }
+            await wait(0.4)
+            away()
+            await wait(1)
+            if model.menuOpen { break }
+        }
         check(controller.openMenu?.items.contains { $0.title == tr("Quit Eiland", "Stop Eiland") } == true, "right click opens the menu")
-        away()
-        await wait(1)
-        check(model.page == .home, "stays open as long as the menu is open")
+        check(model.menuOpen && model.page == .home, "stays open as long as the menu is open")
         controller.openMenu?.cancelTracking()
         await wait(1)
         check(model.page == nil, "closes when the pointer leaves")
@@ -340,6 +362,58 @@ final class SelfTest {
         await snap("back-to-music")
     }
 
+    /// The island on its way from any size to any other: always one piece, without a line on the inside.
+    private func outline() {
+        let floating = model.metrics.floating, bar = model.metrics.barHeight
+        var shapes = 0, wrong = 0
+        for width in stride(from: 185.0, through: 470, by: 47) {
+            for height in [26.0, 33, 35, 39, 44, 52, 61, 90, 190, 291] {
+                for down in floating ? [0.0, 3, 20, 39] : [0, 4, 17, 33, 39] where down <= height {
+                    for side in floating ? [60.0, 90, 140, 4000] : [0, 3, 9, 40, 62] {
+                        let shape = floating
+                            ? IslandShape(top: 0, bottom: 24, bodyCorner: 0, neckLeading: 0, neckTrailing: 0, bodyTop: 0,
+                                          bar: bar - down, free: side, floating: true)
+                            : IslandShape(top: 6, bottom: 24, bodyCorner: min(24, down), neckLeading: side,
+                                          neckTrailing: side * 0.8, bodyTop: down, bar: bar, free: 4000, floating: false)
+                        shapes += 1
+                        let path = shape.path(in: CGRect(x: 0, y: 0, width: width, height: height)).cgPath
+                        if !Self.isOnePiece(path) { wrong += 1 }
+                    }
+                }
+            }
+        }
+        check(wrong == 0, "the outline is one piece in \(shapes) shapes" + (wrong > 0 ? " (\(wrong) are not)" : ""))
+    }
+
+    /// Whether the path has one outline, with the island on only one side of it.
+    private static func isOnePiece(_ path: CGPath) -> Bool {
+        var at = CGPoint.zero, first = CGPoint.zero, outlines = 0, clean = true
+        func line(to end: CGPoint) {
+            let length = hypot(end.x - at.x, end.y - at.y)
+            if length > 0.35 {
+                let across = CGPoint(x: -(end.y - at.y) / length * 0.12, y: (end.x - at.x) / length * 0.12)
+                for part in [0.25, 0.5, 0.75] {
+                    let p = CGPoint(x: at.x + (end.x - at.x) * part, y: at.y + (end.y - at.y) * part)
+                    if path.contains(CGPoint(x: p.x + across.x, y: p.y + across.y)),
+                       path.contains(CGPoint(x: p.x - across.x, y: p.y - across.y)) { clean = false }
+                }
+            }
+            at = end
+        }
+        path.applyWithBlock { element in
+            let points = element.pointee.points
+            switch element.pointee.type {
+            case .moveToPoint: at = points[0]; first = at; outlines += 1
+            case .addLineToPoint: line(to: points[0])
+            case .addQuadCurveToPoint: at = points[1]
+            case .addCurveToPoint: at = points[2]
+            case .closeSubpath: line(to: first)
+            @unknown default: break
+            }
+        }
+        return clean && outlines == 1
+    }
+
     private func besideTheIcons() async {
         model.alert.map { model.dismiss($0.id) }
         playMusic()
@@ -357,7 +431,19 @@ final class SelfTest {
             away()
             _ = command(.stop, "build")
         }
-        check(model.strip.bubbles == 1 && !model.strip.minimal, "with a hidden menu bar everything fits")
+        check(model.strip.bubbles == 1 && !model.strip.minimal, "with room enough everything fits")
+        if model.metrics.floating {
+            // The menu bar of most Macs without a notch.
+            let metrics = model.metrics
+            model.metrics = NotchMetrics(width: 74, height: 20, floating: true, topInset: 3, barHeight: 24)
+            model.firstIcon = model.metrics.width / 2 + 130
+            model.timer.start(272)
+            await snap("low-bar", settle: 0.6)
+            model.firstIcon = model.metrics.width / 2 + 40
+            await snap("low-bar-minimal", settle: 0.6)
+            model.timer.cancel()
+            model.metrics = metrics
+        }
         for room in [0, 30, 60] {
             model.firstIcon = model.metrics.width / 2 + CGFloat(room)
             await wait(0.5)
@@ -391,7 +477,7 @@ final class SelfTest {
             let done = await download(folder.appendingPathComponent(name), size: 4_000_000, cancel: false)
             check(done.title == shown, "download shows its name: \(done.title ?? "nothing")")
             check(done.progress.map { $0 > 0.2 && $0 < 0.9 } == true, "download shows its progress: \(done.progress ?? -1)")
-            if case .downloaded(let title, _) = model.alert?.kind { check(title == shown, "tells that \(title) is there") } else { check(false, "tells that it is there") }
+            if case .downloaded(let title, _) = model.alert?.kind { check((title ?? "Download") == shown, "tells that \(shown) is there") } else { check(false, "tells that it is there") }
             await snap("downloaded", settle: 0.6)
             model.alert.map { model.dismiss($0.id) }
         }

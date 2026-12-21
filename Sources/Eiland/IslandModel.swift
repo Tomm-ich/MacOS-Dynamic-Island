@@ -28,7 +28,7 @@ struct IslandAlert: Equatable, Identifiable {
         case unlocked
         case timerDone(TimeInterval)
         case taskDone(TaskInfo, success: Bool, elapsed: TimeInterval)
-        case downloaded(name: String, file: URL?)
+        case downloaded(name: String?, file: URL?)
         case noteAdded(Note)
     }
 
@@ -39,7 +39,9 @@ struct IslandAlert: Equatable, Identifiable {
     /// Old news is no news: a charger from a minute ago needs no announcement.
     var isStale: Bool {
         switch kind {
-        case .power, .audio, .unlocked, .noteAdded, .downloaded: Date().timeIntervalSince(created) > 8
+        case .power, .audio, .unlocked, .noteAdded: Date().timeIntervalSince(created) > 8
+        // Still worth knowing when the island was open for a while.
+        case .downloaded: Date().timeIntervalSince(created) > 120
         default: false
         }
     }
@@ -169,7 +171,9 @@ final class IslandModel {
             return g
         case .compact:
             let strip = strip
-            return .row(metrics, leading: strip.leading, trailing: strip.trailing)
+            // Without a notch to keep in the middle, the pill itself stands there.
+            let leading = metrics.floating && !strip.minimal ? max(strip.leading, strip.trailing) : strip.leading
+            return .row(metrics, leading: leading, trailing: strip.trailing)
         case .alert: return alertGeometry
         case .expanded(let page): return .panel(metrics, width: 390, body: Self.tabsHeight + bodyHeight(page))
         case .drop: return .panel(metrics, width: dragOnIsland ? 350 : 330, body: dragOnIsland ? 92 : 84)
@@ -193,8 +197,9 @@ final class IslandModel {
         guard page == nil, !dragNearby, hovering else { return g }
         if !metrics.floating { g.topRadius = max(6, g.topRadius) }
         let (side, down): (CGFloat, CGFloat) = pressed == Self.mainTarget ? (2, 1) : (5, 4)
-        // Grows towards the icons only as far as there is room.
-        return g.grown(leading: side, trailing: g.isPanel ? side : min(side, strip.slack), height: down)
+        // Grows only as far as there is room before the icons, and equally on both sides, so it does not seem to move.
+        let room = g.isPanel ? side : min(side, strip.slack)
+        return g.grown(leading: room, trailing: room, height: down)
     }
 
     private func compactSides(_ id: String) -> (leading: CGFloat, trailing: CGFloat, minimal: CGFloat) {
@@ -328,7 +333,7 @@ final class IslandModel {
     }
 
     private func downloaded(_ name: String?, _ file: URL?) {
-        show(.downloaded(name: name ?? "Download", file: file ?? DownloadMonitor.folder), feature: .downloads)
+        show(.downloaded(name: name, file: file ?? DownloadMonitor.folder), feature: .downloads)
     }
 
     /// In Finder, which may look at files that Eiland itself has no access to.
@@ -378,16 +383,16 @@ final class IslandModel {
             timer.start(seconds)
         case .note:
             guard preferences.isOn(.notes) else {
-                return Reply(ok: false, error: tr("The notepad is turned off in the menu of Eiland", "Het kladblok staat uit in het menu van Eiland"))
+                return Reply(ok: false, error: tr("The notepad is turned off in Eiland's menu", "Het kladblok staat uit in het menu van Eiland"))
             }
-            guard let text = command.text, Note(typed: text) != nil else { return Reply(ok: false, error: tr("There is nothing in it", "Er staat niets in")) }
+            guard let text = command.text, Note(typed: text) != nil else { return Reply(ok: false, error: tr("The note is empty", "De notitie is leeg")) }
             guard let note = notes.add([.text(text)]) else { return Reply(ok: false, error: tr("Could not save. Is the disk full?", "Bewaren lukt niet. Is de schijf vol?")) }
             confirm(note)
         case .demo:
             demo()
         case .start:
             guard preferences.isOn(.tasks) else {
-                return Reply(ok: false, error: tr("Terminal commands are turned off in the menu of Eiland", "Opdrachten uit Terminal staan uit in het menu van Eiland"))
+                return Reply(ok: false, error: tr("Terminal commands are turned off in Eiland's menu", "Opdrachten uit Terminal staan uit in het menu van Eiland"))
             }
             guard let id = taskID(command) else { return Reply(ok: false, error: tr("No name given", "Geen naam opgegeven")) }
             guard tasks[id] != nil || tasks.keys.filter({ $0 != Self.downloadsID }).count < Self.maxTasks else {
@@ -780,7 +785,8 @@ final class IslandModel {
         case .audio(let name, _, _): tr("\(name) connected", "\(name) verbonden")
         case .unlocked: ""
         case .timerDone: tr("Timer is done", "Timer is klaar")
-        case .downloaded(let name, _): tr("\(name) downloaded", "\(name) gedownload")
+        case .downloaded(let name?, _): tr("\(name) downloaded", "\(name) gedownload")
+        case .downloaded: tr("Your download is done", "Je download is klaar")
         case .taskDone(let task, let success, _): task.title + " " + (success ? tr("done", "klaar") : tr("failed", "mislukt"))
         case .noteAdded(let note): tr("Added to notepad: \(note.headline)", "Op je kladblok: \(note.headline)")
         }

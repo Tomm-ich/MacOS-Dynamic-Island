@@ -30,8 +30,8 @@ struct IslandView: View {
                 BubbleView(model: model, id: id, size: r.width)
                     .offset(x: r.midX, y: r.minY)
                     // Splits off from the island like a drop, and melts back into it.
-                    .transition(.modifier(active: Slide(x: -r.width - 14, scale: 0.7),
-                                          identity: Slide(x: 0, scale: 1)))
+                    .transition(reduceMotion ? .opacity : .modifier(active: Slide(x: -r.width - 14, scale: 0.7),
+                                                                   identity: Slide(x: 0, scale: 1)))
             }
             island(g)
         }
@@ -63,8 +63,10 @@ struct IslandView: View {
     }
 
     private func island(_ g: IslandGeometry) -> some View {
-        let shape = IslandShape(top: g.topRadius, bottom: g.bottomRadius, shoulder: model.metrics.barHeight + IslandGeometry.gap,
-                                leading: g.isPanel ? g.leading : 0, trailing: g.isPanel ? g.trailing : 0,
+        let shape = IslandShape(top: g.topRadius, bottom: g.bottomRadius, bodyCorner: g.isPanel ? g.bottomRadius : 0,
+                                neckLeading: g.isPanel ? g.leading : 0, neckTrailing: g.isPanel ? g.trailing : 0,
+                                bodyTop: g.isPanel ? g.shoulder : 0,
+                                bar: model.metrics.barHeight - g.y, free: min(4000, model.firstIcon - g.centerOffset),
                                 floating: model.metrics.floating)
         let lifted = g.isPanel
         return ZStack(alignment: .top) { content }
@@ -77,7 +79,7 @@ struct IslandView: View {
                     // On the menu bar a shadow would only look like dirt between the icons.
                     .mask {
                         Rectangle().padding(.horizontal, -60).padding(.bottom, -60)
-                            .padding(.top, max(0, model.metrics.barHeight - g.y))
+                            .padding(.top, model.metrics.barHeight - g.y)
                     }
                 shape.fill(.black)
             }
@@ -118,7 +120,7 @@ struct IslandView: View {
         let swap: AnyTransition = reduceMotion ? .opacity : .asymmetric(
             insertion: AnyTransition(.blurReplace).combined(with: .scale(scale: 0.92, anchor: .top))
                 .animation(.easeOut(duration: 0.24).delay(0.05)),
-            removal: .opacity.animation(.easeIn(duration: 0.12)))
+            removal: .opacity.animation(.easeOut(duration: 0.09)))
         switch model.presentation {
         case .idle:
             PrivacyRow(model: model, geometry: g) { EmptyView() } trailing: { EmptyView() }
@@ -173,7 +175,7 @@ struct CompactView: View {
         PrivacyRow(model: model, geometry: geometry) {
             switch id {
             case IslandModel.musicID:
-                Artwork(music: model.music, size: 22, radius: 6)
+                Artwork(music: model.music, size: model.metrics.symbolSize, radius: 6)
             case IslandModel.timerID where minimal:
                 time
             case IslandModel.timerID:
@@ -182,7 +184,7 @@ struct CompactView: View {
             default:
                 if let task = model.tasks[id] {
                     ZStack {
-                        if minimal { TaskRing(task: task, size: 22) }
+                        if minimal { TaskRing(task: task, size: model.metrics.symbolSize) }
                         Image(systemName: task.symbol).font(.system(size: minimal ? 9 : 13, weight: minimal ? .bold : .semibold))
                             .foregroundStyle(task.color)
                     }
@@ -196,7 +198,7 @@ struct CompactView: View {
             case IslandModel.timerID:
                 time
             default:
-                if let task = model.tasks[id] { TaskRing(task: task, size: 18) }
+                if let task = model.tasks[id] { TaskRing(task: task, size: min(18, model.metrics.symbolSize)) }
             }
         }
         .activityAccessibility(model, id)
@@ -218,7 +220,7 @@ extension View {
             tr("Timer, \(model.timer.text(at: .now)) left", "Timer, nog \(model.timer.text(at: .now))")
         default:
             [model.tasks[id]?.title ?? tr("Activity", "Activiteit"),
-             model.tasks[id]?.progress.map { tr("\(Int($0 * 100)) percent", "\(Int($0 * 100)) procent") } ?? tr("busy", "bezig")]
+             model.tasks[id]?.progress.map { tr("\(Int($0 * 100)) percent", "\(Int($0 * 100)) procent") } ?? tr("in progress", "bezig")]
                 .joined(separator: ", ")
         }
         return accessibilityElement(children: .ignore)
@@ -262,15 +264,14 @@ struct BubbleView: View {
                 Artwork(music: model.music, size: size - 8, radius: size / 2)
             case IslandModel.timerID:
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    ZStack {
-                        Ring(fraction: model.timer.fraction(at: context.date), color: .orange, size: size - 6, lineWidth: 2.2)
-                        Image(systemName: "timer").font(.system(size: 9, weight: .bold)).foregroundStyle(.orange)
-                    }
+                    Ring(fraction: model.timer.fraction(at: context.date), color: .orange, size: size - 6, lineWidth: 2.2)
                 }
+                Image(systemName: model.timer.isPaused ? "pause.fill" : "timer")
+                    .font(.system(size: size / 3, weight: .bold)).foregroundStyle(.orange)
             default:
                 if let task = model.tasks[id] {
                     TaskRing(task: task, size: size - 6)
-                    Image(systemName: task.symbol).font(.system(size: 8.5, weight: .bold)).foregroundStyle(task.color)
+                    Image(systemName: task.symbol).font(.system(size: size * 0.315, weight: .bold)).foregroundStyle(task.color)
                 }
             }
         }

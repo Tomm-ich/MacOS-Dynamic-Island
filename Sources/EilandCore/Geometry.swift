@@ -17,6 +17,9 @@ public struct NotchMetrics: Equatable {
         self.topInset = topInset
         self.barHeight = barHeight ?? height + topInset
     }
+
+    /// For the picture or ring in the strip. A Mac without a notch has a lower menu bar.
+    public var symbolSize: CGFloat { min(22, height - 4) }
 }
 
 /// Outline of the island. At rest it is a strip in the menu bar. Open, it hangs below the menu bar, joined to the

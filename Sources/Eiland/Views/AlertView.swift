@@ -43,10 +43,10 @@ struct AlertView: View {
             .animation(.spring(response: 0.4, dampingFraction: 0.7), value: battery)
         case .taskDone(let task, let success, let elapsed):
             panel(symbol: success ? "checkmark.circle.fill" : "xmark.circle.fill", color: success ? .green : .red,
-                  title: task.title, detail: success ? tr("Done after \(clockText(elapsed))", "Klaar na \(clockText(elapsed))")
-                                             : tr("Failed after \(clockText(elapsed))", "Mislukt na \(clockText(elapsed))")) { EmptyView() }
+                  title: task.title, detail: outcome(success, elapsed)) { EmptyView() }
         case .downloaded(let name, _):
-            panel(symbol: "arrow.down.circle.fill", color: .blue, title: name, detail: tr("Downloaded", "Gedownload")) { EmptyView() }
+            panel(symbol: "arrow.down.circle.fill", color: .blue, title: name ?? tr("Your download", "Je download"),
+                  detail: tr("Downloaded", "Gedownload")) { EmptyView() }
         case .noteAdded(let note):
             panel(symbol: "note.text", color: .yellow, title: tr("Added to Notepad", "Op je kladblok"), detail: note.headline) {
                 if let image = model.notes.image(for: note) {
@@ -59,7 +59,7 @@ struct AlertView: View {
             panel(symbol: "hand.tap.fill", color: .cyan, title: tr("Welcome to Eiland", "Welkom bij Eiland"),
                   detail: tr("Press and hold to open", "Houd ingedrukt om te openen")) { EmptyView() }
         case .timerDone(let total):
-            panel(symbol: nil, color: .orange, title: "Timer", detail: tr("\(clockText(total)) elapsed", "\(clockText(total)) is voorbij")) {
+            panel(symbol: nil, color: .orange, title: tr("Timer Done", "Timer klaar"), detail: clockText(total)) {
                 HStack(spacing: 8) {
                     Button { model.timer.start(total) } label: {
                         Image(systemName: "arrow.clockwise").font(.system(size: 16, weight: .semibold)).foregroundStyle(.orange)
@@ -74,6 +74,12 @@ struct AlertView: View {
                 }
             }
         }
+    }
+
+    private func outcome(_ success: Bool, _ elapsed: TimeInterval) -> String {
+        if elapsed < 1 { return success ? tr("Done", "Klaar") : tr("Failed", "Mislukt") }
+        let time = clockText(elapsed)
+        return success ? tr("Done after \(time)", "Klaar na \(time)") : tr("Failed after \(time)", "Mislukt na \(time)")
     }
 
     private func strip(@ViewBuilder leading: () -> some View, @ViewBuilder trailing: () -> some View) -> some View {

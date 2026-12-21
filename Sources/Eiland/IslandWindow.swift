@@ -113,7 +113,16 @@ final class IslandController: NSObject, NSMenuDelegate {
     }
 
     /// Not in the self test, which decides for itself how much room there is.
-    func watchMenuBar() { menuBarRoom.start() }
+    func watchMenuBar() {
+        menuBarRoom.start()
+        watchNeed()
+    }
+
+    private func watchNeed() {
+        withObservationTracking { _ = menuBarRoom.isNeeded() } onChange: { [weak self] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.menuBarRoom.needChanged(); self?.watchNeed() } }
+        }
+    }
 
     // MARK: Keyboard
 

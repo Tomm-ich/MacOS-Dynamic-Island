@@ -98,6 +98,8 @@ struct Spinner: NSViewRepresentable {
             turn.duration = 1
             turn.repeatCount = .infinity
             turn.isRemovedOnCompletion = false
+            // It may turn for as long as a command runs, so it does not need every frame of a 120 Hz screen.
+            turn.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 60, preferred: 30)
             ring.add(turn, forKey: "turn")
             layer?.addSublayer(ring)
         }

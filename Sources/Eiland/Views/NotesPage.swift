@@ -125,7 +125,7 @@ struct NotesPage: View {
         } else if store.deleted != nil {
             HStack(spacing: 10) {
                 Text(tr("Deleted", "Verwijderd")).dimmed(0.7)
-                Button { store.undoDelete() } label: { Text(tr("Undo", "Zet terug")).foregroundStyle(.yellow) }.buttonStyle(.plain)
+                Button { store.undoDelete() } label: { Text(tr("Undo", "Herstel")).foregroundStyle(.yellow) }.buttonStyle(.plain)
             }
             .font(.system(size: 12, weight: .medium))
             .padding(.horizontal, 14).frame(height: 28)
@@ -232,14 +232,14 @@ struct DropZone: View {
             Image(systemName: "note.text.badge.plus").font(.system(size: 22, weight: .medium))
                 .foregroundStyle(.yellow)
                 .scaleEffect(targeted ? 1.12 : 1)
-            Text(targeted ? tr("Drop to add to notepad", "Laat los voor je kladblok") : tr("Drag here for your notepad", "Sleep hierheen voor je kladblok"))
+            Text(targeted ? tr("Drop to Add to Notepad", "Laat los om te bewaren") : tr("Drag Here for Your Notepad", "Sleep hierheen voor je kladblok"))
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
                 .contentTransition(.opacity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
-            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.yellow.opacity(targeted ? 0.16 : 0.05))
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.yellow.opacity(targeted ? 0.16 : 0.05))
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(.yellow.opacity(targeted ? 0.9 : 0.35), style: StrokeStyle(lineWidth: 1.5, dash: targeted ? [] : [6, 5]))
         }
         .padding(10)

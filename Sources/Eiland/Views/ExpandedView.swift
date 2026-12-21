@@ -315,7 +315,7 @@ private struct HomePage: View {
                             Text("\(minutes)").font(.system(size: 16, weight: .medium)).monospacedDigit().foregroundStyle(.orange)
                         }
                         .buttonStyle(RoundButton(background: .orange.opacity(0.22), size: 42))
-                        .accessibilityLabel(tr("\(minutes) minute timer", "Timer van \(minutes) minuten"))
+                        .accessibilityLabel(tr("\(minutes) minute timer", "Timer van \(minutes) \(minutes == 1 ? "minuut" : "minuten")"))
                     }
                 }
                 Text("min").font(.system(size: 12)).dimmed(0.5)

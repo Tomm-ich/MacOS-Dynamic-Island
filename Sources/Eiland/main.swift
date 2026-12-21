@@ -34,7 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// "Add to Notepad" in the Services menu of other apps.
     @objc func addToNotes(_ pasteboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
-        guard model.preferences.isOn(.notes) else { error.pointee = tr("The notepad is turned off in the menu of Eiland", "Het kladblok staat uit in het menu van Eiland") as NSString; return }
+        guard model.preferences.isOn(.notes) else { error.pointee = tr("The notepad is turned off in Eiland's menu", "Het kladblok staat uit in het menu van Eiland") as NSString; return }
         if !model.addNotes(NotesStore.read(pasteboard)), !model.notes.failed { error.pointee = tr("The notepad cannot use this", "Hier kan het kladblok niets mee") as NSString }
     }
 

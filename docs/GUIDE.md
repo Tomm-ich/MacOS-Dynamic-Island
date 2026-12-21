@@ -22,7 +22,7 @@
 4. **Play a song** in Spotify or Apple Music. macOS asks whether Eiland may control the player. Allow it to get the artwork and working buttons.
 5. **Keep it around.** Right-click the island and choose **Open at Login**.
 
-At rest the island is exactly as large as the notch, so there is nothing to see. That is on purpose. Right-click the notch and choose **Show Demo** to see it in action. Everything in the demo also happens for real: plugging in, connecting AirPods, a timer and a download.
+At rest the island is exactly as large as the notch, so there is nothing to see. That is on purpose. On a Mac without a notch you see a small black pill in the middle of the menu bar. Right-click the island and choose **Show Demo** to see it in action. Everything in the demo also happens for real: plugging in, connecting AirPods and downloading a file.
 
 ## Moving around the island
 
@@ -41,7 +41,7 @@ Up to three activities show at once: one in the island and two in circles beside
 
 ![One activity in the island and two in circles, beside the menu bar icons](images/activities.png)
 
-**Your menu bar icons stay free.** Eiland looks where they begin and fits in the room beside the notch. With little room you see fewer circles, or only the essence of an activity on the left of the notch. An open island hangs below the menu bar.
+**Your menu bar icons stay in view.** Eiland looks where they begin and fits in the room beside the notch. With little room you see fewer circles, or only the essence of an activity on the left of the notch. An open island hangs below the menu bar.
 
 Would you rather open the island with a click, or by pointing at it? Right-click and choose **Expand By**.
 
@@ -65,7 +65,7 @@ For anything you want to keep for a moment, without opening an app.
 
 - **Click** a note to copy it.
 - **Drag** a note into another app.
-- **Point at** a note to edit, open or delete it. Deleted something by mistake? Click **Undo**.
+- **Hover over** a note to edit, open or delete it. Deleted something by mistake? Click **Undo**.
 
 Half-typed text stays in the field when the island closes. If you were editing a note, the change is saved. Press Escape to discard it.
 
@@ -91,11 +91,11 @@ The alarm rings for a minute, or until you stop it. If you are typing in the not
 
 ![A download in the open island](images/download.png)
 
-A download shows its progress in the island. When it is there, a short alert tells you. Click that alert to see the file in Finder. Several downloads at once show as one activity.
+A download shows its progress in the island. When it finishes, a short alert tells you. Click that alert to see the file in Finder. Several downloads at once show as one activity.
 
 This works for browsers and apps that share their progress with macOS and save in your **Downloads** folder. It was tested with Firefox and Chrome. Eiland does not need access to your files for this. Very small downloads are done before there is any progress to show, so you only get the alert.
 
-Chrome keeps the name of a file to itself until it has arrived, so there you see **Download** instead.
+Chrome keeps the name of a file to itself until it has arrived, so there you see **Download** instead of the name.
 
 ## Alerts and the privacy dot
 
@@ -106,17 +106,17 @@ Chrome keeps the name of a file to itself until it has arrived, so there you see
 - **Alerts** appear when you plug in or unplug, when the battery is low, when AirPods or other Bluetooth audio connect, when a download is done, and when you unlock your Mac. For AirPods you also see the battery, if macOS knows it.
 - **An orange dot** means an app is using the microphone. **A green dot** means the camera is on. Open the overview to see which app uses the microphone.
 
-Alerts wait while the island is open.
+Alerts wait while the island is open. When it closes, you see only what is still news: a finished download is kept for two minutes, a charger or headphones for a few seconds.
 
 ## Terminal
 
 Put the `eiland` command in your path once. Run this, then open a new Terminal window:
 
 ```bash
-mkdir -p ~/.local/bin && ln -sf /Applications/Eiland.app/Contents/Helpers/eiland ~/.local/bin/eiland && echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
+mkdir -p ~/.local/bin && ln -sf /Applications/Eiland.app/Contents/Helpers/eiland ~/.local/bin/eiland && { grep -qs '\.local/bin' ~/.zshrc || echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc; }
 ```
 
-Is your app in another place than Applications? Then change that part of the line.
+If Eiland isn't in Applications, change the path in that line.
 
 ### Follow a command
 
@@ -165,7 +165,7 @@ Replace `sleep 1` with your own work.
 | `--icon` | A name from Apple's free app [SF Symbols](https://developer.apple.com/sf-symbols/) |
 | `--color` | green, orange, red, yellow, purple, pink, white or cyan |
 
-Ten activities can exist at once. One that you start yourself disappears after eight hours.
+Up to ten activities can run at once. Activities you start with `eiland start` end after eight hours.
 
 ## Settings
 
@@ -176,13 +176,13 @@ Everything is in the menu: right-click the island, or click **…** when it is o
 - **Shortcut ⌃⌥K for Notepad**: turn it off if you use that shortcut for something else.
 - **Open at Login**: start Eiland with your Mac.
 
-Eiland follows **Reduce motion** and **Increase contrast** in System Settings > Accessibility, and works with VoiceOver.
+Eiland follows **Reduce motion** and **Increase contrast** in System Settings > Accessibility, and describes its contents to VoiceOver.
 
 ## Troubleshooting
 
 **macOS does not want to open Eiland.** Click **Done**, go to **System Settings** > **Privacy & Security**, scroll down and click **Open Anyway**. The button shows up only after you tried to open Eiland.
 
-**I do not see anything.** At rest the island hides behind the notch. Right-click the notch: if a menu opens, Eiland is running.
+**I do not see anything.** At rest the island is hidden by the notch. Right-click the notch: if a menu opens, Eiland is running.
 
 **The music buttons do nothing, or there is no artwork.** Allow Eiland in **System Settings** > **Privacy & Security** > **Automation**.
 
@@ -192,7 +192,7 @@ Eiland follows **Reduce motion** and **Increase contrast** in System Settings > 
 
 **The island covers a menu of an app.** Eiland can see where the icons on the right begin, but macOS does not tell where the menus on the left end. In an app with many menus the left edge of an activity can cover the last one. Swipe the activity away sideways. Swipe sideways again at rest to bring it back.
 
-**An icon in the menu bar disappears for a moment.** macOS hides icons when the menu bar is full. To find out how much room there is, Eiland now and then adds an invisible icon for a fraction of a second. In a full menu bar it does this only when an app starts or quits, or when you switch to another space or screen.
+**An icon in the menu bar disappears for a moment.** macOS hides icons when the menu bar is full. To find out how much room there is, Eiland now and then adds an invisible icon for a fraction of a second. In a full menu bar it does this only while the island shows something, when an app starts or quits, or when you switch to another space or screen.
 
 **A download does not show.** Check that the browser saves in **Downloads**, and that **Live Activities** > **Downloads** is on in the menu.
 
@@ -217,7 +217,7 @@ If the notes file is ever damaged, Eiland sets it aside as `notes-damaged-….js
 
 Eiland sends nothing. It fetches one thing from the internet: album artwork, from the address Spotify provides. It does not look for updates.
 
-To uninstall, turn off **Open at Login**, choose **Quit Eiland**, and move the app to the Trash. To remove your notes as well, delete the `Eiland` folder above.
+To uninstall, turn off **Open at Login**, choose **Quit Eiland**, and move the app to the Trash. To remove your notes as well, delete the `Eiland` folder above. To remove the settings, run `defaults delete local.eiland`.
 
 ## For developers
 
@@ -236,10 +236,10 @@ Run the unit tests:
 swift test
 ```
 
-The self test plays through every state in the real window, checks the outcome and saves pictures. Part 1 opens a menu and part 4 uses your keyboard for a few seconds, so leave the Mac alone while they run. Part 5 only makes pictures of the notepad. Part 6 checks that nothing is ever drawn over the menu bar icons, and tests downloads and headphones.
+The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. Only part 1, which opens a menu, and part 4, which uses your keyboard for a few seconds, ask you to leave the Mac alone. Part 5 only makes pictures of the notepad. Part 6 checks that nothing is ever drawn over the menu bar icons, and tests downloads and headphones.
 
 ```bash
-swift build && mkdir -p .build/pictures && .build/debug/Eiland --selftest .build/pictures 2
+swift build && mkdir -p .build/pictures/downloads && EILAND_DOWNLOADS=.build/pictures/downloads .build/debug/Eiland --selftest .build/pictures 2
 ```
 
 | Variable | Effect |
@@ -248,8 +248,9 @@ swift build && mkdir -p .build/pictures && .build/debug/Eiland --selftest .build
 | `EILAND_FOLDER=<folder>` | Runs a separate copy with its own notes, next to the real one |
 | `EILAND_DOWNLOADS=<folder>` | Watches another folder than Downloads |
 | `EILAND_LANGUAGE=en` or `nl` | Overrides the language |
+| `EILAND_SHOW=1` | Shows the self test on screen |
 | `EILAND_IDENTITY=-` | Makes the build script sign without a certificate |
 
-To make a release, raise `VERSION` and `BUILD` in `scripts/build-app.sh`, update `.github/release-notes.md`, and push a tag such as `v2.1`. GitHub tests the code, builds the app for Apple Silicon and Intel, and publishes it.
+To make a release, raise `VERSION` and `BUILD` in `scripts/build-app.sh`, update `.github/release-notes.md`, and push a tag such as `v2.2`. GitHub tests the code, builds the app for Apple Silicon and Intel, and publishes it.
 
-Every text in the app is written as `tr("English", "Nederlands")`, so both languages stay together.
+Texts in the app are written as `tr("English", "Nederlands")`, so both languages stay together.

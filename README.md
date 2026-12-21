@@ -32,8 +32,10 @@ Eiland has no Dock icon. Right-click the island for all options.
 <summary>Install from Terminal</summary>
 
 ```bash
-curl -fL https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest/download/Eiland.zip -o /tmp/Eiland.zip && ditto -xk /tmp/Eiland.zip /Applications && open /Applications/Eiland.app
+curl -fL https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest/download/Eiland.zip -o "$TMPDIR/Eiland.zip" && { pkill -x Eiland; rm -rf /Applications/Eiland.app; ditto -xk "$TMPDIR/Eiland.zip" /Applications; } && open /Applications/Eiland.app
 ```
+
+This also replaces an older version. Your notes and settings stay.
 
 macOS does not show that warning for files downloaded this way, so you skip steps 2 and 3. Only do this if you trust this project.
 </details>

@@ -47,6 +47,11 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(r.minX, -92.5 - 40)
     }
 
+    func testPicturesFitInALowMenuBar() {
+        XCTAssertEqual(NotchMetrics(width: 185, height: 32, floating: false).symbolSize, 22)
+        XCTAssertEqual(NotchMetrics(width: 74, height: 20, floating: true, topInset: 3, barHeight: 24).symbolSize, 16)
+    }
+
     func testBubblesNeverTouchTheIslandOrEachOther() {
         for m in [NotchMetrics(width: 185, height: 32, floating: false),
                   NotchMetrics(width: 70, height: 24, floating: true, topInset: 3)] {

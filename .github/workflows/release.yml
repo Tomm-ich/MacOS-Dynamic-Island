@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check that the tag matches the version of the app
-        run: grep -qx "VERSION=${GITHUB_REF_NAME#v}" scripts/build-app.sh
+        run: grep -Fqx "VERSION=${GITHUB_REF_NAME#v}" scripts/build-app.sh
       - run: swift test
       - run: ./scripts/package.sh
         env:
