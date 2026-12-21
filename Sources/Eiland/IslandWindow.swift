@@ -87,6 +87,7 @@ final class IslandController: NSObject, NSMenuDelegate {
     private(set) weak var openMenu: NSMenu?
     private let menuBarRoom = MenuBarRoom()
     private var swipe = (dx: CGFloat(0), dy: CGFloat(0), done: false)
+    private var swipedCircle: String?
 
     init(model: IslandModel) {
         self.model = model
@@ -293,7 +294,7 @@ final class IslandController: NSObject, NSMenuDelegate {
         if g.contains(point) { model.openedFrom = nil; return true }
         // Just opened by pressing beside the notch: give the pointer time to come down to the island.
         if model.page != nil, let from = model.openedFrom, from.contains(point.x), (-2...m.barHeight).contains(point.y) { return true }
-        return model.bubbles.indices.contains { g.bubbleRect($0, metrics: m).insetBy(dx: -3, dy: -3).contains(point) }
+        return model.bubble(at: point) != nil
     }
 
     private func scrolled(_ event: NSEvent) {
@@ -304,7 +305,11 @@ final class IslandController: NSObject, NSMenuDelegate {
     }
 
     func followSwipe(dx: CGFloat, dy: CGFloat, began: Bool, natural: Bool) {
-        if began { swipe = (0, 0, false) }
+        if began {
+            swipe = (0, 0, false)
+            // What the fingers started on, even when it moves away underneath the pointer.
+            swipedCircle = model.bubble(at: islandPoint)
+        }
         guard !swipe.done else { return }
         // Follow the fingers, whatever the scroll direction setting is.
         swipe.dx += natural ? dx : -dx
@@ -313,9 +318,9 @@ final class IslandController: NSObject, NSMenuDelegate {
         // One action per swipe, however far the fingers travel.
         swipe.done = true
         if abs(swipe.dx) > abs(swipe.dy) {
-            model.swipe(swipe.dx > 0 ? .right : .left)
+            model.swipe(swipe.dx > 0 ? .right : .left, on: swipedCircle)
         } else {
-            model.swipe(swipe.dy > 0 ? .down : .up)
+            model.swipe(swipe.dy > 0 ? .down : .up, on: swipedCircle)
         }
     }
 
@@ -327,7 +332,7 @@ final class IslandController: NSObject, NSMenuDelegate {
         menu().popUp(positioning: nil, at: point, in: view)
     }
 
-    private func menu() -> NSMenu {
+    func menu() -> NSMenu {
         let menu = NSMenu()
         menu.delegate = self
         menu.autoenablesItems = false
@@ -347,8 +352,22 @@ final class IslandController: NSObject, NSMenuDelegate {
             menu.addItem(item)
         }
         menu.addItem(submenu(tr("New Timer", "Nieuwe timer"), timers))
+        // For whoever has a mouse, and so cannot swipe.
+        if let id = pointedActivity {
+            let name = model.name(of: id)
+            menu.addItem(ActionItem(tr("Hide “\(name.prefix(30))”", "Verberg “\(name.prefix(30))”")) { [model] in model.hide(id) })
+        }
         if !model.stack.hidden.isEmpty {
             menu.addItem(ActionItem(tr("Bring Back Hidden Activity", "Verborgen activiteit terughalen")) { [model] in model.restoreHidden() })
+        }
+        if !model.schedule.commands.isEmpty {
+            let plans = NSMenu()
+            for command in model.schedule.commands {
+                guard let id = command.id, let at = command.at else { continue }
+                let when = Date(timeIntervalSince1970: at).formatted(.dateTime.weekday().day().month().hour().minute())
+                plans.addItem(ActionItem("\((command.title ?? id).prefix(30)) (\(when))") { [model] in model.callOff(id) })
+            }
+            menu.addItem(submenu(tr("Call Off a Planned Activity", "Geplande activiteit afzeggen"), plans))
         }
         menu.addItem(.separator())
 
@@ -381,6 +400,13 @@ final class IslandController: NSObject, NSMenuDelegate {
         menu.addItem(ActionItem(tr("Quit Eiland", "Stop Eiland")) { NSApp.terminate(nil) })
 
         return menu
+    }
+
+    /// The activity under the pointer, or the one whose page is open.
+    private var pointedActivity: String? {
+        if case .activity(let id) = model.page { return model.stack.visible.contains(id) ? id : nil }
+        guard case .compact(let id) = model.presentation else { return nil }
+        return model.bubble(at: islandPoint) ?? id
     }
 
     private func submenu(_ title: String, _ menu: NSMenu) -> NSMenuItem {

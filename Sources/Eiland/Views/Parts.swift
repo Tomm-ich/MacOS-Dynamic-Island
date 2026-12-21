@@ -33,6 +33,30 @@ struct TaskRing: View {
     }
 }
 
+/// The words on the right side of an activity: a score, a countdown, or how long a call lasts.
+struct TaskLabel: View {
+    var task: TaskInfo
+
+    var body: some View {
+        switch task.label {
+        case .text(let text): line(text)
+        // The time shown rounds up on the way down, so both kinds change exactly with the second.
+        case .countdown(let end): ticking(from: end) { countdownText(end.timeIntervalSince($0)) }
+        case .elapsed(let start): ticking(from: start) { clockText($0.timeIntervalSince(start)) }
+        case nil: EmptyView()
+        }
+    }
+
+    private func ticking(from moment: Date, _ text: @escaping (Date) -> String) -> some View {
+        let whole = (moment.timeIntervalSinceNow).truncatingRemainder(dividingBy: 1)
+        return TimelineView(.periodic(from: Date(timeIntervalSinceNow: whole - 1 + 0.01), by: 1)) { line(text($0.date)) }
+    }
+
+    private func line(_ text: String) -> some View {
+        Text(text).monospacedDigit().foregroundStyle(task.color).lineLimit(1)
+    }
+}
+
 struct Artwork: View {
     var music: MusicController
     var size: CGFloat
@@ -48,6 +72,8 @@ struct Artwork: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        // Fades as one picture. Otherwise the note underneath shines through.
+        .compositingGroup()
         .animation(.easeOut(duration: 0.25), value: music.artwork)
     }
 }

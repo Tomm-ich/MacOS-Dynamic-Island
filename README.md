@@ -2,7 +2,7 @@
 
 A Dynamic Island for your MacBook, with a notepad inside.
 
-Music, timers, downloads, terminal commands and system alerts live around the notch, beside your menu bar icons and never over them. Drag anything onto it, or press ⌃⌥K and type, and it lands on your notepad. On a Mac without a notch, Eiland floats as a pill at the top of the screen.
+Music, calls, timers, downloads, your own activities and system alerts live around the notch, beside your menu bar icons and never over them. Drag anything onto it, or press ⌃⌥K and type, and it lands on your notepad. On a Mac without a notch, Eiland floats as a pill at the top of the screen.
 
 ![Eiland showing music, the notepad, a download, a drop, three activities and a timer, with the menu bar icons in view](docs/preview.png)
 
@@ -11,7 +11,7 @@ Music, timers, downloads, terminal commands and system alerts live around the no
 - **Native.** Swift and SwiftUI, no dependencies, no private APIs. Close to no CPU use at rest.
 - **Private.** No account, no tracking. Your notes stay on your Mac.
 - **Out of the way.** Eiland finds out where your menu bar icons begin and stays off them.
-- **Scriptable.** `eiland run make` shows your build in the notch.
+- **Yours to fill.** `eiland run make` shows your build in the notch, and a Shortcut or Siri can put a delivery, a match or a timer there.
 - **Two languages.** Dutch on a Mac set to Dutch, English everywhere else.
 
 *Eiland* is Dutch for *island*.
@@ -56,16 +56,18 @@ git clone https://github.com/Tomm-ich/MacOS-Dynamic-Island.git && cd MacOS-Dynam
 |---|---|
 | Press and hold the island | Open it, with controls |
 | Click the island | Go to the app behind the activity |
-| Swipe sideways with two fingers | Hide the activity |
+| Swipe sideways with two fingers | Hide the activity under the pointer |
 | Drag something onto the notch | Add it to your notepad |
 | Press ⌃⌥K | Open the notepad and start typing |
 | Right-click | See all options |
 
-**The [guide](docs/GUIDE.md) covers everything else**: the notepad, the terminal command, settings and troubleshooting.
+**The [guide](docs/GUIDE.md) covers everything else**: the notepad, calls, the terminal command, Shortcuts and Siri, settings and troubleshooting.
 
 ## What it cannot do
 
-- Show Live Activities of other apps, phone calls or navigation. macOS does not give apps access to those.
+- Show Live Activities of other apps, or navigation. macOS does not give apps access to those.
+- Answer or end a call, or tell who is calling. It shows that you are in a call and for how long. For the rest, click it to go to the app.
+- Recognize a call in a browser. macOS only says that the browser uses the microphone.
 - Show downloads outside your Downloads folder.
 - Show music from a browser. Only Spotify and Apple Music offer this officially.
 - Ring a timer while your Mac sleeps. It rings as soon as you open it again.

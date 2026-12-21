@@ -1,18 +1,21 @@
-Version 2.1 makes the island move as one smooth shape again.
+Version 2.2 puts more in the island, and fits it in less room.
+
+**New**
+
+- **Calls.** A green phone with the time shows that you are in a call in FaceTime, WhatsApp, Discord, Zoom, Teams or Slack. Voice Memos and QuickTime Player show in red.
+- **More alerts.** Silent, Wi-Fi off, no internet, a hotspot, AirPlay, and Bluetooth keyboards, mice and controllers. Each kind has a switch in the menu.
+- **Your own activities can do more.** Show a score with `--value 2-1`, count down with `--until 18:40`, plan a start with `--at 20:45`, and open the island for a moment with `--alert`. An activity now has a button to end it.
+- **Shortcuts and Siri.** Links such as `eiland://timer?duration=12` start a timer or an activity, so you can do it with your voice. The [guide](https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/docs/GUIDE.md#shortcuts-and-siri) shows how.
 
 **Better**
 
-- **Opening and closing.** Version 2.0 moved in two loose parts. Now one rounded island slides out from behind the menu bar and back, with the feel of version 1. Your menu bar icons still stay in view.
-- **Macs without a notch.** The pill keeps its round shape while it opens, stays in the middle, and its contents fit in a lower menu bar.
-
-**Fixed**
-
-- In full screen, the island no longer takes the place of your icons when the menu bar slides in.
-- With many menu bar icons, Eiland now uses the room that is really left beside the notch. Before, it could show less than fits.
-- An icon in a full menu bar no longer blinks when an app starts while the island is at rest.
-- A download that finishes while the island is open is still announced when you close it.
-- The small circle of a timer shows a pause symbol when the timer is paused.
-- With Reduce Motion on, the small circles fade instead of sliding.
+- **Three activities also fit in a full menu bar.** The third circle moves to the left of the notch when there is no room on the right.
+- **The music steps aside** while you look at the player itself, and grows out of the notch when you leave.
+- **The circle of a timer shows the time that is left.**
+- **A swipe hides the activity under the pointer**, so also a single circle. With a mouse you do that in the menu.
+- A thin line keeps the island visible in a dark menu bar.
+- The microphone dot stays in view while the island is open, and now also notices an app that was already playing sound.
+- Activities make way for each other without overlapping. Alerts are only as wide as they need to be.
 
 **Update from an earlier version**
 

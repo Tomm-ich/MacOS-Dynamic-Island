@@ -2,8 +2,8 @@
 # Builds dist/Eiland.app for this Mac. EILAND_ARCHS="arm64 x86_64" makes one app for every Mac.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION=2.1
-BUILD=4
+VERSION=2.2
+BUILD=5
 # Sign outside Documents: iCloud adds file attributes there that codesign refuses.
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
@@ -42,6 +42,11 @@ cat > "$APP/Contents/Info.plist" <<P
   <key>LSUIElement</key><true/>
   <key>NSHumanReadableCopyright</key><string>© 2026 Tomm-ich. MIT License.</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>CFBundleURLTypes</key><array><dict>
+    <key>CFBundleURLName</key><string>local.eiland.link</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>CFBundleURLSchemes</key><array><string>eiland</string></array>
+  </dict></array>
   <key>NSServices</key><array><dict>
     <key>NSMenuItem</key><dict><key>default</key><string>Add to Notepad</string></dict>
     <key>NSMessage</key><string>addToNotes</string>

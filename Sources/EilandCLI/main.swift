@@ -5,7 +5,7 @@ let usage = tr("""
 eiland: put your own Live Activity in the island.
 
   eiland run [options] <command>      follow a command until it is done
-  eiland start <name> [options]       begin an activity
+  eiland start <name> [options]       begin an activity, now or later
   eiland update <name> [options]      change it
   eiland stop <name> [--done | --failed]
   eiland timer <duration>             for example 25 (minutes), 90s, 5:00 or 1h15
@@ -16,13 +16,20 @@ eiland: put your own Live Activity in the island.
 Options:
   --title <text>       --text <text>       second line
   --progress <0-100>   or 'unknown'
+  --value <text>       beside the notch, for example "2-1"; at most \(Command.maxValue) characters
+  --until <time>       counts down to 18:40 or "2026-12-22 18:40"
+  --at <time>          starts then, for example at 20:45
+  --alert              opens the island for a few seconds
   --icon <SF Symbol>   for example hammer.fill
   --color <name>       green, orange, red, yellow, purple, pink, white or cyan
+
+An empty text ("") takes --text, --value or --until away again.
+The same works as a link, for Shortcuts and Siri: eiland://start?name=pizza&until=18:40
 """, """
 eiland: zet je eigen Live Activity in het eiland.
 
   eiland run [opties] <opdracht>      volg een opdracht tot hij klaar is
-  eiland start <naam> [opties]        begin een activiteit
+  eiland start <naam> [opties]        begin een activiteit, nu of later
   eiland update <naam> [opties]       werk hem bij
   eiland stop <naam> [--klaar | --mislukt]
   eiland timer <duur>                 bijvoorbeeld 25 (minuten), 90s, 5:00 of 1u15
@@ -33,8 +40,15 @@ eiland: zet je eigen Live Activity in het eiland.
 Opties:
   --titel <tekst>      --tekst <tekst>     tweede regel
   --voortgang <0-100>  of 'onbekend'
+  --waarde <tekst>     naast de notch, bijvoorbeeld "2-1"; hoogstens \(Command.maxValue) tekens
+  --tot <tijd>         telt af naar 18:40 of "2026-12-22 18:40"
+  --om <tijd>          begint dan pas, bijvoorbeeld om 20:45
+  --melding            klapt het eiland een paar tellen open
   --icoon <SF Symbol>  bijvoorbeeld hammer.fill
   --kleur <naam>       groen, oranje, rood, geel, paars, roze, wit of cyaan
+
+Een lege tekst ("") haalt --tekst, --waarde of --tot weer weg.
+Hetzelfde kan met een link, voor Opdrachten en Siri: eiland://start?naam=pizza&tot=18:40
 """)
 
 func fail(_ message: String, code: Int32 = 2) -> Never {
@@ -88,31 +102,19 @@ final class Connection {
 
 /// Reads the options into the command and returns what is left.
 func parse(_ arguments: ArraySlice<String>, into command: inout Command) -> [String] {
-    var rest: [String] = []
+    var rest: [String] = [], options: [(name: String, value: String?)] = []
     var i = arguments.startIndex
     while i < arguments.endIndex {
-        let name = arguments[i]
+        let word = arguments[i]
         i += 1
-        guard name.hasPrefix("--") else { rest.append(name); continue }
-        if name == "--done" || name == "--klaar" { command.outcome = .success; continue }
-        if name == "--failed" || name == "--mislukt" { command.outcome = .failure; continue }
-        guard i < arguments.endIndex else { fail(tr("\(name) needs a value", "\(name) heeft een waarde nodig")) }
-        let value = arguments[i]
+        guard word.hasPrefix("--") else { rest.append(word); continue }
+        let name = String(word.dropFirst(2))
+        if Command.flags.contains(name) { options.append((name, nil)); continue }
+        guard i < arguments.endIndex else { fail(tr("\(word) needs a value", "\(word) heeft een waarde nodig")) }
+        options.append((name, arguments[i]))
         i += 1
-        switch name {
-        case "--title", "--titel": command.title = value
-        case "--text", "--tekst": command.detail = value
-        case "--icon", "--icoon": command.symbol = value
-        case "--color", "--kleur": command.color = value
-        case "--progress", "--voortgang":
-            if ["unknown", "onbekend"].contains(value) { command.progress = -1; continue }
-            guard let percent = Double(value.replacingOccurrences(of: "%", with: "")), (0...100).contains(percent) else {
-                fail(tr("\(name) must be between 0 and 100", "\(name) moet tussen 0 en 100 liggen"))
-            }
-            command.progress = percent / 100
-        default: fail(tr("unknown option \(name)", "onbekende optie \(name)"))
-        }
     }
+    do { try command.apply(options, dashes: "--") } catch { fail((error as? OptionError)?.message ?? "\(error)") }
     return rest
 }
 
@@ -147,7 +149,9 @@ private var child: pid_t = 0
 func runCommand(_ arguments: ArraySlice<String>) -> Never {
     // Options come first; from the first other word on, or after --, it is the command itself.
     var i = arguments.startIndex
-    while i < arguments.endIndex, arguments[i] != "--", arguments[i].hasPrefix("--") { i += 2 }
+    while i < arguments.endIndex, arguments[i] != "--", arguments[i].hasPrefix("--") {
+        i += Command.flags.contains(String(arguments[i].dropFirst(2))) ? 1 : 2
+    }
     let split = min(i, arguments.endIndex)
     let words = Array(arguments[split...].drop { $0 == "--" })
     guard !words.isEmpty else { fail(tr("usage: eiland run [options] -- <command>", "gebruik: eiland run [opties] -- <opdracht>")) }
@@ -158,6 +162,7 @@ func runCommand(_ arguments: ArraySlice<String>) -> Never {
     command.title = command.title ?? title(for: words)
     command.source = source
     command.attached = true
+    if command.at != nil { fail(tr("--at works with 'start'. A command runs right away.", "--om werkt bij 'start'. Een opdracht loopt meteen.")) }
     // Without the app the command itself must still run.
     let connection = Connection()
     if let connection {

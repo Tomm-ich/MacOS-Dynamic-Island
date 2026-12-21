@@ -7,11 +7,13 @@ public struct ActivityStack: Equatable {
     public private(set) var ids: [String] = []
     /// In the order they were hidden, most recent last.
     public private(set) var hidden: [String] = []
+    /// Not needed right now, because the app it belongs to is in front.
+    public var aside: Set<String> = []
 
     public init() {}
 
     public var visible: [String] {
-        Array(ids.lazy.filter { !hidden.contains($0) }.prefix(Self.maxVisible))
+        Array(ids.lazy.filter { !hidden.contains($0) && !aside.contains($0) }.prefix(Self.maxVisible))
     }
     public var primary: String? { visible.first }
     public var bubbles: [String] { Array(visible.dropFirst()) }

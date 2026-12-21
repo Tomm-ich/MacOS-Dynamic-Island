@@ -3,61 +3,6 @@ import EilandCore
 import Observation
 import SwiftUI
 
-struct TaskInfo: Equatable, Identifiable {
-    var id: String
-    var title: String
-    var detail: String?
-    var symbol: String
-    var color: Color
-    /// nil: still running, but nobody knows how far.
-    var progress: Double?
-    var started = Date()
-    var source: String?
-    /// Belongs to a running `eiland run`, which ends it itself.
-    var attached = false
-    /// For a download: what Finder shows after a click.
-    var file: URL?
-}
-
-struct IslandAlert: Equatable, Identifiable {
-    enum Kind: Equatable {
-        case welcome
-        case power(PowerMonitor.Reading)
-        case lowBattery(Int)
-        case audio(name: String, symbol: String, battery: Int?)
-        case unlocked
-        case timerDone(TimeInterval)
-        case taskDone(TaskInfo, success: Bool, elapsed: TimeInterval)
-        case downloaded(name: String?, file: URL?)
-        case noteAdded(Note)
-    }
-
-    let id = UUID()
-    let created = Date()
-    var kind: Kind
-
-    /// Old news is no news: a charger from a minute ago needs no announcement.
-    var isStale: Bool {
-        switch kind {
-        case .power, .audio, .unlocked, .noteAdded: Date().timeIntervalSince(created) > 8
-        // Still worth knowing when the island was open for a while.
-        case .downloaded: Date().timeIntervalSince(created) > 120
-        default: false
-        }
-    }
-    var isTimer: Bool { if case .timerDone = kind { true } else { false } }
-
-    var seconds: Double {
-        switch kind {
-        case .welcome: 7
-        case .power, .unlocked, .noteAdded: 2.5
-        case .audio: 3.5
-        case .lowBattery, .taskDone, .downloaded: 5
-        case .timerDone: 60
-        }
-    }
-}
-
 @MainActor @Observable
 final class IslandModel {
     enum Page: Hashable { case activity(String), home, notes }
@@ -66,6 +11,7 @@ final class IslandModel {
     static let musicID = "music"
     static let timerID = "timer"
     static let downloadsID = "downloads"
+    static let callID = "call"
     static let maxTasks = 10
 
     var metrics = NotchMetrics(width: 185, height: 32, floating: false)
@@ -91,9 +37,22 @@ final class IslandModel {
     let audio = AudioMonitor()
     let downloads = DownloadMonitor()
     let privacy = PrivacyMonitor()
+    let network = NetworkMonitor()
+    let accessories = AccessoryMonitor()
+    let playerInFront = PlayerInFront()
     let notes: NotesStore
+    /// What starts by itself later on.
+    @ObservationIgnored private(set) var schedule: Schedule
+    @ObservationIgnored private var planTimer: Timer?
+    @ObservationIgnored private var clockObservers: [NSObjectProtocol] = []
+    @ObservationIgnored private var calls = CallTracker()
+    @ObservationIgnored private var sound: [CallTracker.User] = []
+    @ObservationIgnored private var callTask: Task<Void, Never>?
 
-    init(notesFolder: URL = SocketPath.folder) { notes = NotesStore(folder: notesFolder) }
+    init(notesFolder: URL = SocketPath.folder) {
+        notes = NotesStore(folder: notesFolder)
+        schedule = Schedule(folder: notesFolder)
+    }
 
     /// Lets the window take the keyboard from the app the user works in, and give it back.
     @ObservationIgnored var onKeyboard: (Bool) -> Void = { _ in }
@@ -136,32 +95,45 @@ final class IslandModel {
     }
 
     var bubbles: [String] {
-        if case .compact = presentation { Array(stack.bubbles.prefix(strip.bubbles)) } else { [] }
+        guard case .compact = presentation else { return [] }
+        let strip = strip
+        return Array(stack.bubbles.prefix(strip.bubbles + strip.leftBubbles))
+    }
+
+    /// The first circles stand on the right of the island. What does not fit there goes to the left.
+    func bubbleRect(_ index: Int) -> CGRect {
+        let right = strip.bubbles, g = geometry
+        return index < right ? g.bubbleRect(index, metrics: metrics) : g.bubbleRect(index - right, left: true, metrics: metrics)
+    }
+
+    /// The circle at this place, with x from the middle of the notch and y down from the top.
+    func bubble(at point: CGPoint) -> String? {
+        let all = bubbles
+        return all.indices.first { bubbleRect($0).insetBy(dx: -3, dy: -3).contains(point) }.map { all[$0] }
     }
 
     /// What fits between the notch and the menu bar icons.
     var strip: StripLayout {
         var sides: (leading: CGFloat, trailing: CGFloat, minimal: CGFloat) = (0, 0, 0)
         var bubbles = 0
-        if case .compact(let id) = presentation {
+        switch presentation {
+        case .compact(let id):
             sides = compactSides(id)
             bubbles = stack.bubbles.count
+        case .alert where alert?.kind == .unlocked: sides = (38, 38, 38)
+        default: break
         }
         return .fit(leading: sides.leading, trailing: sides.trailing, minimalLeading: sides.minimal, bubbles: bubbles,
-                    bubbleSize: IslandGeometry.bubbleSize(metrics), dot: showsPrivacyDot, room: room)
+                    bubbleSize: IslandGeometry.bubbleSize(metrics), dot: showsPrivacyDot, room: room,
+                    // Without a notch to go around, the pill is then only as wide as what it shows.
+                    minimalRoom: metrics.floating && sides.minimal > 0 ? max(0, firstIcon - sides.minimal / 2) : nil)
     }
 
     var pages: [Page] { stack.visible.map(Page.activity) + [.home] + (preferences.isOn(.notes) ? [.notes] : []) }
 
-    var showsPrivacyDot: Bool {
-        guard preferences.isOn(.privacy), privacy.cameraInUse || !privacy.microphoneUsers.isEmpty else { return false }
-        switch presentation {
-        case .idle, .compact: return true
-        default: return false
-        }
-    }
+    var showsPrivacyDot: Bool { preferences.isOn(.privacy) && (privacy.cameraInUse || !privacy.microphoneUsers.isEmpty) }
 
-    /// The outline without the hover effect, which the content is laid out in.
+    /// The outline without the hover effect and the privacy dot, which the content is laid out in.
     var restingGeometry: IslandGeometry {
         switch presentation {
         case .idle:
@@ -169,15 +141,23 @@ final class IslandModel {
             // Exactly the notch itself, so nothing shows until there is something to show.
             if !metrics.floating { g.topRadius = 0 }
             return g
-        case .compact:
-            let strip = strip
-            // Without a notch to keep in the middle, the pill itself stands there.
-            let leading = metrics.floating && !strip.minimal ? max(strip.leading, strip.trailing) : strip.leading
-            return .row(metrics, leading: leading, trailing: strip.trailing)
+        case .compact: return stripGeometry
         case .alert: return alertGeometry
         case .expanded(let page): return .panel(metrics, width: 390, body: Self.tabsHeight + bodyHeight(page))
         case .drop: return .panel(metrics, width: dragOnIsland ? 350 : 330, body: dragOnIsland ? 92 : 84)
         }
+    }
+
+    private var stripGeometry: IslandGeometry {
+        let strip = strip
+        guard metrics.floating else { return .row(metrics, leading: strip.leading, trailing: strip.trailing) }
+        // Without a notch to keep in the middle, the pill itself stands there, and a small one is all content.
+        if strip.minimal {
+            var pill = metrics
+            pill.width = strip.leading
+            return .row(pill, leading: 0, trailing: 0)
+        }
+        return .row(metrics, leading: max(strip.leading, strip.trailing), trailing: strip.trailing)
     }
 
     var geometry: IslandGeometry {
@@ -190,7 +170,7 @@ final class IslandModel {
     private var outline: IslandGeometry {
         var g = restingGeometry
         let strip = strip
-        if strip.dot != .none {
+        if !g.isPanel, strip.dot != .none {
             if strip.dot == .leading { g.leading += StripLayout.dotWidth } else { g.trailing += StripLayout.dotWidth }
             if !metrics.floating { g.topRadius = 6 }
         }
@@ -202,27 +182,27 @@ final class IslandModel {
         return g.grown(leading: room, trailing: room, height: down)
     }
 
+    /// Text beside the notch, with a little air on both sides.
+    static let labelFont = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
+    private static func slot(_ text: String) -> CGFloat { max(38, min(100, textWidth(text, labelFont) + 12)) }
+
     private func compactSides(_ id: String) -> (leading: CGFloat, trailing: CGFloat, minimal: CGFloat) {
-        switch id {
-        case Self.timerID:
-            // Too little room: the time itself, without the symbol.
-            let time: CGFloat = timer.total >= 3600 ? 68 : 54
+        // Too little room: the words themselves, without the symbol.
+        if id == Self.timerID {
+            let time = Self.slot(timer.total >= 3600 ? "0:00:00" : timer.total >= 600 ? "00:00" : "0:00")
             return (36, time, time)
-        default: return (38, 38, 38)
         }
+        if let text = tasks[id]?.widestLabel { return (36, Self.slot(text), Self.slot(text)) }
+        return (38, 38, 38)
     }
 
     /// The row of buttons at the top of an open island.
     static let tabsHeight: CGFloat = 36
 
     private var alertGeometry: IslandGeometry {
-        switch alert?.kind {
-        case .power: .panel(metrics, width: 250, body: 44)
-        case .unlocked, nil: .row(metrics, leading: 38, trailing: room >= 46 ? 38 : 0)
-        case .timerDone: .panel(metrics, width: 360, body: 74)
-        case .welcome: .panel(metrics, width: 380, body: 66)
-        case .lowBattery, .audio, .taskDone, .noteAdded, .downloaded: .panel(metrics, width: 340, body: 64)
-        }
+        guard let alert, alert.kind != .unlocked else { return stripGeometry }
+        guard let face = alert.face(notes: notes) else { return .panel(metrics, width: 250, body: 44) }
+        return .panel(metrics, width: face.width, body: face.body)
     }
 
     private func bodyHeight(_ page: Page) -> CGFloat {
@@ -231,7 +211,7 @@ final class IslandModel {
         case .notes: NotesPage.height(count: notes.notes.count)
         case .activity(Self.musicID): music.controlDenied ? 180 : 156
         case .activity(Self.timerID): 78
-        case .activity: 92
+        case .activity(let id): tasks[id].map(TaskPage.height) ?? 92
         }
     }
 
@@ -246,23 +226,42 @@ final class IslandModel {
         power.onLow = { [weak self] in self?.show(.lowBattery($0), feature: .power) }
         downloads.onChange = { [weak self] in self?.downloadsChanged($0) }
         downloads.onFinish = { [weak self] name, file in self?.downloaded(name, file) }
-        audio.onBluetoothConnected = { [weak self] name, symbol in self?.audioConnected(name, symbol) }
+        audio.onConnected = { [weak self] name, symbol, airPlay in self?.connected(name, symbol, airPlay: airPlay) }
+        audio.onMute = { [weak self] in self?.show(.status($0 ? .muted : .unmuted), feature: .sound) }
+        accessories.onConnected = { [weak self] name, symbol in self?.connected(name, symbol, airPlay: false) }
+        network.onNews = { [weak self] in self?.networkChanged($0) }
+        privacy.onSound = { [weak self] in self?.heard($0) }
+        playerInFront.onChange = { [weak self] in self?.playerMoved() }
     }
 
     func start() {
         wire()
         if preferences.isOn(.music) { music.start() }
+        playerInFront.start()
         timer.restore()
         power.start()
         audio.start()
         if preferences.isOn(.downloads) { downloads.start() }
         privacy.start()
+        network.start()
+        accessories.start()
+        // What should have started while the Mac was asleep or off, or before the clock was changed.
+        clockObservers = [
+            NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.startPlanned() }
+            },
+            NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.startPlanned(); self?.watchDeadlines() }
+            },
+        ]
+        startPlanned()
         if preferences.consumeFirstLaunch() { show(.welcome) }
     }
 
     // MARK: Activities
 
     private func musicChanged() {
+        playerMoved()
         pauseTask?.cancel()
         guard preferences.isOn(.music), music.track != nil else { return remove(Self.musicID) }
         if music.isPlaying {
@@ -274,6 +273,54 @@ final class IslandModel {
                 guard !Task.isCancelled, let self else { return }
                 if self.page == .activity(Self.musicID) { self.musicChanged() } else { self.remove(Self.musicID) }
             }
+        }
+    }
+
+    /// The music steps aside while its own app is in view, and grows back out of the notch when you leave that app.
+    func playerMoved() {
+        let player = stack.contains(Self.musicID) || music.isPlaying ? music.track?.player.rawValue : nil
+        let aside: Set<String> = playerInFront.shows(player) ? [Self.musicID] : []
+        if stack.aside != aside { stack.aside = aside }
+    }
+
+    /// Someone uses the microphone or the speakers, or stopped doing so.
+    func heard(_ users: [CallTracker.User]) {
+        sound = users
+        let next = calls.update(users, now: Date())
+        callTask?.cancel()
+        callTask = next.map { next in
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow) + 0.05))
+                guard !Task.isCancelled, let self else { return }
+                self.heard(self.sound)
+            }
+        }
+        guard preferences.isOn(.calls), let session = calls.session else {
+            if tasks[Self.callID] != nil { remove(Self.callID) }
+            return
+        }
+        guard tasks[Self.callID]?.started != session.started else { return }
+        var app = session.app
+        // The same part of macOS does the talking for FaceTime and for calls through your iPhone.
+        let phone = CallTracker.apps.first { $0.id == "com.apple.mobilephone" }
+        if app.id == "com.apple.FaceTime", let phone, !Self.isRunning(app.id), Self.isRunning(phone.id) { app = phone }
+        remove(Self.callID)
+        tasks[Self.callID] = TaskInfo(id: Self.callID, title: app.name,
+                                      detail: app.isRecorder ? tr("Recording", "Neemt op") : tr("In a call", "In gesprek"),
+                                      symbol: app.isRecorder ? "waveform" : "phone.fill", color: app.isRecorder ? .red : .green,
+                                      started: session.started, source: app.id, attached: true, counts: true)
+        stack.add(Self.callID)
+        watchDeadlines()
+    }
+
+    private static func isRunning(_ bundleID: String) -> Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty }
+
+    private func networkChanged(_ news: NetworkWatch.News) {
+        switch news {
+        case .wifiOff: show(.status(.wifiOff), feature: .wifi)
+        case .offline: show(.status(.offline), feature: .internet)
+        case .online: show(.status(.online), feature: .internet)
+        case .hotspot: show(.status(.hotspot), feature: .internet)
         }
     }
 
@@ -301,14 +348,15 @@ final class IslandModel {
         }
     }
 
-    private func audioConnected(_ name: String, _ symbol: String) {
-        guard let id = show(.audio(name: name, symbol: symbol, battery: nil), feature: .audio) else { return }
+    private func connected(_ name: String, _ symbol: String, airPlay: Bool) {
+        let how = airPlay ? "AirPlay" : tr("Connected", "Verbonden")
+        guard let id = show(.connected(name: name, symbol: symbol, how: how, battery: nil), feature: .audio), !airPlay else { return }
         Task {
             // Right after connecting, the battery is often not known yet.
             for _ in 0..<4 {
                 let level = await AudioMonitor.bluetoothBattery(of: name)
                 guard let index = alerts.firstIndex(where: { $0.id == id }) else { return }
-                if let level { alerts[index].kind = .audio(name: name, symbol: symbol, battery: level); return }
+                if let level { alerts[index].kind = .connected(name: name, symbol: symbol, how: how, battery: level); return }
                 try? await Task.sleep(for: .seconds(0.7))
             }
         }
@@ -341,7 +389,7 @@ final class IslandModel {
         if file == DownloadMonitor.folder { NSWorkspace.shared.open(file) } else { NSWorkspace.shared.activateFileViewerSelecting([file]) }
     }
 
-    private func remove(_ id: String) {
+    func remove(_ id: String) {
         stack.remove(id)
         tasks[id] = nil
         if page == .activity(id) { page = nil }
@@ -363,7 +411,8 @@ final class IslandModel {
         preferences.toggle(feature)
         switch feature {
         case .music: if preferences.isOn(.music) { music.start() } else { music.stop() }
-        case .tasks where !preferences.isOn(.tasks): tasks.keys.filter { $0 != Self.downloadsID }.forEach(remove)
+        case .tasks where !preferences.isOn(.tasks): ownTasks.forEach(remove)
+        case .calls: heard(sound)
         case .downloads: if preferences.isOn(.downloads) { downloads.start() } else { downloads.stop() }
         case .notes where page == .notes: collapse()
         default: break
@@ -395,15 +444,18 @@ final class IslandModel {
                 return Reply(ok: false, error: tr("Terminal commands are turned off in Eiland's menu", "Opdrachten uit Terminal staan uit in het menu van Eiland"))
             }
             guard let id = taskID(command) else { return Reply(ok: false, error: tr("No name given", "Geen naam opgegeven")) }
-            guard tasks[id] != nil || tasks.keys.filter({ $0 != Self.downloadsID }).count < Self.maxTasks else {
+            if let at = command.at, at > Date().timeIntervalSince1970 + 0.5 {
+                guard schedule.add(command) else { return Reply(ok: false, error: tr("There are already \(Schedule.limit) activities waiting to start", "Er staan al \(Schedule.limit) activiteiten klaar om te starten")) }
+                planNext()
+                return Reply(ok: true, error: Self.remark(command))
+            }
+            if let until = command.until, until > 0, until <= Date().timeIntervalSince1970 {
+                return Reply(ok: false, error: tr("That time has passed", "Die tijd is al geweest"))
+            }
+            guard tasks[id] != nil || ownTasks.count < Self.maxTasks else {
                 return Reply(ok: false, error: tr("There are already \(Self.maxTasks) activities", "Er lopen al \(Self.maxTasks) activiteiten"))
             }
-            tasks[id] = TaskInfo(id: id, title: command.title ?? command.id ?? "", detail: command.detail,
-                                 symbol: Self.symbol(command.symbol), color: Self.color(command.color) ?? .cyan,
-                                 progress: command.progress.flatMap { $0 < 0 ? nil : $0 }, source: command.source,
-                                 attached: command.attached ?? false)
-            stack.add(id)
-            expireLater()
+            begin(id, command, started: Date())
             return Reply(ok: true, error: Self.remark(command))
         case .update:
             guard let id = taskID(command), var task = tasks[id] else {
@@ -414,18 +466,110 @@ final class IslandModel {
             if let symbol = command.symbol { task.symbol = Self.symbol(symbol) }
             if let color = Self.color(command.color) { task.color = color }
             if let progress = command.progress { task.progress = progress < 0 ? nil : progress }
+            if let value = command.value { task.value = value.isEmpty ? nil : value }
+            if let until = command.until { task.until = until > 0 ? Date(timeIntervalSince1970: until) : nil }
+            if !task.attached, command.until != nil { task.expires = Self.expiry(task) }
             tasks[id] = task
+            watchDeadlines()
+            if command.alert == true { show(.taskNews(task)) }
             return Reply(ok: true, error: Self.remark(command))
         case .stop:
-            guard let id = taskID(command), let task = tasks[id] else {
-                return Reply(ok: false, error: tr("This activity is not running", "Deze activiteit loopt niet"))
+            guard let id = taskID(command) else { return Reply(ok: false, error: tr("No name given", "Geen naam opgegeven")) }
+            // One that has yet to start is simply called off.
+            let planned = command.id.map { schedule.remove($0) } ?? false
+            planNext()
+            guard let task = tasks[id] else {
+                return planned ? Reply(ok: true) : Reply(ok: false, error: tr("This activity is not running", "Deze activiteit loopt niet"))
             }
             remove(id)
+            dismissAlerts { if case .taskNews(let old) = $0.kind { old.id == id } else { false } }
             if let outcome = command.outcome {
                 show(.taskDone(task, success: outcome == .success, elapsed: Date().timeIntervalSince(task.started)))
             }
         }
         return Reply(ok: true)
+    }
+
+    /// Those from Terminal, links and Shortcuts.
+    private var ownTasks: [String] { tasks.keys.filter { $0.hasPrefix("task:") } }
+
+    private func begin(_ id: String, _ command: Command, started: Date) {
+        var task = TaskInfo(id: id, title: command.title ?? command.id ?? "", detail: command.detail.flatMap { $0.isEmpty ? nil : $0 },
+                            symbol: Self.symbol(command.symbol), color: Self.color(command.color) ?? .cyan,
+                            progress: command.progress.flatMap { $0 < 0 ? nil : $0 }, value: command.value.flatMap { $0.isEmpty ? nil : $0 },
+                            until: command.until.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil }, started: started,
+                            source: command.source, attached: command.attached ?? false)
+        if !task.attached { task.expires = Self.expiry(task) }
+        tasks[id] = task
+        stack.add(id)
+        watchDeadlines()
+        if command.alert == true { show(.taskNews(task)) }
+    }
+
+    /// Like ActivityKit, an activity lasts eight hours at most. One with an end of its own stays a little longer
+    /// than that end, because the pizza may be late.
+    private static func expiry(_ task: TaskInfo) -> Date {
+        task.until?.addingTimeInterval(15 * 60) ?? task.started.addingTimeInterval(8 * 3600)
+    }
+
+    // MARK: Later
+
+    /// A plan from Terminal or a link waits here for its moment.
+    private func planNext() {
+        planTimer?.invalidate()
+        planTimer = nil
+        guard let next = schedule.next else { return }
+        let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.startPlanned() } }
+        timer.tolerance = 0.1
+        RunLoop.main.add(timer, forMode: .common)
+        planTimer = timer
+    }
+
+    func startPlanned() {
+        for command in schedule.due(Date()) where preferences.isOn(.tasks) {
+            guard let id = taskID(command), tasks[id] != nil || ownTasks.count < Self.maxTasks else { continue }
+            begin(id, command, started: command.at.map(Date.init(timeIntervalSince1970:)) ?? Date())
+        }
+        planNext()
+    }
+
+    func callOff(_ id: String) {
+        schedule.remove(id)
+        planNext()
+    }
+
+    /// Something about a running activity changes at a known moment: its countdown ends, or its time is up.
+    private func watchDeadlines() {
+        expiryTask?.cancel()
+        let moments = tasks.values.flatMap { [$0.until, $0.expires, $0.counts && !$0.isLong ? $0.started.addingTimeInterval(3600) : nil] }
+        guard let next = moments.compactMap({ $0 }).min() else { return }
+        expiryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow) + 0.02))
+            guard !Task.isCancelled else { return }
+            self?.passDeadlines(Date())
+        }
+    }
+
+    private func passDeadlines(_ now: Date) {
+        for var task in Array(tasks.values) {
+            if let expires = task.expires, expires <= now { remove(task.id); continue }
+            if task.counts, now.timeIntervalSince(task.started) >= 3600 { task.isLong = true }
+            if let until = task.until, until <= now {
+                task.until = nil
+                task.value = task.value ?? tr("now", "nu")
+                // Not when the Mac slept through it.
+                if now.timeIntervalSince(until) < 60 { show(.taskNews(task)) }
+            }
+            if tasks[task.id] != task { tasks[task.id] = task }
+        }
+        watchDeadlines()
+    }
+
+    /// Takes a running activity away, at once.
+    func end(_ id: String) {
+        guard tasks[id]?.attached == false else { return }
+        haptic(.levelChange)
+        remove(id)
     }
 
     private func taskID(_ command: Command) -> String? {
@@ -439,20 +583,6 @@ final class IslandModel {
         if let name = command.symbol, symbol(name) != name { remarks.append(tr("unknown icon '\(name)', see Apple's SF Symbols app", "onbekend icoon '\(name)', kijk in Apple's app SF Symbols")) }
         if let name = command.color, color(name) == nil { remarks.append(tr("unknown color '\(name)'", "onbekende kleur '\(name)'")) }
         return remarks.isEmpty ? nil : remarks.joined(separator: "; ")
-    }
-
-    /// Like ActivityKit, an activity lasts eight hours at most, unless a command is still running behind it.
-    private func expireLater() {
-        guard expiryTask == nil else { return }
-        expiryTask = Task { [weak self] in
-            while let self, !self.tasks.isEmpty {
-                for task in self.tasks.values where !task.attached && Date().timeIntervalSince(task.started) > 8 * 3600 {
-                    self.remove(task.id)
-                }
-                try? await Task.sleep(for: .seconds(300))
-            }
-            self?.expiryTask = nil
-        }
     }
 
     private static func symbol(_ name: String?) -> String {
@@ -485,7 +615,7 @@ final class IslandModel {
             }
             self?.show(.power(.init(level: self?.power.reading?.level ?? 80, pluggedIn: true, charging: true)))
             guard await pause(3) else { return }
-            self?.show(.audio(name: "AirPods (demo)", symbol: "airpods.pro", battery: 92))
+            self?.show(.connected(name: "AirPods (demo)", symbol: "airpods.pro", how: tr("Connected", "Verbonden"), battery: 92))
             guard await pause(4) else { return }
             let name = tr("Holiday photos (demo).zip", "Vakantiefoto's (demo).zip"), size: Int64 = 48_000_000
             for step in 0...20 {
@@ -512,8 +642,6 @@ final class IslandModel {
         guard page != .notes else { return }
         // The page itself tells what went wrong.
         guard let note else { if notes.failed { expand(.notes) }; return }
-        // Only the latest matters.
-        dismissAlerts { if case .noteAdded = $0.kind { true } else { false } }
         haptic(.levelChange)
         show(.noteAdded(note))
     }
@@ -576,17 +704,9 @@ final class IslandModel {
     private func show(_ kind: IslandAlert.Kind, feature: Feature? = nil) -> UUID? {
         if let feature, !preferences.isOn(feature) { return nil }
         let first = alert?.id
-        // Plugging in and out quickly: only the latest state counts.
-        if case .power(let reading) = kind {
-            alerts.removeAll {
-                switch $0.kind {
-                case .power: true
-                case .lowBattery: reading.pluggedIn
-                default: false
-                }
-            }
-        }
         let new = IslandAlert(kind: kind)
+        // Plugging in and out quickly: only the latest state counts.
+        alerts.removeAll { new.replaces($0) }
         if new.isTimer { alerts.insert(new, at: 0) } else { alerts.append(new) }
         if alerts.count > 4 { alerts.remove(at: 1) }
         if alert?.id != first { runAlerts() }
@@ -696,7 +816,10 @@ final class IslandModel {
         // An open island has its own buttons. A near miss must not throw you out of it.
         guard page == nil else { return }
         if target == Self.mainTarget, let alert {
-            if case .taskDone(let task, _, _) = alert.kind, let source = task.source { openApp(source) }
+            switch alert.kind {
+            case .taskDone(let task, _, _), .taskNews(let task): task.source.map(openApp)
+            default: break
+            }
             if case .downloaded(_, let file?) = alert.kind { reveal(file) }
             return dismiss(alert.id)
         }
@@ -735,7 +858,8 @@ final class IslandModel {
         // Whoever opens the island has seen what was on it.
         if page == nil {
             let g = geometry
-            openedFrom = g.minX...max(g.maxX, bubbles.indices.last.map { g.bubbleRect($0, metrics: metrics).maxX } ?? 0)
+            let circles = bubbles.indices.map(bubbleRect)
+            openedFrom = min(g.minX, circles.map(\.minX).min() ?? 0)...max(g.maxX, circles.map(\.maxX).max() ?? 0)
         }
         if page == nil, let alert { alerts.removeAll { $0.id == alert.id }; if alert.isTimer { alarm?.stop() } }
         page = new
@@ -751,7 +875,12 @@ final class IslandModel {
 
     enum Swipe { case up, down, left, right }
 
-    func swipe(_ direction: Swipe) {
+    /// - Parameter circle: the loose circle under the pointer, if there is one.
+    func swipe(_ direction: Swipe, on circle: String? = nil) {
+        if page == nil, let circle, bubbles.contains(circle) {
+            if direction == .down { expand(.activity(circle)) } else { hide(circle) }
+            return
+        }
         if let page {
             switch direction {
             // A long list scrolls instead.
@@ -768,10 +897,33 @@ final class IslandModel {
         case .down: expandPrimary()
         case .up where alert == nil: break
         case .up, .left, .right:
-            haptic(.levelChange)
-            if let alert { dismiss(alert.id) }
-            else if let primary = stack.primary { stack.hide(primary) }
-            else { stack.restoreLast() }
+            if let alert { haptic(.levelChange); dismiss(alert.id) }
+            else if let primary = stack.primary { hide(primary) }
+            else { haptic(.levelChange); stack.restoreLast() }
+        }
+    }
+
+    /// Out of sight. The activity itself goes on.
+    func hide(_ id: String) {
+        haptic(.levelChange)
+        stack.hide(id)
+        if page == .activity(id) { page = nil }
+    }
+
+    func color(of id: String) -> Color {
+        switch id {
+        case Self.musicID: music.tint
+        case Self.timerID: .orange
+        default: tasks[id]?.color ?? .white
+        }
+    }
+
+    /// For the menu and VoiceOver.
+    func name(of id: String) -> String {
+        switch id {
+        case Self.musicID: tr("Music", "Muziek")
+        case Self.timerID: "Timer"
+        default: tasks[id]?.title ?? tr("Activity", "Activiteit")
         }
     }
 
@@ -782,11 +934,13 @@ final class IslandModel {
             (reading.charging ? tr("Charging", "Opladen") : reading.pluggedIn ? tr("Plugged in", "Aangesloten") : tr("On battery", "Op batterij"))
                 + tr(", \(reading.level) percent", ", \(reading.level) procent")
         case .lowBattery(let level): tr("Low battery, \(level) percent remaining", "Batterij bijna leeg, nog \(level) procent")
-        case .audio(let name, _, _): tr("\(name) connected", "\(name) verbonden")
+        case .status(let status): status.title
+        case .connected(let name, _, _, _): tr("\(name) connected", "\(name) verbonden")
         case .unlocked: ""
         case .timerDone: tr("Timer is done", "Timer is klaar")
         case .downloaded(let name?, _): tr("\(name) downloaded", "\(name) gedownload")
         case .downloaded: tr("Your download is done", "Je download is klaar")
+        case .taskNews(let task): [task.title, task.value, task.detail].compactMap { $0 }.joined(separator: ", ")
         case .taskDone(let task, let success, _): task.title + " " + (success ? tr("done", "klaar") : tr("failed", "mislukt"))
         case .noteAdded(let note): tr("Added to notepad: \(note.headline)", "Op je kladblok: \(note.headline)")
         }
@@ -799,3 +953,10 @@ final class IslandModel {
         NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .now)
     }
 }
+
+#if DEBUG
+extension IslandModel {
+    /// For the self test, which does not have the patience for a long call.
+    func pretend(_ id: String, lasts seconds: Double) { tasks[id]?.started = Date(timeIntervalSinceNow: -seconds) }
+}
+#endif

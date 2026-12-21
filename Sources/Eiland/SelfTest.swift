@@ -14,17 +14,17 @@ final class SelfTest {
         return URL(fileURLWithPath: arguments[i + 1])
     }
 
-    private let model: IslandModel
-    private let controller: IslandController
-    private let folder: URL
-    private var at = CGPoint(x: -400, y: 250)
-    private var down = false
-    private var failures = 0
+    let model: IslandModel
+    let controller: IslandController
+    let folder: URL
+    var at = CGPoint(x: -400, y: 250)
+    var down = false
+    var failures = 0
     /// The parts do not depend on each other, so `--selftest <folder> 1` to `4` can run side by side. Only part 1
     /// opens a menu, and macOS shows one menu at a time, so do not run that part twice at once.
-    /// 5 only makes pictures of the notepad, 6 is about the menu bar icons and downloads.
-    private let part = CommandLine.arguments.compactMap(Int.init).first
-    private var count = 0
+    /// 5 only makes pictures of the notepad, 6 is about the menu bar icons and downloads, 7 and 8 about what 2.2 added.
+    let part = CommandLine.arguments.compactMap(Int.init).first
+    var count = 0
 
     init(model: IslandModel, controller: IslandController, folder: URL) {
         self.model = model
@@ -37,6 +37,8 @@ final class SelfTest {
         controller.mouseIsDown = { self.down }
         controller.ignoresOthers = true
         model.muted = true
+        // Whoever has Spotify in front must not change the outcome.
+        model.playerInFront.frontApp = { nil }
         // Far below the screen, so nobody who works on this Mac is bothered. Only the menu of part 1 shows.
         if ProcessInfo.processInfo.environment["EILAND_SHOW"] == nil {
             controller.panel.setFrameOrigin(CGPoint(x: controller.panel.frame.minX, y: -4000))
@@ -51,27 +53,29 @@ final class SelfTest {
             if part == nil || part == 4 { await notepad() }
             if part == 5 { await notepadPictures() }
             if part == nil || part == 6 { outline(); await besideTheIcons() }
+            if part == nil || part == 7 { await inTheRoomOfARealMac(); await clearSwaps() }
+            if part == nil || part == 8 { await callsAndStates(); await yourOwn() }
             print(failures == 0 ? "SELF TEST PASSED" : "SELF TEST: \(failures) FAILED")
             exit(failures == 0 ? 0 : 1)
         }
     }
 
     // Points: x from the middle of the notch, y down from the top edge.
-    private func screenPoint(_ p: CGPoint) -> CGPoint {
+    func screenPoint(_ p: CGPoint) -> CGPoint {
         CGPoint(x: controller.panel.frame.midX + p.x, y: controller.panel.frame.maxY - p.y)
     }
-    private func move(_ x: CGFloat, _ y: CGFloat) {
+    func move(_ x: CGFloat, _ y: CGFloat) {
         at = CGPoint(x: x, y: y)
         controller.trackPointer()
     }
     /// Where the content of an open island starts, below the menu bar.
-    private var top: CGFloat { model.metrics.barHeight + IslandGeometry.gap }
+    var top: CGFloat { model.metrics.barHeight + IslandGeometry.gap }
     /// The same, below the row with tabs.
-    private var row: CGFloat { top + IslandModel.tabsHeight }
-    private func away() { move(-400, 250) }
-    private func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+    var row: CGFloat { top + IslandModel.tabsHeight }
+    func away() { move(-400, 250) }
+    func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
 
-    private func send(_ type: NSEvent.EventType) {
+    func send(_ type: NSEvent.EventType) {
         let panel = controller.panel
         let location = panel.convertPoint(fromScreen: screenPoint(at))
         guard let event = NSEvent.mouseEvent(with: type, location: location, modifierFlags: [],
@@ -80,7 +84,7 @@ final class SelfTest {
                                              clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0) else { return }
         panel.sendEvent(event)
     }
-    private func press(_ x: CGFloat, _ y: CGFloat, hold: Double = 0.06) async {
+    func press(_ x: CGFloat, _ y: CGFloat, hold: Double = 0.06) async {
         move(x, y)
         await wait(0.15)
         check(!controller.panel.ignoresMouseEvents, "window takes clicks at (\(Int(x)), \(Int(y)))")
@@ -93,49 +97,67 @@ final class SelfTest {
     }
 
     /// A two-finger swipe in small steps, in the direction of the fingers.
-    private func swipe(dx: CGFloat, dy: CGFloat, natural: Bool = true) {
+    func swipe(dx: CGFloat, dy: CGFloat, natural: Bool = true) {
         for step in 0..<10 {
             let sign: CGFloat = natural ? 1 : -1
             controller.followSwipe(dx: dx * sign, dy: dy * sign, began: step == 0, natural: natural)
         }
     }
 
-    private func check(_ ok: Bool, _ what: String) {
+    func check(_ ok: Bool, _ what: String) {
         print(ok ? "  ok   " : "  FAIL ", what)
         if !ok { failures += 1 }
     }
 
     /// Our own window as macOS draws it, which needs no permission. Drawing the layers by hand misses small things.
-    private func picture() -> CGImage? {
+    func picture() -> CGImage? {
         typealias Take = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
         guard let take = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return nil }
         let only = CGWindowListOption.optionIncludingWindow.rawValue, bare = CGWindowImageOption.boundsIgnoreFraming.rawValue
         return unsafeBitCast(take, to: Take.self)(.null, only, UInt32(controller.panel.windowNumber), bare)?.takeRetainedValue()
     }
 
-    private func snap(_ name: String, settle: Double = 0.9) async {
+    /// What the island is pictured on: the menu bar, and the desktop under it.
+    enum Desk { case plain, light, dark
+        var bar: NSColor { switch self { case .plain: NSColor(srgbRed: 0.4, green: 0.9, blue: 0.93, alpha: 1); case .light: NSColor(white: 0.93, alpha: 1); case .dark: NSColor(white: 0.05, alpha: 1) } }
+        var below: NSColor { switch self { case .plain: .systemTeal; case .light: NSColor(white: 0.98, alpha: 1); case .dark: NSColor(white: 0.11, alpha: 1) } }
+        var icons: NSColor { self == .dark ? NSColor(white: 1, alpha: 0.75) : NSColor(white: 0, alpha: 0.6) }
+    }
+
+    func snap(_ name: String, settle: Double = 0.9, on desks: [Desk] = [.plain]) async {
         await wait(settle)
         guard let layer = controller.panel.contentView?.layer else { return }
         let covered = overIcons(layer)
         check(covered == 0, "icons stay clear: \(name)" + (covered > 0 ? " (\(covered) pixels)" : ""))
-        // The presentation layer is what is on screen right now, animations included.
+        count += 1
+        for desk in desks {
+            save(on(desk, picture()), desks.count > 1 ? "\(part ?? 0)-\(count)-\(name)-\(desk)" : "\(part ?? 0)-\(count)-\(name)")
+        }
+    }
+
+    func save(_ image: CGImage?, _ name: String) {
+        guard let image, let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return }
+        try? png.write(to: folder.appendingPathComponent(name + ".png"))
+    }
+
+    /// The picture on a stand-in for the desktop and the menu bar with the icons of other apps.
+    func on(_ desk: Desk, _ window: CGImage?) -> CGImage? {
+        guard let layer = controller.panel.contentView?.layer else { return nil }
         let size = layer.bounds.size, scale: CGFloat = 2
         guard let context = CGContext(data: nil, width: Int(size.width * scale), height: Int(size.height * scale),
                                       bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         context.scaleBy(x: scale, y: scale)
-        // A stand-in for the desktop and the menu bar, because the black island is invisible on black.
-        context.setFillColor(NSColor.systemTeal.cgColor)
+        context.setFillColor(desk.below.cgColor)
         context.fill(CGRect(origin: .zero, size: size))
-        context.setFillColor(NSColor(white: 1, alpha: 0.4).cgColor)
+        context.setFillColor(desk.bar.cgColor)
         let bar = model.metrics.barHeight
         context.fill(CGRect(x: 0, y: size.height - bar, width: size.width, height: bar))
-        // Stand-ins for the icons of other apps.
-        context.setFillColor(NSColor(white: 0, alpha: 0.6).cgColor)
+        context.setFillColor(desk.icons.cgColor)
         for x in stride(from: size.width / 2 + model.firstIcon + 9, to: size.width - 18, by: 36) {
             context.fillEllipse(in: CGRect(x: x, y: size.height - bar / 2 - 8, width: 16, height: 16))
         }
-        if let window = picture() {
+        if let window {
             context.draw(window, in: CGRect(origin: .zero, size: size))
         } else {
             if layer.contentsAreFlipped() {
@@ -144,14 +166,11 @@ final class SelfTest {
             }
             (layer.presentation() ?? layer).render(in: context)
         }
-        count += 1
-        guard let image = context.makeImage(),
-              let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return }
-        try? png.write(to: folder.appendingPathComponent("\(part ?? 0)-\(count)-\(name).png"))
+        return context.makeImage()
     }
 
     /// Looks at every frame of an animation, because on the way from one shape to the next the island must stay off the icons too.
-    private func film(_ name: String, seconds: Double = 0.6, _ action: () -> Void) async {
+    func film(_ name: String, seconds: Double = 0.6, _ action: () -> Void) async {
         guard let layer = controller.panel.contentView?.layer else { return }
         action()
         let start = Date()
@@ -165,7 +184,7 @@ final class SelfTest {
     }
 
     /// Nothing of the island may lie over or under the icons, however it looks. Returns the number of pixels that do.
-    private func overIcons(_ layer: CALayer) -> Int {
+    func overIcons(_ layer: CALayer) -> Int {
         let bar = model.metrics.barHeight, start = layer.bounds.width / 2 + model.firstIcon
         guard start < layer.bounds.width else { return 0 }
         let width = Int(layer.bounds.width - start), height = Int(bar)
@@ -184,7 +203,7 @@ final class SelfTest {
         return stride(from: 3, to: pixels.count, by: 4).filter { pixels[$0] > 12 }.count
     }
 
-    private func key(_ characters: String, code: UInt16 = 0) {
+    func key(_ characters: String, code: UInt16 = 0) {
         // Someone may just have clicked another window.
         if controller.panel.takesKeyboard { controller.panel.makeKey() }
         for type in [NSEvent.EventType.keyDown, .keyUp] {
@@ -198,21 +217,21 @@ final class SelfTest {
         }
     }
 
-    private func pasteboard(_ fill: (NSPasteboard) -> Void) -> NSPasteboard {
+    func pasteboard(_ fill: (NSPasteboard) -> Void) -> NSPasteboard {
         let board = NSPasteboard(name: .init("eiland-test-\(getpid())"))
         board.clearContents()
         fill(board)
         return board
     }
 
-    private func command(_ verb: Command.Verb, _ id: String, _ edit: (inout Command) -> Void = { _ in }) -> Reply {
+    func command(_ verb: Command.Verb, _ id: String, _ edit: (inout Command) -> Void = { _ in }) -> Reply {
         var c = Command(verb)
         c.id = id
         edit(&c)
         return model.handle(c)
     }
 
-    private func alertsAndPointer() async {
+    func alertsAndPointer() async {
         // These only read, so the overview can show the real battery and audio device.
         model.power.start()
         model.audio.start()
@@ -257,14 +276,14 @@ final class SelfTest {
         await wait(3)
         check(model.presentation == .idle, "alert goes away by itself")
 
-        model.audio.onBluetoothConnected("AirPods Pro", "airpods.pro")
+        model.audio.onConnected("AirPods Pro", "airpods.pro", false)
         await snap("airpods")
         await wait(3.5)
         model.screenUnlocked()
         await snap("unlocked")
     }
 
-    private func playMusic() {
+    func playMusic() {
         let cover = NSImage(size: CGSize(width: 200, height: 200), flipped: false) { rect in
             NSGradient(colors: [.systemPink, .systemOrange, .systemPurple])!.draw(in: rect, angle: 60)
             return true
@@ -273,7 +292,7 @@ final class SelfTest {
                                    album: "Album", duration: 214), playing: true, position: 63, artwork: cover)
     }
 
-    private func startBuild() -> Reply {
+    func startBuild() -> Reply {
         command(.start, "build") {
             $0.title = "Building firmware"
             $0.detail = "Compiling"
@@ -282,7 +301,7 @@ final class SelfTest {
         }
     }
 
-    private func activities() async {
+    func activities() async {
         model.alert.map { model.dismiss($0.id) }
         playMusic()
         await snap("music-compact")
@@ -333,7 +352,7 @@ final class SelfTest {
         await snap("back-to-compact")
     }
 
-    private func tasksAndTimer() async {
+    func tasksAndTimer() async {
         playMusic()
         model.timer.start(60)
         _ = startBuild()
@@ -355,7 +374,7 @@ final class SelfTest {
         await wait(1.6)
         if case .timerDone = model.alert?.kind { check(true, "timer goes off") } else { check(false, "timer goes off") }
         await snap("timer-done")
-        await press(139, top + 37)
+        await press(model.geometry.width / 2 - 41, top + 37)
         check(model.alert == nil, "stop button ends the alarm")
         check(!model.timer.isActive, "timer has ended")
         away()
@@ -363,7 +382,7 @@ final class SelfTest {
     }
 
     /// The island on its way from any size to any other: always one piece, without a line on the inside.
-    private func outline() {
+    func outline() {
         let floating = model.metrics.floating, bar = model.metrics.barHeight
         var shapes = 0, wrong = 0
         for width in stride(from: 185.0, through: 470, by: 47) {
@@ -414,7 +433,7 @@ final class SelfTest {
         return clean && outlines == 1
     }
 
-    private func besideTheIcons() async {
+    func besideTheIcons() async {
         model.alert.map { model.dismiss($0.id) }
         playMusic()
         // From a menu bar that is full to one that is hidden.
@@ -450,7 +469,7 @@ final class SelfTest {
             await film("open with room \(room)") { model.expand(.activity(IslandModel.musicID)) }
             await film("notepad with room \(room)") { model.expand(.notes) }
             await film("close with room \(room)") { model.collapse() }
-            await film("alert with room \(room)") { model.audio.onBluetoothConnected("AirPods", "airpods.pro") }
+            await film("alert with room \(room)") { model.audio.onConnected("AirPods", "airpods.pro", false) }
             await film("alert away with room \(room)") { model.alert.map { model.dismiss($0.id) } }
         }
         model.timer.cancel()
@@ -489,7 +508,7 @@ final class SelfTest {
 
         // Headphones: a private device that only this process sees plays their part.
         var connected: [String] = []
-        model.audio.onBluetoothConnected = { name, _ in connected.append(name) }
+        model.audio.onConnected = { name, _, _ in connected.append(name) }
         var fake: AudioObjectID = 0
         model.audio.isWireless = { AudioProperty($0, kAudioObjectPropertyName).string() == "Test AirPods" }
         model.audio.start()
@@ -515,7 +534,7 @@ final class SelfTest {
     }
 
     /// Publishes progress the way a browser does and tells what the island showed halfway.
-    private func download(_ file: URL, size: Int64, cancel: Bool) async -> (title: String?, progress: Double?) {
+    func download(_ file: URL, size: Int64, cancel: Bool) async -> (title: String?, progress: Double?) {
         let progress = Progress(parent: nil, userInfo: [.fileOperationKindKey: Progress.FileOperationKind.downloading, .fileURLKey: file])
         progress.kind = .file
         progress.totalUnitCount = size
@@ -538,7 +557,7 @@ final class SelfTest {
     }
 
     /// The notepad for the README. Checks nothing and leaves the keyboard to whoever is using the Mac.
-    private func notepadPictures() async {
+    func notepadPictures() async {
         model.onKeyboard = { _ in }
         let picture = NSImage(size: CGSize(width: 300, height: 200), flipped: false) { rect in
             NSGradient(colors: [.systemIndigo, .systemPink, .systemOrange])!.draw(in: rect, angle: 60)
@@ -559,7 +578,7 @@ final class SelfTest {
         model.setDrag(nearby: false)
     }
 
-    private func notepad() async {
+    func notepad() async {
         let notes = model.notes
         notes.clipboard = pasteboard { _ in }
         check(notes.notes.isEmpty, "test starts with a notepad of its own, empty")

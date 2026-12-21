@@ -2,13 +2,21 @@ import CoreAudio
 import Foundation
 import Observation
 
-/// Notices when AirPods or another Bluetooth device connects, and when sound moves to it.
+/// Notices when AirPods or another wireless device connects, when sound moves to it, and when the sound goes off.
 @MainActor @Observable
 final class AudioMonitor {
     private(set) var outputName = ""
     private(set) var outputSymbol = "speaker.wave.2.fill"
-    @ObservationIgnored var onBluetoothConnected: (_ name: String, _ symbol: String) -> Void = { _, _ in }
+    @ObservationIgnored var onConnected: (_ name: String, _ symbol: String, _ airPlay: Bool) -> Void = { _, _, _ in }
+    @ObservationIgnored var onMute: (Bool) -> Void = { _ in }
     @ObservationIgnored private var current: AudioObjectID = 0
+    @ObservationIgnored private var muted: Bool?
+    @ObservationIgnored var output: () -> AudioObjectID? = { AudioProperty.system(kAudioHardwarePropertyDefaultOutputDevice).uint32() }
+    @ObservationIgnored private var watchedForMute: Set<AudioObjectID> = []
+    /// Replaceable, because a test must not turn off the sound of the Mac it runs on. nil: cannot be muted.
+    @ObservationIgnored var isMuted: (AudioObjectID) -> Bool? = {
+        AudioProperty($0, kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeOutput).uint32().map { $0 == 1 }
+    }
     @ObservationIgnored private var connected: Set<AudioObjectID> = []
     @ObservationIgnored private var announced: [String: Date] = [:]
     /// Replaceable, because a test cannot conjure up a real Bluetooth device.
@@ -39,13 +47,28 @@ final class AudioMonitor {
         new.forEach(announce)
     }
 
-    private func outputChanged(announce tell: Bool) {
-        guard let device = AudioProperty.system(kAudioHardwarePropertyDefaultOutputDevice).uint32(),
-              device != current else { return }
+    func outputChanged(announce tell: Bool) {
+        guard let device = output(), device != current else { return }
         current = device
         outputName = Self.name(device)
         outputSymbol = symbol(device)
-        if tell, isWireless(device) { announce(device) }
+        // Another device has its own mute. That is no news about the sound.
+        muted = isMuted(device)
+        if watchedForMute.insert(device).inserted {
+            AudioProperty(device, kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeOutput).listen { [weak self] in self?.muteChanged() }
+        }
+        if tell, isWireless(device) || Self.isAirPlay(device) { announce(device) }
+    }
+
+    func muteChanged() {
+        guard let now = isMuted(current), now != muted else { return }
+        let before = muted
+        muted = now
+        if before != nil { onMute(now) }
+    }
+
+    private static func isAirPlay(_ device: AudioObjectID) -> Bool {
+        AudioProperty(device, kAudioDevicePropertyTransportType).uint32() == kAudioDeviceTransportTypeAirPlay
     }
 
     private func announce(_ device: AudioObjectID) {
@@ -53,7 +76,7 @@ final class AudioMonitor {
         // Connecting and becoming the output happen seconds apart; that is one event to the user.
         if let last = announced[name], Date().timeIntervalSince(last) < 10 { return }
         announced[name] = Date()
-        onBluetoothConnected(name, symbol(device))
+        onConnected(name, symbol(device), Self.isAirPlay(device))
     }
 
     private static func name(_ device: AudioObjectID) -> String { AudioProperty(device, kAudioObjectPropertyName).string() ?? "Audio" }

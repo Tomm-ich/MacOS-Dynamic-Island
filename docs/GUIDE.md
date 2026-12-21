@@ -4,10 +4,13 @@
 - [Moving around the island](#moving-around-the-island)
 - [Notepad](#notepad)
 - [Music](#music)
+- [Calls and recordings](#calls-and-recordings)
 - [Timer](#timer)
 - [Downloads](#downloads)
 - [Alerts and the privacy dot](#alerts-and-the-privacy-dot)
 - [Terminal](#terminal)
+- [Deliveries, matches and flights](#deliveries-matches-and-flights)
+- [Shortcuts and Siri](#shortcuts-and-siri)
 - [Settings](#settings)
 - [Troubleshooting](#troubleshooting)
 - [Updating](#updating)
@@ -32,16 +35,16 @@ At rest the island is exactly as large as the notch, so there is nothing to see.
 | Click | Opens the app behind the activity. If there is no app, opens the island |
 | Swipe down with two fingers | Opens the island |
 | Swipe up | Closes the island, or dismisses an alert |
-| Swipe sideways | Hides the activity. In an open island: goes to the next page |
+| Swipe sideways | Hides the activity under the pointer. In an open island: goes to the next page |
 | Swipe sideways at rest | Brings back a hidden activity |
 | Press Escape in the notepad | Closes the notepad |
-| Right-click | Opens the menu |
+| Right-click | Opens the menu. With a mouse you hide an activity there |
 
-Up to three activities show at once: one in the island and two in circles beside it. Press and hold a circle to open that activity.
+Up to three activities show at once: one in the island and two in circles beside it. Press and hold a circle to open that activity, or swipe over it to hide only that one.
 
 ![One activity in the island and two in circles, beside the menu bar icons](images/activities.png)
 
-**Your menu bar icons stay in view.** Eiland looks where they begin and fits in the room beside the notch. With little room you see fewer circles, or only the essence of an activity on the left of the notch. An open island hangs below the menu bar.
+**Your menu bar icons stay in view.** Eiland looks where they begin and fits in the room beside the notch. With little room you see only the essence of an activity on the left of the notch, and the third circle moves to the left side too. An open island hangs below the menu bar.
 
 Would you rather open the island with a click, or by pointing at it? Right-click and choose **Expand By**.
 
@@ -77,13 +80,27 @@ A file you drag onto the notepad stays where it is; the notepad only remembers t
 
 Works with Spotify and Apple Music. Drag the time bar to jump, or click the artwork to go to the player. Paused music stays in the island for half a minute.
 
+While you look at the player itself, the music leaves the island. It grows back out of the notch as soon as you go to another app or close the window of the player.
+
 If you do not allow Eiland to control the player, you still see the title and artist, but no artwork and no working buttons. You can change this later in **System Settings** > **Privacy & Security** > **Automation**.
+
+## Calls and recordings
+
+![A call beside the notch](images/call.png)
+
+During a call you see a green phone and how long it has been going on. Click it to go back to the app. This works for FaceTime, calls through your iPhone, WhatsApp, Discord, Zoom, Teams and Slack.
+
+A recording in Voice Memos or QuickTime Player shows in red. QuickTime uses the microphone as soon as its recording window is open, so the time counts from there.
+
+Eiland only sees which app uses the microphone and the speakers. It never listens, and it does not know who you are talking to. That is also why it cannot recognize a call in a browser. It does not show dictation or voice messages. A call ends in the island a few seconds after the sound stops.
 
 ## Timer
 
 ![A running timer](images/timer.png)
 
 Open the island and pick a time, or right-click and choose **New Timer** for more choices. From Terminal, any duration works: `eiland timer 12`.
+
+In a small circle you see the minutes that are left, and in the last minute the seconds.
 
 The alarm rings for a minute, or until you stop it. If you are typing in the notepad, it stays open and shows a stop button. A running or paused timer survives a restart of the app.
 
@@ -103,8 +120,21 @@ Chrome keeps the name of a file to itself until it has arrived, so there you see
 
 ![The charging alert](images/charging.png)
 
-- **Alerts** appear when you plug in or unplug, when the battery is low, when AirPods or other Bluetooth audio connect, when a download is done, and when you unlock your Mac. For AirPods you also see the battery, if macOS knows it.
-- **An orange dot** means an app is using the microphone. **A green dot** means the camera is on. Open the overview to see which app uses the microphone.
+| You see | When |
+|---|---|
+| **Charging**, **Plugged In**, **On Battery**, **Low Battery** | You plug in or unplug, or the battery runs low |
+| The name of your AirPods, speaker, keyboard, mouse or game controller | It connects over Bluetooth. You also see its battery, if macOS knows it |
+| The name of a speaker or TV | The sound goes there over AirPlay |
+| **Silent**, **Sound On** | You mute your Mac, or turn the sound on again |
+| **Wi-Fi Off** | You turn off Wi-Fi |
+| **No Internet**, **Back Online** | The connection is gone for more than three seconds, and when it returns. Not right after waking |
+| **Personal Hotspot** | Your Mac goes online through a phone |
+| A download, a timer, your own activity | It is done |
+| An open lock | You unlock your Mac |
+
+You can switch each kind off in the menu, under **Live Activities**.
+
+- **An orange dot** means an app is using the microphone. **A green dot** means the camera is on. The dot stays in view while the island is open. Open the overview to see which app uses the microphone.
 
 Alerts wait while the island is open. When it closes, you see only what is still news: a finished download is kept for two minutes, a charger or headphones for a few seconds.
 
@@ -149,7 +179,7 @@ Replace `sleep 1` with your own work.
 | Command | What it does |
 |---|---|
 | `eiland run [options] <command>` | Follows a command until it ends |
-| `eiland start <name> [options]` | Begins an activity |
+| `eiland start <name> [options]` | Begins an activity, now or later |
 | `eiland update <name> [options]` | Changes it |
 | `eiland stop <name>` | Ends it. Add `--done` or `--failed` to show the result |
 | `eiland timer <duration>` | Starts a timer: `25` (minutes), `90s`, `5:00`, `1h15` |
@@ -164,14 +194,68 @@ Replace `sleep 1` with your own work.
 | `--progress` | 0 to 100, or `unknown` for a spinner |
 | `--icon` | A name from Apple's free app [SF Symbols](https://developer.apple.com/sf-symbols/) |
 | `--color` | green, orange, red, yellow, purple, pink, white or cyan |
+| `--value` | A short text beside the notch, at most 12 characters |
+| `--until` | A time to count down to: `18:40` or `"2026-12-22 18:40"` |
+| `--at` | When to start: `20:45` or `"2026-12-22 20:45"` |
+| `--alert` | Opens the island for five seconds |
 
-Up to ten activities can run at once. Activities you start with `eiland start` end after eight hours.
+An empty text (`""`) takes `--text`, `--value` or `--until` away again.
+
+Up to ten activities can run at once. Activities you start with `eiland start` end after eight hours, or a quarter of an hour after their countdown. You can also end one yourself with the button on its page.
+
+## Deliveries, matches and flights
+
+![A match beside the notch](images/score.png)
+
+Put anything in the island that you want to keep an eye on:
+
+```bash
+eiland start pizza --title "Pizza" --text "On its way" --icon bicycle --color orange --until 18:40
+eiland start match --title "Ajax – PSV" --icon soccerball --color red --value 0-0 --at 20:45
+```
+
+The first counts down until 18:40. The second starts by itself at 20:45, also if you restart your Mac before that. If your Mac is asleep at that time, it starts when you wake it.
+
+When something important happens, let the island open for a moment:
+
+```bash
+eiland update match --value 1-0 --text "Brobbey, 12th minute" --alert
+```
+
+![The same match with a goal](images/score-alert.png)
+
+Changed your mind? `eiland stop match` also calls off an activity that has yet to start. Or right-click the island and choose **Call Off a Planned Activity**.
+
+## Shortcuts and Siri
+
+Eiland understands links that begin with `eiland://`. That makes it easy to start something with your voice. For example, a pizza timer:
+
+1. Open the **Shortcuts** app and click **+**.
+2. Find the action **Open URLs** and add it.
+3. Enter `eiland://timer?duration=12` as the URL.
+4. Name the shortcut **Pizza timer**.
+
+Now say "Hey Siri, pizza timer". You can also start the shortcut from the menu bar, or give it a key. The first time, macOS may ask whether the shortcut may open Eiland.
+
+| Link | What it does |
+|---|---|
+| `eiland://timer?duration=25` | Starts a timer. `stop` instead of a time stops it |
+| `eiland://start?name=pizza&title=Pizza&until=18:40` | Begins an activity |
+| `eiland://update?name=pizza&text=Almost%20there&alert` | Changes it |
+| `eiland://stop?name=pizza&done` | Ends it |
+
+All options from the table above work, without the dashes. Write a space as `%20`.
+
+A shortcut can also run by itself. Make an automation for your Focus, for example, that opens `eiland://start?name=focus&title=Focus&icon=moon.fill&color=purple` when it turns on, and `eiland://stop?name=focus` when it turns off.
+
+You stay in the app you were working in. A link can only show an activity or set a timer. It cannot run a command, open an app or a file, or touch your notepad, so a website that offers you such a link cannot do any harm with it.
 
 ## Settings
 
 Everything is in the menu: right-click the island, or click **…** when it is open.
 
 - **Expand By**: press and hold, click, or hover.
+- **Hide**: hide the activity under the pointer, for whoever has a mouse.
 - **Live Activities**: switch each kind of activity or alert on or off.
 - **Shortcut ⌃⌥K for Notepad**: turn it off if you use that shortcut for something else.
 - **Open at Login**: start Eiland with your Mac.
@@ -194,6 +278,10 @@ Eiland follows **Reduce motion** and **Increase contrast** in System Settings > 
 
 **An icon in the menu bar disappears for a moment.** macOS hides icons when the menu bar is full. To find out how much room there is, Eiland now and then adds an invisible icon for a fraction of a second. In a full menu bar it does this only while the island shows something, when an app starts or quits, or when you switch to another space or screen.
 
+**A call does not show.** Eiland knows FaceTime, WhatsApp, Discord, Zoom, Teams and Slack, as apps on your Mac. In a browser it cannot tell a call from anything else that uses the microphone. If you join muted, the call shows once your microphone turns on.
+
+**The music is not in the island.** While the player itself is in front with a window open, the music stays out of the island. Go to another app and it comes back.
+
 **A download does not show.** Check that the browser saves in **Downloads**, and that **Live Activities** > **Downloads** is on in the menu.
 
 **`eiland: command not found`.** Open a new Terminal window, or repeat the step under [Terminal](#terminal).
@@ -212,6 +300,7 @@ Choose **Quit Eiland** in the menu, download the new version from the [releases 
 |---|---|
 | Notes | `~/Library/Application Support/Eiland/notes.json` |
 | Pictures and copied files | `~/Library/Application Support/Eiland/Attachments` |
+| Activities that start later | `~/Library/Application Support/Eiland/scheduled.json` |
 
 If the notes file is ever damaged, Eiland sets it aside as `notes-damaged-….json` instead of overwriting it.
 
@@ -223,9 +312,9 @@ To uninstall, turn off **Open at Login**, choose **Quit Eiland**, and move the a
 
 | Folder | Contents |
 |---|---|
-| `Sources/EilandCore` | Logic without a user interface: activities, geometry, notes on disk, the command protocol, languages |
+| `Sources/EilandCore` | Logic without a user interface: activities, geometry, notes on disk, commands and links, plans, calls, network news, languages |
 | `Sources/Eiland` | The app. `IslandModel` decides what shows, `IslandWindow` handles the window, pointer, keyboard and drags |
-| `Sources/Eiland/Services` | Music, audio, power, downloads, privacy, notepad, the room in the menu bar and the command server |
+| `Sources/Eiland/Services` | Music, audio, power, network, accessories, downloads, privacy, notepad, the room in the menu bar and the command server |
 | `Sources/Eiland/Views` | SwiftUI views |
 | `Sources/EilandCLI` | The `eiland` command |
 | `scripts` | Builds the app bundle, its icon and the downloads |
@@ -236,7 +325,7 @@ Run the unit tests:
 swift test
 ```
 
-The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. Only part 1, which opens a menu, and part 4, which uses your keyboard for a few seconds, ask you to leave the Mac alone. Part 5 only makes pictures of the notepad. Part 6 checks that nothing is ever drawn over the menu bar icons, and tests downloads and headphones.
+The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. Only part 1, which opens a menu, and part 4, which uses your keyboard for a few seconds, ask you to leave the Mac alone. Part 5 only makes pictures of the notepad. Part 6 checks that nothing is ever drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links.
 
 ```bash
 swift build && mkdir -p .build/pictures/downloads && EILAND_DOWNLOADS=.build/pictures/downloads .build/debug/Eiland --selftest .build/pictures 2
@@ -249,8 +338,9 @@ swift build && mkdir -p .build/pictures/downloads && EILAND_DOWNLOADS=.build/pic
 | `EILAND_DOWNLOADS=<folder>` | Watches another folder than Downloads |
 | `EILAND_LANGUAGE=en` or `nl` | Overrides the language |
 | `EILAND_SHOW=1` | Shows the self test on screen |
+| `EILAND_FILM=1` | Saves every frame that part 7 and 8 look at |
 | `EILAND_IDENTITY=-` | Makes the build script sign without a certificate |
 
-To make a release, raise `VERSION` and `BUILD` in `scripts/build-app.sh`, update `.github/release-notes.md`, and push a tag such as `v2.2`. GitHub tests the code, builds the app for Apple Silicon and Intel, and publishes it.
+To make a release, raise `VERSION` and `BUILD` in `scripts/build-app.sh`, update `.github/release-notes.md`, and push a tag such as `v2.3`. GitHub tests the code, builds the app for Apple Silicon and Intel, and publishes it.
 
 Texts in the app are written as `tr("English", "Nederlands")`, so both languages stay together.

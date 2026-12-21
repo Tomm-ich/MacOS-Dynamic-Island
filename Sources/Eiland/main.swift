@@ -6,6 +6,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let model = IslandModel(notesFolder: AppDelegate.notesFolder)
     private var controller: IslandController?
     private var server: CommandServer?
+    /// The app that was in front before this one.
+    private var lastApp: NSRunningApplication?
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        lastApp = NSWorkspace.shared.frontmostApplication
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated { if let app, app != .current { self?.lastApp = app } }
+        }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller = IslandController(model: model)
@@ -67,6 +77,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func locked() { model.screenLocked() }
     @objc private func unlocked() { model.screenUnlocked() }
+
+    /// An eiland:// link, from Shortcuts for example.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls.prefix(5) {
+            do {
+                let reply = model.handle(try Command(link: url).sanitized())
+                if !reply.ok { NSLog("Eiland: \(reply.error ?? "that link did not work")") }
+            } catch { NSLog("Eiland: \((error as? OptionError)?.message ?? "that link did not work")") }
+        }
+        giveBackKeyboard()
+    }
+
+    /// macOS brings the app that gets a link to the front. But whoever is typing goes on typing.
+    private func giveBackKeyboard() {
+        guard NSApp.isActive, let last = lastApp, !last.isTerminated else { return }
+        NSApp.yieldActivation(to: last)
+        last.activate(from: .current)
+    }
 
     /// Opening the app again in Finder shows the island, because it has no Dock icon or window.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

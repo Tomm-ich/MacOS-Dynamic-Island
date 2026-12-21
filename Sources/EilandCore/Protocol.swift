@@ -18,6 +18,14 @@ public struct Command: Codable, Equatable {
     public var source: String?
     /// Length of a timer; 0 stops it.
     public var seconds: Double?
+    /// A short text for the right side of the island, such as "2-1". Empty takes it away.
+    public var value: String?
+    /// Counts down to this moment, in seconds since 1970. 0 takes it away.
+    public var until: Double?
+    /// Starts at this moment instead of now.
+    public var at: Double?
+    /// Opens the island for a few seconds, because this matters.
+    public var alert: Bool?
     /// For the notepad.
     public var text: String?
     /// The activity ends when this connection closes.
@@ -26,6 +34,7 @@ public struct Command: Codable, Equatable {
     public init(_ verb: Verb) { self.verb = verb }
 
     public static let maxText = 10_000
+    public static let maxValue = 12
 
     /// Keeps oversized input from a script out of the island.
     public func sanitized() -> Command {
@@ -33,7 +42,11 @@ public struct Command: Codable, Equatable {
         c.id = id.map { String($0.prefix(64)) }
         c.title = title.map(Self.line)
         c.detail = detail.map(Self.line)
+        c.value = value.map { String(Self.line($0).prefix(Self.maxValue)) }
         if let p = progress { c.progress = p.isFinite ? min(p, 1) : nil }
+        let year = Date().timeIntervalSince1970 + 366 * 86_400
+        if let u = until { c.until = u.isFinite && u <= year ? max(0, u) : nil }
+        if let a = at { c.at = a.isFinite && a <= year ? a : nil }
         return c
     }
 

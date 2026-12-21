@@ -11,6 +11,9 @@ struct IslandView: View {
         var presentation: IslandModel.Presentation
         var geometry: IslandGeometry
         var bubbles: [String]
+        /// How many of them stand on the left.
+        var left: Int
+        var dot: Bool
     }
 
     private var spring: Animation {
@@ -26,12 +29,11 @@ struct IslandView: View {
         let m = model.metrics
         ZStack(alignment: .top) {
             ForEach(Array(model.bubbles.enumerated()), id: \.element) { index, id in
-                let r = g.bubbleRect(index, metrics: m)
+                let r = model.bubbleRect(index)
                 BubbleView(model: model, id: id, size: r.width)
-                    .offset(x: r.midX, y: r.minY)
                     // Splits off from the island like a drop, and melts back into it.
-                    .transition(reduceMotion ? .opacity : .modifier(active: Slide(x: -r.width - 14, scale: 0.7),
-                                                                   identity: Slide(x: 0, scale: 1)))
+                    .transition(reduceMotion ? AnyTransition(Fade()) : AnyTransition(Drop(away: r.midX > 0 ? -r.width - 14 : r.width + 14)))
+                    .offset(x: r.midX, y: r.minY)
             }
             island(g)
         }
@@ -39,7 +41,8 @@ struct IslandView: View {
         // Whatever moves, the icons stay in sight. The floating pill needs this while it comes down to open.
         .mask(FreeArea(firstIcon: model.firstIcon, barHeight: m.barHeight))
         .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.7), value: model.hovering)
-        .animation(spring, value: Look(presentation: model.presentation, geometry: g, bubbles: model.bubbles))
+        .animation(spring, value: Look(presentation: model.presentation, geometry: g, bubbles: model.bubbles,
+                                       left: model.strip.leftBubbles, dot: model.showsPrivacyDot))
         .environment(\.colorScheme, .dark)
         .symbolRenderingMode(.monochrome)
         .ignoresSafeArea()
@@ -56,10 +59,19 @@ struct IslandView: View {
         }
     }
 
-    private struct Slide: ViewModifier {
-        var x: CGFloat
-        var scale: CGFloat
-        func body(content: Content) -> some View { content.scaleEffect(scale).offset(x: x) }
+    /// The black circle slides out from under the island. What is on it comes a little later and goes a little
+    /// sooner, so that nothing is ever in view twice while it moves from the island to the circle or back.
+    private struct Drop: Transition {
+        var away: CGFloat
+        func body(content: Content, phase: TransitionPhase) -> some View {
+            content.environment(\.showsContent, phase.isIdentity)
+                .scaleEffect(phase.isIdentity ? 1 : 0.7)
+                .offset(x: phase.isIdentity ? 0 : away)
+        }
+    }
+
+    private struct Fade: Transition {
+        func body(content: Content, phase: TransitionPhase) -> some View { content.opacity(phase.isIdentity ? 1 : 0) }
     }
 
     private func island(_ g: IslandGeometry) -> some View {
@@ -69,7 +81,10 @@ struct IslandView: View {
                                 bar: model.metrics.barHeight - g.y, free: min(4000, model.firstIcon - g.centerOffset),
                                 floating: model.metrics.floating)
         let lifted = g.isPanel
-        return ZStack(alignment: .top) { content }
+        return ZStack(alignment: .top) {
+            content
+            if model.showsPrivacyDot { privacyDot(g) }
+        }
             .frame(width: g.width, height: g.height, alignment: .top)
             // One mask for the whole content. Without the group SwiftUI masks every layer apart and loses some.
             .compositingGroup()
@@ -78,12 +93,18 @@ struct IslandView: View {
                 shape.fill(.black).shadow(color: .black.opacity(lifted ? 0.45 : 0), radius: lifted ? 14 : 0, y: 6)
                     // On the menu bar a shadow would only look like dirt between the icons.
                     .mask {
-                        Rectangle().padding(.horizontal, -60).padding(.bottom, -60)
-                            .padding(.top, model.metrics.barHeight - g.y)
+                        VStack(spacing: 0) {
+                            Color.clear.frame(height: max(0, model.metrics.barHeight - g.y))
+                            // Fades in below the bar. Cut off right there, it would draw a line under the menu bar.
+                            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 22)
+                            Rectangle().padding(.bottom, -60)
+                        }
+                        .padding(.horizontal, -60)
                     }
                 shape.fill(.black)
             }
             .overlay { edge(shape, lifted: lifted) }
+            .overlay { hairline(shape, shown: !lifted) }
             .contentShape(Rectangle())
             .gesture(press(IslandModel.mainTarget, size: CGSize(width: g.width, height: g.height)))
             .offset(x: g.centerOffset, y: g.y)
@@ -106,6 +127,37 @@ struct IslandView: View {
             .accessibilityHidden(true)
     }
 
+    /// Around the strip, so that it does not dissolve in a dark menu bar. Lightly in the colour of what it shows.
+    /// On a light bar the black itself is the outline, and this line disappears in its edge. None at rest.
+    private func hairline(_ shape: IslandShape, shown: Bool) -> some View {
+        let color: Color? = switch model.presentation {
+        case .compact(let id): model.color(of: id)
+        case .alert: .white
+        case .idle where model.showsPrivacyDot: model.privacy.cameraInUse ? .green : .orange
+        default: nil
+        }
+        return Hairline(color: color ?? .white) { shape.stroke($0, lineWidth: $1) }
+            .clipShape(shape)
+            // Not along the top of the screen.
+            .mask { Rectangle().padding(.horizontal, -20).padding(.top, model.metrics.floating ? 0 : 1) }
+            .opacity(shown && color != nil ? 1 : 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    /// On the strip it has a place of its own at the end. On an open island it sits right under the notch, where
+    /// the camera of the Mac has its light too.
+    private func privacyDot(_ g: IslandGeometry) -> some View {
+        let color: Color = model.privacy.cameraInUse ? .green : .orange, rest = model.restingGeometry
+        let side: CGFloat = model.strip.dot == .leading ? -1 : 1
+        return Circle().fill(color)
+            .frame(width: g.isPanel ? 6 : 7, height: g.isPanel ? 6 : 7)
+            .offset(x: g.isPanel ? 0 : side * (rest.width / 2 - 1), y: g.isPanel ? g.shoulder + 3 : (g.height - 7) / 2)
+            .transition(.scale.combined(with: .opacity))
+            .allowsHitTesting(false)
+            .accessibilityLabel(model.privacy.cameraInUse ? tr("Camera in use", "Camera in gebruik") : tr("Microphone in use", "Microfoon in gebruik"))
+    }
+
     private func press(_ target: String, size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { _ in model.pressBegan(target) }
@@ -116,17 +168,21 @@ struct IslandView: View {
 
     @ViewBuilder private var content: some View {
         let g = model.restingGeometry
-        // The old content is gone before the shape gets small, the new one comes in once there is room.
+        // The old content is gone before the new one comes in: never two things on top of each other.
         let swap: AnyTransition = reduceMotion ? .opacity : .asymmetric(
             insertion: AnyTransition(.blurReplace).combined(with: .scale(scale: 0.92, anchor: .top))
-                .animation(.easeOut(duration: 0.24).delay(0.05)),
-            removal: .opacity.animation(.easeOut(duration: 0.09)))
+                .animation(.easeOut(duration: 0.24).delay(Swap.pause)),
+            removal: .opacity.animation(.easeOut(duration: Swap.out)))
         switch model.presentation {
         case .idle:
-            PrivacyRow(model: model, geometry: g) { EmptyView() } trailing: { EmptyView() }
-                .id("idle").transition(.opacity)
+            Color.clear.id("idle")
         case .compact(let id):
-            CompactView(model: model, id: id, geometry: g).id(id).transition(swap)
+            let strip = model.strip
+            CompactView(model: model, id: id, geometry: g, minimal: strip.minimal)
+                // Beside the dot, not underneath it.
+                .padding(strip.dot == .leading ? .leading : .trailing, strip.dot == .none ? 0 : StripLayout.dotWidth)
+                // Full and minimal are two pictures too: the time moves from one side of the notch to the other.
+                .id(id + (strip.minimal ? " minimal" : "")).transition(swap)
         case .alert:
             if let alert = model.alert {
                 AlertView(model: model, alert: alert, geometry: g).id(alert.id).transition(swap)
@@ -134,55 +190,79 @@ struct IslandView: View {
         case .drop:
             DropZone(targeted: model.dragOnIsland, geometry: g).id("drop").transition(swap)
         case .expanded(let page):
-            ExpandedView(model: model, page: page, geometry: g, openMenu: openMenu).id(page).transition(swap)
+            ExpandedView(model: model, page: page, geometry: g, swap: swap, openMenu: openMenu).id("expanded").transition(swap)
         }
     }
 }
 
-/// The strip at notch height: something on the left, something on the right, and the privacy dot.
-struct PrivacyRow<Leading: View, Trailing: View>: View {
-    var model: IslandModel
-    var geometry: IslandGeometry
-    @ViewBuilder var leading: Leading
-    @ViewBuilder var trailing: Trailing
+/// How one picture makes way for the next.
+enum Swap {
+    static let out = 0.08
+    /// Until the old one is really gone.
+    static let pause = 0.11
+}
+
+private struct ShowsContent: EnvironmentKey { static let defaultValue = true }
+extension EnvironmentValues {
+    /// False while a loose circle is on its way in or out.
+    var showsContent: Bool {
+        get { self[ShowsContent.self] }
+        set { self[ShowsContent.self] = newValue }
+    }
+}
+
+/// A thin line in a hint of colour, just visible on a dark menu bar.
+struct Hairline<Line: View>: View {
+    var color: Color
+    @ViewBuilder var line: (Color, CGFloat) -> Line
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.displayScale) private var scale
 
     var body: some View {
-        HStack(spacing: 0) {
-            if model.strip.dot == .leading { dot }
-            leading.frame(width: geometry.leading)
-            Color.clear.frame(width: geometry.notchWidth)
-            trailing.frame(width: geometry.trailing)
-            if model.strip.dot == .trailing { dot }
+        // One pixel. Half of the line falls outside the shape and is cut off.
+        let strong = contrast == .increased, width = 2 / max(1, scale)
+        ZStack {
+            line(.white.opacity(strong ? 0.6 : 0.2), width)
+            line(color.opacity(strong ? 0.6 : 0.42), width)
         }
-        .frame(height: model.metrics.height)
-    }
-
-    private var dot: some View {
-        Circle().fill(model.privacy.cameraInUse ? .green : .orange)
-            .frame(width: 7, height: 7)
-            .frame(width: StripLayout.dotWidth)
-            .transition(.scale.combined(with: .opacity))
-            .accessibilityLabel(model.privacy.cameraInUse ? tr("Camera in use", "Camera in gebruik") : tr("Microphone in use", "Microfoon in gebruik"))
     }
 }
 
+/// The strip at notch height: something on the left, something on the right. Everything it needs to know about its
+/// place is given to it, so that it stays as it was while it makes way for something else.
 struct CompactView: View {
     var model: IslandModel
     var id: String
     var geometry: IslandGeometry
+    /// Too little room beside the icons: only the essence, on the left.
+    var minimal: Bool
 
     var body: some View {
-        PrivacyRow(model: model, geometry: geometry) {
-            switch id {
-            case IslandModel.musicID:
-                Artwork(music: model.music, size: model.metrics.symbolSize, radius: 6)
-            case IslandModel.timerID where minimal:
-                time
-            case IslandModel.timerID:
-                Image(systemName: model.timer.isPaused ? "pause.fill" : "timer")
-                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(.orange)
-            default:
-                if let task = model.tasks[id] {
+        HStack(spacing: 0) {
+            // The small pill of a Mac without a notch has no left and right.
+            leading.frame(width: geometry.leading > 0 ? geometry.leading : geometry.notchWidth)
+            if geometry.leading > 0 {
+                Color.clear.frame(width: geometry.notchWidth)
+                trailing.frame(width: geometry.trailing)
+            }
+        }
+        .frame(height: model.metrics.height)
+        .activityAccessibility(model, id)
+    }
+
+    @ViewBuilder private var leading: some View {
+        switch id {
+        case IslandModel.musicID:
+            Artwork(music: model.music, size: model.metrics.symbolSize, radius: 6)
+        case IslandModel.timerID where minimal: words { TimerText(timer: model.timer) }
+        case IslandModel.timerID:
+            Image(systemName: model.timer.isPaused ? "pause.fill" : "timer")
+                .font(.system(size: 14, weight: .semibold)).foregroundStyle(.orange)
+        default:
+            if let task = model.tasks[id] {
+                if minimal, task.label != nil {
+                    words { TaskLabel(task: task) }
+                } else {
                     ZStack {
                         if minimal { TaskRing(task: task, size: model.metrics.symbolSize) }
                         Image(systemName: task.symbol).font(.system(size: minimal ? 9 : 13, weight: minimal ? .bold : .semibold))
@@ -190,23 +270,25 @@ struct CompactView: View {
                     }
                 }
             }
-        } trailing: {
-            switch id {
-            case _ where minimal: EmptyView()
-            case IslandModel.musicID:
-                Visualizer(color: model.music.tint, playing: model.music.isPlaying)
-            case IslandModel.timerID:
-                time
-            default:
-                if let task = model.tasks[id] { TaskRing(task: task, size: min(18, model.metrics.symbolSize)) }
-            }
         }
-        .activityAccessibility(model, id)
     }
 
-    /// Too little room beside the icons: only the essence, on the left.
-    private var minimal: Bool { model.strip.minimal }
-    private var time: some View { TimerText(timer: model.timer).font(.system(size: 13, weight: .semibold)) }
+    @ViewBuilder private var trailing: some View {
+        switch id {
+        case _ where minimal: EmptyView()
+        case IslandModel.musicID: Visualizer(color: model.music.tint, playing: model.music.isPlaying)
+        case IslandModel.timerID: words { TimerText(timer: model.timer) }
+        default:
+            if let task = model.tasks[id] {
+                if task.label != nil { words { TaskLabel(task: task) } }
+                else { TaskRing(task: task, size: min(18, model.metrics.symbolSize)) }
+            }
+        }
+    }
+
+    private func words(@ViewBuilder _ text: () -> some View) -> some View {
+        text().font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 4)
+    }
 }
 
 extension View {
@@ -219,9 +301,9 @@ extension View {
         case IslandModel.timerID:
             tr("Timer, \(model.timer.text(at: .now)) left", "Timer, nog \(model.timer.text(at: .now))")
         default:
-            [model.tasks[id]?.title ?? tr("Activity", "Activiteit"),
+            [model.name(of: id), model.tasks[id]?.detail ?? "", model.tasks[id]?.value ?? "",
              model.tasks[id]?.progress.map { tr("\(Int($0 * 100)) percent", "\(Int($0 * 100)) procent") } ?? tr("in progress", "bezig")]
-                .joined(separator: ", ")
+                .filter { !$0.isEmpty }.joined(separator: ", ")
         }
         return accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
@@ -255,25 +337,15 @@ struct BubbleView: View {
     var model: IslandModel
     var id: String
     var size: CGFloat
+    @Environment(\.showsContent) private var showsContent
 
     var body: some View {
         ZStack {
             Circle().fill(.black)
-            switch id {
-            case IslandModel.musicID:
-                Artwork(music: model.music, size: size - 8, radius: size / 2)
-            case IslandModel.timerID:
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Ring(fraction: model.timer.fraction(at: context.date), color: .orange, size: size - 6, lineWidth: 2.2)
-                }
-                Image(systemName: model.timer.isPaused ? "pause.fill" : "timer")
-                    .font(.system(size: size / 3, weight: .bold)).foregroundStyle(.orange)
-            default:
-                if let task = model.tasks[id] {
-                    TaskRing(task: task, size: size - 6)
-                    Image(systemName: task.symbol).font(.system(size: size * 0.315, weight: .bold)).foregroundStyle(task.color)
-                }
-            }
+            Hairline(color: model.color(of: id)) { Circle().stroke($0, lineWidth: $1) }.clipShape(Circle())
+            content
+                .opacity(showsContent ? 1 : 0)
+                .animation(showsContent ? .easeOut(duration: 0.24).delay(Swap.pause) : .easeOut(duration: Swap.out), value: showsContent)
         }
         .frame(width: size, height: size)
         .scaleEffect(model.pressed == id ? 0.92 : 1)
@@ -284,5 +356,50 @@ struct BubbleView: View {
                 model.pressEnded(id, inside: CGRect(x: -4, y: -4, width: size + 8, height: size + 8).contains(value.location))
             })
         .activityAccessibility(model, id)
+    }
+
+    /// Time that is left, around the edge and in the middle. More use than a picture of a clock.
+    private func countdown(_ color: Color, paused: Bool, left: @escaping (Date) -> TimeInterval, fraction: @escaping (Date) -> Double) -> some View {
+        TimelineView(.periodic(from: Date(timeIntervalSinceNow: left(.now).truncatingRemainder(dividingBy: 1) - 1 + 0.01), by: paused ? 3600 : 1)) { context in
+            ZStack {
+                Ring(fraction: fraction(context.date), color: color, size: size - 5, lineWidth: 2)
+                if paused {
+                    Image(systemName: "pause.fill").font(.system(size: size / 3, weight: .bold)).foregroundStyle(color)
+                } else {
+                    small(shortCountdown(left(context.date)), color)
+                }
+            }
+        }
+    }
+
+    private func small(_ text: String, _ color: Color) -> some View {
+        Text(text).font(.system(size: text.count > 2 ? size * 0.33 : size * 0.41, weight: .bold)).monospacedDigit()
+            .foregroundStyle(color).lineLimit(1).fixedSize()
+    }
+
+    @ViewBuilder private var content: some View {
+            switch id {
+            case IslandModel.musicID:
+                Artwork(music: model.music, size: size - 8, radius: size / 2)
+            case IslandModel.timerID:
+                countdown(.orange, paused: model.timer.isPaused, left: { model.timer.remaining(at: $0) }, fraction: { model.timer.fraction(at: $0) })
+            default:
+                if let task = model.tasks[id] {
+                    switch task.label {
+                    // A score fits; a longer text does not, and then the picture says more.
+                    case .text(let text) where text.count <= 3: small(text, task.color)
+                    case .countdown(let end):
+                        countdown(task.color, paused: false, left: { end.timeIntervalSince($0) },
+                                  fraction: { end.timeIntervalSince($0) / max(1, end.timeIntervalSince(task.started)) })
+                    case .elapsed:
+                        Image(systemName: task.symbol).font(.system(size: size * 0.44, weight: .semibold)).foregroundStyle(task.color)
+                    default:
+                        ZStack {
+                            TaskRing(task: task, size: size - 6)
+                            Image(systemName: task.symbol).font(.system(size: size * 0.315, weight: .bold)).foregroundStyle(task.color)
+                        }
+                    }
+                }
+            }
     }
 }

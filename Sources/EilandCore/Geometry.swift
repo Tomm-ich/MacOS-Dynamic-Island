@@ -80,10 +80,10 @@ public struct IslandGeometry: Equatable {
     public static func bubbleSize(_ m: NotchMetrics) -> CGFloat { m.floating ? m.height : m.height - 5 }
     public static let bubbleGap: CGFloat = 8
 
-    public func bubbleRect(_ index: Int, metrics m: NotchMetrics) -> CGRect {
-        let size = Self.bubbleSize(m)
-        return CGRect(x: maxX + Self.bubbleGap + CGFloat(index) * (size + Self.bubbleGap),
-                      y: m.topInset + (m.height - size) / 2, width: size, height: size)
+    /// - Parameter index: 0 is the circle right beside the island.
+    public func bubbleRect(_ index: Int, left: Bool = false, metrics m: NotchMetrics) -> CGRect {
+        let size = Self.bubbleSize(m), out = Self.bubbleGap + CGFloat(index) * (size + Self.bubbleGap)
+        return CGRect(x: left ? minX - out - size : maxX + out, y: m.topInset + (m.height - size) / 2, width: size, height: size)
     }
 }
 
@@ -95,35 +95,42 @@ public struct StripLayout: Equatable {
     public var trailing: CGFloat
     /// The activity shows only its essence, on the left of the notch.
     public var minimal: Bool
-    /// How many of the circles fit.
+    /// How many of the circles fit on the right.
     public var bubbles: Int
+    /// And how many stand on the left, when the right is full.
+    public var leftBubbles: Int
     public var dot: Dot
     /// What is left on the right, for growing under the pointer.
     public var slack: CGFloat
 
-    public static let dotWidth: CGFloat = 20
+    public static let dotWidth: CGFloat = 12
+    /// On the left are the menus of the app in front, so no more than one circle goes there.
+    public static let maxLeft = 1
     /// For the curve at the top corner, and a little air before the first icon.
     static let margin: CGFloat = 8
 
-    /// - Parameter room: from the right edge of the notch to the first icon.
+    /// - Parameters:
+    ///   - room: from the right edge of the notch to the first icon.
+    ///   - minimalRoom: the same for an activity that shows only its essence, when the pill is smaller then.
     public static func fit(leading: CGFloat, trailing: CGFloat, minimalLeading: CGFloat, bubbles: Int, bubbleSize: CGFloat,
-                           dot: Bool, room: CGFloat) -> StripLayout {
-        func needed(_ trailing: CGFloat, _ count: Int, _ dot: Bool) -> CGFloat {
-            let used = trailing + (dot ? dotWidth : 0) + CGFloat(count) * (bubbleSize + IslandGeometry.bubbleGap)
-            return used == 0 ? 0 : used + margin
-        }
-        // Showing every activity matters more than showing one of them in full, as on iPhone.
+                           dot: Bool, room: CGFloat, minimalRoom: CGFloat? = nil) -> StripLayout {
+        // Showing every activity matters more than showing one of them in full, as on iPhone. A circle goes to the
+        // left only when nothing else makes it fit.
         for count in stride(from: bubbles, through: 0, by: -1) {
-            for minimal in [false, true] {
-                let width = minimal ? 0 : trailing
-                let use = needed(width, count, dot)
-                if use <= room {
-                    return StripLayout(leading: minimal ? minimalLeading : leading, trailing: width, minimal: minimal,
-                                       bubbles: count, dot: dot ? .trailing : .none, slack: room - use)
+            for left in 0...min(maxLeft, count) {
+                for minimal in [false, true] {
+                    for side in dot ? [Dot.trailing, .leading] : [.none] {
+                        let width = minimal ? 0 : trailing, right = count - left
+                        let used = width + (side == .trailing ? dotWidth : 0) + CGFloat(right) * (bubbleSize + IslandGeometry.bubbleGap)
+                        let slack = (minimal ? minimalRoom ?? room : room) - (used == 0 ? 0 : used + margin)
+                        guard slack >= 0 else { continue }
+                        return StripLayout(leading: minimal ? minimalLeading : leading, trailing: width, minimal: minimal,
+                                           bubbles: right, leftBubbles: left, dot: side, slack: slack)
+                    }
                 }
             }
         }
-        return StripLayout(leading: minimalLeading, trailing: 0, minimal: true, bubbles: 0,
+        return StripLayout(leading: minimalLeading, trailing: 0, minimal: true, bubbles: 0, leftBubbles: 0,
                            dot: dot ? .leading : .none, slack: 0)
     }
 }

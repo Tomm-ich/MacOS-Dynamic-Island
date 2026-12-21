@@ -69,7 +69,7 @@ final class CoreTests: XCTestCase {
                 for dot in [false, true] {
                     let strip = StripLayout.fit(leading: 36, trailing: 54, minimalLeading: 54, bubbles: bubbles, bubbleSize: 27,
                                                 dot: dot, room: room)
-                    let used = strip.trailing + (strip.dot == .trailing ? 20 : 0) + CGFloat(strip.bubbles) * 35
+                    let used = strip.trailing + (strip.dot == .trailing ? 12 : 0) + CGFloat(strip.bubbles) * 35
                     XCTAssertLessThanOrEqual(used, room)
                     XCTAssertGreaterThanOrEqual(strip.slack, 0)
                     XCTAssertEqual(strip.dot != .none, dot, "The dot is about privacy, so it always shows")
@@ -240,5 +240,236 @@ final class CoreTests: XCTestCase {
     func testSocketAddressRefusesLongPaths() {
         XCTAssertNotNil(SocketPath.address("/tmp/x.sock"))
         XCTAssertNil(SocketPath.address(String(repeating: "x", count: 200)))
+    }
+
+    // MARK: What the client asked for in 2.2
+
+    private func fit(_ activities: Int, dot: Bool, room: CGFloat) -> StripLayout {
+        .fit(leading: 38, trailing: 38, minimalLeading: 38, bubbles: activities - 1, bubbleSize: 27, dot: dot, room: room)
+    }
+
+    func testThreeActivitiesAreThreeInTheRoomOfARealMac() {
+        for room in [CGFloat(56), 58, 60] {
+            for dot in [false, true] {
+                let three = fit(3, dot: dot, room: room), two = fit(2, dot: dot, room: room)
+                XCTAssertEqual([three.bubbles, three.leftBubbles], [1, 1])
+                XCTAssertEqual([two.bubbles, two.leftBubbles], [1, 0])
+                XCTAssertEqual(three.dot, dot ? .trailing : .none)
+            }
+        }
+    }
+
+    func testTheLeftIsOnlyForWhatDoesNotFitOnTheRight() {
+        for step in 0...300 {
+            let room = CGFloat(step)
+            for dot in [false, true] {
+                for count in 1...3 {
+                    let strip = fit(count, dot: dot, room: room)
+                    guard strip.leftBubbles > 0 else { continue }
+                    // One more on the right would not have fitted, not even with the least of everything else.
+                    XCTAssertLessThan(room, CGFloat(strip.bubbles + 1) * 35 + 8)
+                    XCTAssertEqual(strip.leftBubbles, 1)
+                }
+            }
+        }
+        XCTAssertEqual(fit(3, dot: true, room: .infinity).leftBubbles, 0)
+        // Even without any room, two activities are two.
+        XCTAssertEqual(fit(2, dot: false, room: 0).leftBubbles, 1)
+    }
+
+    func testLeftCirclesMirrorTheRightOnes() {
+        for m in [NotchMetrics(width: 185, height: 32, floating: false), NotchMetrics(width: 74, height: 26, floating: true, topInset: 3)] {
+            let g = IslandGeometry.row(m, leading: 38, trailing: 12)
+            let left = g.bubbleRect(0, left: true, metrics: m), right = g.bubbleRect(0, metrics: m)
+            XCTAssertEqual(g.minX - left.maxX, right.minX - g.maxX)
+            XCTAssertEqual(left.minY, right.minY)
+        }
+    }
+
+    func testAnActivityStepsAsideWhileItsAppIsInFront() {
+        var stack = ActivityStack()
+        ["timer", "music", "task"].forEach { stack.add($0) }
+        stack.aside = ["music"]
+        XCTAssertEqual(stack.visible, ["task", "timer"])
+        XCTAssertTrue(stack.hidden.isEmpty)
+        stack.aside = []
+        XCTAssertEqual(stack.visible, ["task", "music", "timer"])
+    }
+
+    private var amsterdam: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Amsterdam")!
+        return calendar
+    }
+    private func date(_ text: String) -> Date { parseMoment(text, after: .distantPast, calendar: amsterdam)! }
+
+    func testMoments() {
+        let now = date("2026-12-21 23:30")
+        func read(_ text: String) -> Date? { parseMoment(text, after: now, calendar: amsterdam) }
+        XCTAssertEqual(read("23:45"), date("2026-12-21 23:45"))
+        XCTAssertEqual(read("18:40"), date("2026-12-22 18:40"))
+        XCTAssertEqual(read("6:40 pm"), date("2026-12-22 18:40"))
+        XCTAssertEqual(read("12:05am"), date("2026-12-22 00:05"))
+        XCTAssertEqual(read("2026-12-22T20:45"), date("2026-12-22 20:45"))
+        // As Shortcuts writes a date.
+        XCTAssertEqual(read("2026-12-22T20:45:00+01:00"), date("2026-12-22 20:45"))
+        XCTAssertEqual(read("2026-12-22T19:45:00Z"), date("2026-12-22 20:45"))
+        for wrong in ["", "25:00", "18:60", "1840", "18", "13:00 pm", "2026-02-30 10:00", "2026-12-22", "-1:30", "tomorrow", "2026-12-22 20:45 extra"] {
+            XCTAssertNil(read(wrong), wrong)
+        }
+    }
+
+    func testCountdowns() {
+        XCTAssertEqual(countdownText(59.2), "1:00")
+        XCTAssertEqual(countdownText(2530), "42:10")
+        XCTAssertEqual(countdownText(3 * 3600 + 42 * 60 + 5), tr("3h 42m", "3u 42m"))
+        XCTAssertEqual(countdownText(51 * 3600), tr("2d 3h", "2d 3u"))
+        XCTAssertEqual(countdownText(-5), "0:00")
+        XCTAssertEqual([272, 60, 59.4, 59, 1, 0, 5999, 7300, 200_000].map(shortCountdown), ["4", "1", "1", "59", "1", "0", "99", tr("2h", "2u"), "2d"])
+    }
+
+    private func link(_ text: String, now: Date = Date()) throws -> Command { try Command(link: URL(string: text)!, now: now) }
+
+    func testLinks() throws {
+        var c = try link("eiland://start?name=pizza&title=Pizza%20oven&text=Bakker&icon=fork.knife&color=orange&value=2-1&progress=40&alert")
+        XCTAssertEqual([c.id, c.title, c.detail, c.symbol, c.color, c.value], ["pizza", "Pizza oven", "Bakker", "fork.knife", "orange", "2-1"])
+        XCTAssertEqual(c.verb, .start)
+        XCTAssertEqual(c.progress, 0.4)
+        XCTAssertEqual(c.alert, true)
+        c = try link("eiland://stop?naam=pizza&klaar=1")
+        XCTAssertEqual(c.outcome, .success)
+        XCTAssertEqual(try link("eiland://timer?duration=25").seconds, 1500)
+        XCTAssertEqual(try link("eiland://timer?duur=stop").seconds, 0)
+        XCTAssertNil(try link("eiland://update?name=x&alert=no").alert)
+    }
+
+    func testLinksCannotDoMoreThanShowSomething() {
+        for text in ["eiland://note?text=hello", "eiland://demo", "eiland://run?name=x", "eiland://", "https://start?name=x", "eiland://start",
+                     "eiland://start?name=x&source=com.apple.Terminal", "eiland://start?name=x&attached=1", "eiland://start?name=x&file=/etc/passwd",
+                     "eiland://timer", "eiland://timer?duration=-5", "eiland://timer?duration=5&title=x", "eiland://start?name=x&at=yesterday"] {
+            XCTAssertThrowsError(try link(text), text)
+        }
+    }
+
+    func testTheEndOfSomethingLaterIsLaterToo() throws {
+        let now = Date(), day: TimeInterval = 86_400
+        let later = now.addingTimeInterval(3 * day), format = DateFormatter()
+        format.dateFormat = "yyyy-MM-dd HH:mm"
+        format.locale = Locale(identifier: "en_US_POSIX")
+        var c = Command(.start)
+        // Written the other way around on purpose.
+        try c.apply([("until", "12:00"), ("at", format.string(from: later))], now: now)
+        XCTAssertGreaterThan(c.until!, c.at!)
+        XCTAssertLessThanOrEqual(c.until! - c.at!, day + 3600)
+        XCTAssertThrowsError(try c.apply([("at", "2020-01-01 10:00")], now: now))
+        XCTAssertThrowsError(try c.apply([("value", "much too long a value")], now: now))
+        try c.apply([("until", ""), ("value", "")], now: now)
+        XCTAssertEqual(c.until, 0)
+        XCTAssertEqual(c.value, "")
+    }
+
+    func testAPlanSurvivesARestartAndKnowsWhatIsOver() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("eiland-plan-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let now = Date()
+        func plan(_ id: String, _ at: TimeInterval, until: TimeInterval? = nil) -> Command {
+            var c = Command(.start)
+            c.id = id
+            c.at = now.timeIntervalSince1970 + at
+            c.until = until.map { now.timeIntervalSince1970 + $0 }
+            return c
+        }
+        var schedule = Schedule(folder: folder)
+        XCTAssertTrue(schedule.add(plan("later", 100)))
+        XCTAssertTrue(schedule.add(plan("first", 50, until: 500)))
+        XCTAssertTrue(schedule.add(plan("over", 60, until: 90)))
+        XCTAssertTrue(schedule.add(plan("later", 200)))
+        schedule = Schedule(folder: folder)
+        XCTAssertEqual(schedule.commands.map(\.id), ["first", "over", "later"])
+        XCTAssertEqual(schedule.due(now), [])
+        // Asleep through both: only the one that still runs starts.
+        XCTAssertEqual(schedule.due(now.addingTimeInterval(120)).map(\.id), ["first"])
+        XCTAssertEqual(Schedule(folder: folder).commands.map(\.id), ["later"])
+        XCTAssertTrue(schedule.due(now.addingTimeInterval(9 * 3600)).isEmpty)
+        XCTAssertFalse(schedule.remove("later"))
+        for i in 0..<Schedule.limit { XCTAssertTrue(schedule.add(plan("\(i)", 100))) }
+        XCTAssertFalse(schedule.add(plan("one too many", 100)))
+        XCTAssertTrue(schedule.remove("3"))
+    }
+
+    func testCalls() {
+        var calls = CallTracker()
+        let start = Date()
+        func hear(_ after: TimeInterval, _ users: [(String, Bool, Bool)]) -> String? {
+            calls.update(users.map { .init(bundle: $0.0, input: $0.1, output: $0.2) }, now: start.addingTimeInterval(after))
+            return calls.session?.app.name
+        }
+        // Dictation, a browser, a voice message and just listening are no calls.
+        for (i, users) in [[("com.superduper.dictation", true, true)], [("com.google.Chrome.helper", true, true)], [("net.whatsapp.WhatsApp", true, false)],
+                           [("com.hnc.Discord", false, true)], [("com.apple.corespeechd", true, false), ("com.hnc.Discord", false, true)]].enumerated() {
+            XCTAssertNil(hear(Double(i), users))
+        }
+        XCTAssertEqual(hear(10, [("com.hnc.Discord.helper.Renderer", true, false), ("com.hnc.Discord.helper", false, true)]), "Discord")
+        // Muted, and later talking again.
+        XCTAssertEqual(hear(60, [("com.hnc.Discord.helper", false, true)]), "Discord")
+        XCTAssertEqual(hear(300, [("com.hnc.Discord.helper", false, true)]), "Discord")
+        XCTAssertEqual(calls.session?.started, start.addingTimeInterval(10))
+        // Silent for a moment only.
+        XCTAssertEqual(hear(400, []), "Discord")
+        XCTAssertEqual(hear(402, [("com.hnc.Discord", true, true)]), "Discord")
+        XCTAssertEqual(hear(500, []), "Discord")
+        XCTAssertNil(hear(503, []))
+        // The sound of a message afterwards does not bring it back.
+        XCTAssertNil(hear(504, [("com.hnc.Discord", false, true)]))
+        XCTAssertEqual(hear(600, [("com.apple.VoiceMemos", true, false)]), tr("Voice Memos", "Dictafoon"))
+        XCTAssertEqual(calls.session?.app.isRecorder, true)
+        XCTAssertEqual(hear(610, [("com.apple.VoiceMemos", true, false), ("com.apple.avconferenced", true, true)]), "FaceTime")
+        // Playing a recording back is not recording.
+        _ = hear(700, []); _ = hear(704, [])
+        XCTAssertNil(hear(705, [("com.apple.VoiceMemos", false, true)]))
+    }
+
+    func testNetworkNews() {
+        let start = Date()
+        func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) }
+        var watch = NetworkWatch()
+        XCTAssertNil(watch.wifi(on: true, now: at(0)))
+        XCTAssertNil(watch.path(online: true, shared: false, now: at(0)))
+        // A hiccup.
+        XCTAssertNil(watch.path(online: false, shared: false, now: at(10)))
+        XCTAssertNil(watch.check(at(12)))
+        XCTAssertNil(watch.path(online: true, shared: false, now: at(12.5)))
+        XCTAssertNil(watch.next)
+        // Really gone, and back.
+        XCTAssertNil(watch.path(online: false, shared: false, now: at(20)))
+        XCTAssertEqual(watch.next, at(23))
+        XCTAssertEqual(watch.check(at(23)), .offline)
+        XCTAssertNil(watch.check(at(40)))
+        XCTAssertEqual(watch.path(online: true, shared: false, now: at(50)), .online)
+        // Wi-Fi off gives one message, in whatever order macOS tells it, and none about the internet.
+        XCTAssertNil(watch.path(online: false, shared: false, now: at(60)))
+        XCTAssertEqual(watch.wifi(on: false, now: at(60.2)), .wifiOff)
+        XCTAssertNil(watch.check(at(63)))
+        XCTAssertNil(watch.wifi(on: true, now: at(80)))
+        XCTAssertNil(watch.path(online: true, shared: false, now: at(83)))
+        // Asleep and awake again.
+        watch.fellAsleep(at(100))
+        XCTAssertNil(watch.path(online: false, shared: false, now: at(101)))
+        XCTAssertNil(watch.check(at(110)))
+        watch.woke(at(1000))
+        XCTAssertNil(watch.check(at(1005)))
+        XCTAssertNil(watch.path(online: true, shared: false, now: at(1008)))
+        XCTAssertNil(watch.path(online: false, shared: false, now: at(1009)))
+        XCTAssertEqual(watch.next, at(1012))
+        XCTAssertEqual(watch.check(at(1012)), .offline)
+        // A phone as hotspot: once per connection.
+        XCTAssertEqual(watch.path(online: true, shared: true, now: at(1020)), .hotspot)
+        XCTAssertNil(watch.path(online: true, shared: true, now: at(1021)))
+        XCTAssertNil(watch.path(online: true, shared: false, now: at(1030)))
+        XCTAssertEqual(watch.path(online: true, shared: true, now: at(1040)), .hotspot)
+        // Without a connection from the start there is no change to tell.
+        var other = NetworkWatch()
+        for second in 0..<20 { XCTAssertNil(other.path(online: false, shared: false, now: at(Double(second)))); XCTAssertNil(other.check(at(Double(second)))) }
+        XCTAssertNil(other.path(online: true, shared: false, now: at(30)))
     }
 }

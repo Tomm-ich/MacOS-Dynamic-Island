@@ -5,6 +5,8 @@ struct ExpandedView: View {
     var model: IslandModel
     var page: IslandModel.Page
     var geometry: IslandGeometry
+    /// Only the page changes; the row of buttons above it stays.
+    var swap: AnyTransition
     var openMenu: () -> Void
 
     var body: some View {
@@ -25,20 +27,24 @@ struct ExpandedView: View {
             .padding(.top, 8)
             .frame(height: IslandModel.tabsHeight)
 
-            Group {
+            ZStack {
+                Group {
                 switch page {
                 case .home: HomePage(model: model)
                 case .notes: NotesPage(model: model, store: model.notes)
                 case .activity(IslandModel.musicID): MusicPage(music: model.music) { model.openFromPage(IslandModel.musicID) }
                 case .activity(IslandModel.timerID): TimerPage(timer: model.timer)
-                case .activity(let id): if let task = model.tasks[id] { TaskPage(task: task) { model.openFromPage(id) } }
+                case .activity(let id):
+                    if let task = model.tasks[id] { TaskPage(task: task) { model.openFromPage(id) } end: { model.end(id) } }
                 }
+                }
+                .id(page).transition(swap)
             }
             .padding(.horizontal, 22)
             .frame(maxHeight: .infinity)
         }
         .frame(width: geometry.width, height: geometry.height)
-        .background { if page == .activity(IslandModel.musicID) { glow } }
+        .background { if page == .activity(IslandModel.musicID) { glow.transition(.opacity) } }
     }
 
     /// The colour of the artwork shines softly through. It fades out towards the neck, where only pure black blends in.
@@ -83,9 +89,7 @@ struct ExpandedView: View {
         switch tab {
         case .home: tr("Overview", "Overzicht")
         case .notes: tr("Notepad", "Kladblok")
-        case .activity(IslandModel.musicID): tr("Music", "Muziek")
-        case .activity(IslandModel.timerID): "Timer"
-        case .activity(let id): model.tasks[id]?.title ?? tr("Activity", "Activiteit")
+        case .activity(let id): model.name(of: id)
         }
     }
 }
@@ -239,32 +243,49 @@ private struct TimerPage: View {
     }
 }
 
-private struct TaskPage: View {
+struct TaskPage: View {
     var task: TaskInfo
     var openSource: () -> Void
+    var end: () -> Void
+
+    private static let detailFont = NSFont.systemFont(ofSize: 12), valueFont = NSFont.monospacedDigitSystemFont(ofSize: 22, weight: .light)
+
+    /// Two lines of explanation need more room than one, and no bar needs less.
+    static func height(_ task: TaskInfo) -> CGFloat {
+        let taken = rightWidth(task) + (task.attached ? 0 : 42) + 34 + 12 + 44
+        let twoLines = textWidth(task.detail ?? "", detailFont) > 390 - taken - 10
+        return 74 + (task.progress == nil ? 0 : 18) + (twoLines ? 15 : 0) + (task.value != nil && task.until != nil ? 6 : 0)
+    }
+
+    private static func rightWidth(_ task: TaskInfo) -> CGFloat {
+        let text = task.widestLabel ?? (task.progress != nil ? "100%" : task.attached ? "00:00" : "")
+        return textWidth(text, valueFont)
+    }
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                Image(systemName: task.symbol).font(.system(size: 22, weight: .medium)).foregroundStyle(task.color).frame(width: 34)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(task.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
-                    if let detail = task.detail { Text(detail).font(.system(size: 12)).dimmed(0.6) }
-                }
-                .lineLimit(1)
-                Spacer(minLength: 8)
-                if let progress = task.progress {
-                    Text("\(Int((progress * 100).rounded()))%").font(.system(size: 22, weight: .light)).monospacedDigit()
-                        .foregroundStyle(task.color)
-                } else {
-                    TimelineView(.periodic(from: task.started, by: 1)) { context in
-                        Text(clockText(context.date.timeIntervalSince(task.started)))
-                            .font(.system(size: 22, weight: .light)).monospacedDigit().foregroundStyle(task.color)
+            HStack(spacing: 10) {
+                HStack(spacing: 12) {
+                    Image(systemName: task.symbol).font(.system(size: 22, weight: .medium)).foregroundStyle(task.color).frame(width: 34)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Marquee(text: task.title, font: .systemFont(ofSize: 14, weight: .semibold))
+                        if let detail = task.detail {
+                            Text(detail).font(.system(size: 12)).dimmed(0.6).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
+                    right.font(.system(size: 22, weight: .light)).monospacedDigit().lineLimit(1).fixedSize()
+                }
+                .contentShape(Rectangle())
+                .onTapGesture(perform: openSource)
+                if !task.attached {
+                    Button(action: end) {
+                        Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                    }
+                    .buttonStyle(RoundButton(background: Color(white: 0.25), size: 32))
+                    .help(tr("End", "Beëindig"))
+                    .accessibilityLabel(tr("End \(task.title)", "Beëindig \(task.title)"))
                 }
             }
-            .contentShape(Rectangle())
-            .onTapGesture(perform: openSource)
             if let progress = task.progress {
                 GeometryReader { space in
                     ZStack(alignment: .leading) {
@@ -277,6 +298,25 @@ private struct TaskPage: View {
             }
         }
         .padding(.bottom, 10)
+    }
+
+    /// What it says beside the notch, else how far it is. How long it has been running says something only of a
+    /// command that is really running.
+    @ViewBuilder private var right: some View {
+        if let value = task.value, let until = task.until {
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(value).foregroundStyle(task.color)
+                TaskLabel(task: { var t = task; t.value = nil; t.until = until; t.color = .white; return t }()).font(.system(size: 11, weight: .medium)).opacity(0.6)
+            }
+        } else if task.label != nil {
+            TaskLabel(task: task)
+        } else if let progress = task.progress {
+            Text("\(Int((progress * 100).rounded()))%").foregroundStyle(task.color)
+        } else if task.attached {
+            TimelineView(.periodic(from: task.started, by: 1)) { context in
+                Text(clockText(context.date.timeIntervalSince(task.started))).foregroundStyle(task.color)
+            }
+        }
     }
 }
 

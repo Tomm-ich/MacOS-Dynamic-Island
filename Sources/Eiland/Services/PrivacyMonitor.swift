@@ -11,6 +11,9 @@ final class PrivacyMonitor {
     /// Names of the apps that are recording sound.
     private(set) var microphoneUsers: [String] = []
     private(set) var cameraInUse = false
+    /// Everyone who uses sound, for recognising a call. Called on every look.
+    @ObservationIgnored var onSound: ([CallTracker.User]) -> Void = { _ in }
+    @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var watchedProcesses: Set<AudioObjectID> = []
     @ObservationIgnored private var watchedCameras: Set<CMIOObjectID> = []
 
@@ -30,15 +33,35 @@ final class PrivacyMonitor {
         let processes = AudioProperty.system(kAudioHardwarePropertyProcessObjectList).objects()
         watchedProcesses.formIntersection(processes)
         for process in processes where watchedProcesses.insert(process).inserted {
-            AudioProperty(process, kAudioProcessPropertyIsRunningInput).listen { [weak self] in
-                self?.updateMicrophone()
+            for selector in [kAudioProcessPropertyIsRunning, kAudioProcessPropertyIsRunningInput] {
+                AudioProperty(process, selector).listen { [weak self] in self?.updateMicrophone() }
             }
         }
-        let names = processes
-            .filter { AudioProperty($0, kAudioProcessPropertyIsRunningInput).uint32() == 1 }
-            .compactMap(Self.appName)
+        var names: [String] = [], users: [CallTracker.User] = []
+        for process in processes {
+            let input = AudioProperty(process, kAudioProcessPropertyIsRunningInput).uint32() == 1
+            let output = AudioProperty(process, kAudioProcessPropertyIsRunningOutput).uint32() == 1
+            guard input || output else { continue }
+            users.append(.init(bundle: AudioProperty(process, kAudioProcessPropertyBundleID).string() ?? "", input: input, output: output))
+            if input, let name = Self.appName(process) { names.append(name) }
+        }
+        // macOS tells when an app starts with sound, but not when one that already plays turns to the microphone.
+        // So as long as there is any sound, look every second.
+        keepLooking(!users.isEmpty)
+        onSound(users)
         let unique = Array(Set(names)).sorted()
         if unique != microphoneUsers { microphoneUsers = unique }
+    }
+
+    private func keepLooking(_ on: Bool) {
+        guard on != (timer != nil) else { return }
+        timer?.invalidate()
+        timer = nil
+        guard on else { return }
+        let new = Timer(timeInterval: 0.8, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.updateMicrophone() } }
+        new.tolerance = 0.1
+        RunLoop.main.add(new, forMode: .common)
+        timer = new
     }
 
     /// nil for macOS's own background listeners, such as "Hey Siri".
@@ -99,4 +122,9 @@ final class PrivacyMonitor {
         let size = UInt32(MemoryLayout<UInt32>.size)
         return CMIOObjectGetPropertyData(camera, &address, 0, nil, size, &used, &value) == noErr && value != 0
     }
+
+    #if DEBUG
+    /// For the self test, which cannot turn on a microphone.
+    func pretend(microphone: [String], camera: Bool = false) { (microphoneUsers, cameraInUse) = (microphone, camera) }
+    #endif
 }
