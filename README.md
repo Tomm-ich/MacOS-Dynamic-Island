@@ -53,3 +53,7 @@ swift test
 ```
 
 The self test and the layout of the code are described in the [guide](docs/GUIDE.md#for-developers).
+
+## License
+
+[MIT](LICENSE)
