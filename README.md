@@ -34,6 +34,17 @@
 
 ![Three activities beside the menu bar icons](docs/images/menu-bar.webp)
 
+## What it asks for
+
+| Permission | What for, and when macOS asks | Without it |
+|---|---|---|
+| **Automation**, for Spotify or Apple Music | The artwork and the buttons. When you first play a song | You still see the title and the artist |
+| **Calendars** | Your next appointment. Only when you turn on the calendar | Everything else works |
+
+That is all. Calls, downloads, alerts and the keys for volume and brightness need no permission. Eiland does not ask for your microphone, your camera, your screen or Accessibility.
+
+**What goes over the internet:** only the artwork of a song in Spotify, which Eiland fetches from the address that Spotify gives.
+
 ## Install
 
 **[Download Eiland.dmg](https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest/download/Eiland.dmg)** for macOS 14.4 or later, on Apple Silicon or Intel.
@@ -86,6 +97,8 @@ On a Mac without a notch the island is a loose pill, and it opens into a floatin
 
 **The [guide](docs/GUIDE.md) covers everything else**: calls, your menu bar icons, the terminal command, Shortcuts and Siri, settings and troubleshooting.
 
+**The [examples](examples/README.md) are ready to use**: small scripts that show a backup, a build, a git push or Claude Code in the island.
+
 Did you use the notepad of version 2? It is gone, but [your notes are still there](docs/GUIDE.md#coming-from-version-2).
 
 ## What it cannot do
@@ -98,7 +111,21 @@ Did you use the notepad of version 2? It is gone, but [your notes are still ther
 - Show music from a browser. Only Spotify and Apple Music offer this officially.
 - Ring a timer while your Mac sleeps. When you open it again, Eiland tells you that the timer ended.
 
-Is there something it should do? [Make a suggestion](https://tomm-ich.github.io/MacOS-Dynamic-Island/suggestions.html).
+Is there something it should do? [Make a suggestion](https://tomm-ich.github.io/MacOS-Dynamic-Island/suggestions.html). Does something not work? [Report a problem](https://github.com/Tomm-ich/MacOS-Dynamic-Island/issues/new?template=problem.yml).
+
+## Questions
+
+**macOS warns me. Is that bad?** The warning says that Apple has not checked Eiland, not that something is wrong with it. You do not have to take our word for it: all the code is here, and you can [build it yourself](#install).
+
+**Does it work without a notch?** Yes. You get a loose island in the middle of the menu bar.
+
+**Does it use much battery?** At rest it does close to nothing: it waits until macOS says that something has changed. The use of the battery itself was not measured. Activity Monitor shows it for your Mac, under **Energy**.
+
+**Does it replace the notifications of macOS?** No. Those stay where they are, and Eiland does not read them. It can only take the place of the pop-up for volume and brightness, if you want.
+
+**Does it work with music in a browser?** No, only with the Spotify and Apple Music apps.
+
+**How do I remove it?** Right-click the island, turn off **Open at Login** and choose **Quit Eiland**. Then move the app to the Trash. The guide tells [which files are left](docs/GUIDE.md#your-files-and-uninstalling).
 
 ## Development
 
@@ -106,7 +133,7 @@ Is there something it should do? [Make a suggestion](https://tomm-ich.github.io/
 swift test
 ```
 
-The self test and the layout of the code are described in the [guide](docs/GUIDE.md#for-developers). The website is in `site/`, and `scripts/publish-site.sh` puts it online.
+[CONTRIBUTING.md](CONTRIBUTING.md) tells how to send a change, and the [guide](docs/GUIDE.md#for-developers) describes the self test and the layout of the code. What changed in each version is in [CHANGELOG.md](CHANGELOG.md). The website is in `site/`, and `scripts/publish-site.sh` puts it online.
 
 ## License
 
