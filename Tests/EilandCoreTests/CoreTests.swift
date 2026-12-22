@@ -197,93 +197,16 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(c.sanitized().progress)
     }
 
-    func testTypedNotes() {
-        XCTAssertNil(Note(typed: "  \n "))
-        XCTAssertEqual(Note(typed: " milk\neggs ")?.text, "milk\neggs")
-        XCTAssertEqual(Note(typed: "milk\neggs")?.headline, "milk")
-        XCTAssertEqual(Note(typed: "https://www.apple.com/nl/")?.kind, .link)
-        XCTAssertEqual(Note(typed: "https://www.apple.com/nl/")?.headline, "apple.com")
-        for text in ["see https://apple.com", "file:///etc/passwd", "javascript:alert(1)", "apple", "http://"] {
-            XCTAssertEqual(Note(typed: text)?.kind, .text, text)
-        }
-    }
-
-    private func temporaryArchive() -> NoteArchive {
-        NoteArchive(folder: FileManager.default.temporaryDirectory.appendingPathComponent("eiland-test-\(UUID().uuidString)"))
-    }
-
-    func testNotepadSurvivesARestart() throws {
-        let archive = temporaryArchive()
-        defer { try? FileManager.default.removeItem(at: archive.folder) }
-        XCTAssertEqual(try archive.load(), .init())
-        var note = try XCTUnwrap(Note(typed: "één ✅"))
-        note.created = Date(timeIntervalSinceReferenceDate: 1000)
-        try archive.save(.init(notes: [note], draft: "half"))
-        XCTAssertEqual(try archive.load(), .init(notes: [note], draft: "half"))
-        let mode = try FileManager.default.attributesOfItem(atPath: archive.folder.path)[.posixPermissions] as? Int
-        XCTAssertEqual(mode, 0o700)
-    }
-
-    func testUnreadableNotepadIsSetAside() throws {
-        let archive = temporaryArchive()
-        defer { try? FileManager.default.removeItem(at: archive.folder) }
-        try archive.prepare()
-        try Data("broken".utf8).write(to: archive.folder.appendingPathComponent("notes.json"))
-        XCTAssertEqual(try archive.load(), .init())
-        try archive.save(.init(draft: "new"))
-        let names = try FileManager.default.contentsOfDirectory(atPath: archive.folder.path)
-        XCTAssertTrue(names.contains { $0.hasPrefix("notes-damaged-") }, "\(names)")
-    }
-
-    func testNotepadWithoutPermissionIsLeftAlone() throws {
-        let archive = temporaryArchive()
-        defer { try? FileManager.default.removeItem(at: archive.folder) }
-        try archive.save(.init(notes: [Note(kind: .text, text: "important")]))
-        let file = archive.folder.appendingPathComponent("notes.json").path
-        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file)
-        XCTAssertThrowsError(try archive.load())
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file)
-        XCTAssertEqual(try archive.load().notes.first?.text, "important")
-    }
-
-    func testLeftoverFilesGoButNotWhenTheListIsDamaged() throws {
-        let archive = temporaryArchive()
-        defer { try? FileManager.default.removeItem(at: archive.folder) }
-        let kept = try archive.write(Data("a".utf8), extension: "png")
-        let own = try archive.newFolder().appendingPathComponent("photo.png")
-        try Data("b".utf8).write(to: own)
-        try archive.save(.init(notes: [Note(kind: .image, text: "", attachment: kept),
-                                       Note(kind: .image, text: "", attachment: archive.name(of: own))]))
-        let leftover = try archive.write(Data("c".utf8), extension: "png")
-        let exists = { FileManager.default.fileExists(atPath: $0) }
-        let damaged = archive.folder.appendingPathComponent("notes-damaged-1.json")
-        try Data("?".utf8).write(to: damaged)
-        _ = try archive.load()
-        XCTAssertTrue(exists(archive.url(leftover).path))
-        try FileManager.default.removeItem(at: damaged)
-        _ = try archive.load()
-        XCTAssertFalse(exists(archive.url(leftover).path))
-        XCTAssertTrue(exists(archive.url(kept).path) && exists(own.path))
-        archive.removeFiles(of: Note(kind: .image, text: "", attachment: archive.name(of: own)))
-        XCTAssertFalse(exists(own.deletingLastPathComponent().path))
+    func testTheNotepadIsGone() {
+        // From an `eiland` command of version 2.
+        XCTAssertThrowsError(try JSONDecoder().decode(Command.self, from: Data(#"{"verb":"note","text":"milk"}"#.utf8)))
     }
 
     func testOneCopyAtATime() {
-        let folder = temporaryArchive().folder
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("eiland-test-\(UUID())")
         defer { try? FileManager.default.removeItem(at: folder) }
         XCTAssertTrue(FolderLock.take(folder))
         XCTAssertFalse(FolderLock.take(folder))
-    }
-
-    func testAttachmentsStayInsideTheFolder() throws {
-        let archive = temporaryArchive()
-        defer { try? FileManager.default.removeItem(at: archive.folder) }
-        XCTAssertEqual(archive.url("../../gone.txt").deletingLastPathComponent().path, archive.attachments.path)
-        let name = try archive.write(Data("x".utf8), extension: "png")
-        let note = Note(kind: .image, text: "", attachment: name)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: archive.url(name).path))
-        archive.removeFiles(of: note)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: archive.url(name).path))
     }
 
     func testSocketAddressRefusesLongPaths() {

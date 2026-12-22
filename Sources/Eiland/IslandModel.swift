@@ -5,8 +5,8 @@ import SwiftUI
 
 @MainActor @Observable
 final class IslandModel {
-    enum Page: Hashable { case activity(String), home, notes }
-    enum Presentation: Equatable { case idle, compact(String), alert(UUID), expanded(Page), drop }
+    enum Page: Hashable { case activity(String), home }
+    enum Presentation: Equatable { case idle, compact(String), alert(UUID), expanded(Page) }
 
     static let musicID = "music"
     static let timerID = "timer"
@@ -22,11 +22,6 @@ final class IslandModel {
     private(set) var tasks: [String: TaskInfo] = [:]
     private(set) var alerts: [IslandAlert] = []
     private(set) var page: Page? { didSet { if page != oldValue { pageChanged() } } }
-    /// Something is being dragged close to the island, or right above it.
-    private(set) var dragNearby = false
-    private(set) var dragOnIsland = false
-    /// Goes up every time the text field of the notepad should take the keyboard.
-    private(set) var keyboardRequests = 0
     private(set) var hovering = false
     private(set) var pressed: String?
 
@@ -40,7 +35,6 @@ final class IslandModel {
     let network = NetworkMonitor()
     let accessories = AccessoryMonitor()
     let playerInFront = PlayerInFront()
-    let notes: NotesStore
     /// What starts by itself later on.
     @ObservationIgnored private(set) var schedule: Schedule
     @ObservationIgnored private var planTimer: Timer?
@@ -49,17 +43,9 @@ final class IslandModel {
     @ObservationIgnored private var sound: [CallTracker.User] = []
     @ObservationIgnored private var callTask: Task<Void, Never>?
 
-    init(notesFolder: URL = SocketPath.folder) {
-        notes = NotesStore(folder: notesFolder)
-        schedule = Schedule(folder: notesFolder)
-    }
+    init(folder: URL = SocketPath.folder) { schedule = Schedule(folder: folder) }
 
-    /// Lets the window take the keyboard from the app the user works in, and give it back.
-    @ObservationIgnored var onKeyboard: (Bool) -> Void = { _ in }
-    @ObservationIgnored var onPreferences: () -> Void = {}
     @ObservationIgnored var mouseIsDown: () -> Bool = { false }
-    /// Opened with the shortcut: closes by itself after one note.
-    @ObservationIgnored private var quickEntry = false
     /// Behind the lock screen nobody sees an alert, so they wait.
     @ObservationIgnored private var locked = false
     private let alarm = NSSound(named: "Glass")
@@ -87,7 +73,6 @@ final class IslandModel {
     var ringing: IslandAlert? { alerts.first(where: \.isTimer) }
 
     var presentation: Presentation {
-        if dragNearby { return .drop }
         if let page { return .expanded(page) }
         if let alert { return .alert(alert.id) }
         if let primary = stack.primary { return .compact(primary) }
@@ -138,7 +123,7 @@ final class IslandModel {
         return short.minimal ? whole : short
     }
 
-    var pages: [Page] { stack.visible.map(Page.activity) + [.home] + (preferences.isOn(.notes) ? [.notes] : []) }
+    var pages: [Page] { stack.visible.map(Page.activity) + [.home] }
 
     /// Beside a notch the camera of the Mac has a light of its own, so there only the microphone needs a dot.
     var showsPrivacyDot: Bool {
@@ -154,7 +139,6 @@ final class IslandModel {
         case .expanded(let page):
             let size = pageSize(page)
             return .panel(metrics, width: size.width, height: size.height)
-        case .drop: return .panel(metrics, width: dragOnIsland ? 350 : 330, height: 122)
         }
     }
 
@@ -194,7 +178,7 @@ final class IslandModel {
                 g.trailing += StripLayout.dotWidth / 2
             }
         }
-        guard page == nil, !dragNearby, hovering else { return g }
+        guard page == nil, hovering else { return g }
         if !metrics.floating { g.topRadius = max(6, g.topRadius) }
         let (side, down): (CGFloat, CGFloat) = pressed == Self.mainTarget ? (2, 1) : (5, 4)
         // Grows only as far as there is room before the icons, and equally on both sides, so it does not seem to move.
@@ -225,7 +209,7 @@ final class IslandModel {
 
     private var alertGeometry: IslandGeometry {
         guard let alert, alert.kind != .unlocked else { return stripGeometry }
-        let size = alert.face(notes: notes)?.size(floating: metrics.floating) ?? PanelLayout.alert
+        let size = alert.face?.size(floating: metrics.floating) ?? PanelLayout.alert
         return .panel(metrics, width: size.width, height: size.height)
     }
 
@@ -234,7 +218,6 @@ final class IslandModel {
         var size = floating ? PanelLayout.taskFloating : PanelLayout.task
         switch page {
         case .home: size = floating ? PanelLayout.homeFloating : PanelLayout.home
-        case .notes: size = CGSize(width: 390, height: 36 + NotesPage.height(count: notes.notes.count))
         case .activity(Self.musicID):
             size = floating ? PanelLayout.musicFloating : PanelLayout.music
             if music.controlDenied { size.height += 24 }
@@ -363,8 +346,7 @@ final class IslandModel {
     }
 
     private func timerFinished(_ total: TimeInterval) {
-        // Whoever is typing goes on typing; the notepad then shows the timer itself.
-        if page != .notes { page = nil }
+        page = nil
         show(.timerDone(total))
         ringTask?.cancel()
         ringTask = Task { [weak self] in
@@ -443,10 +425,8 @@ final class IslandModel {
         case .tasks where !preferences.isOn(.tasks): ownTasks.forEach(remove)
         case .calls: heard(sound)
         case .downloads: if preferences.isOn(.downloads) { downloads.start() } else { downloads.stop() }
-        case .notes where page == .notes: collapse()
         default: break
         }
-        onPreferences()
     }
 
     // MARK: Commands from Terminal
@@ -459,13 +439,6 @@ final class IslandModel {
                 return Reply(ok: false, error: tr("Invalid duration", "Ongeldige duur"))
             }
             timer.start(seconds)
-        case .note:
-            guard preferences.isOn(.notes) else {
-                return Reply(ok: false, error: tr("The notepad is turned off in Eiland's menu", "Het kladblok staat uit in het menu van Eiland"))
-            }
-            guard let text = command.text, Note(typed: text) != nil else { return Reply(ok: false, error: tr("The note is empty", "De notitie is leeg")) }
-            guard let note = notes.add([.text(text)]) else { return Reply(ok: false, error: tr("Could not save. Is the disk full?", "Bewaren lukt niet. Is de schijf vol?")) }
-            confirm(note)
         case .demo:
             demo()
         case .start:
@@ -657,57 +630,7 @@ final class IslandModel {
         }
     }
 
-    // MARK: Notepad
-
-    @discardableResult
-    func addNotes(_ incoming: [NotesStore.Incoming]) -> Bool {
-        let note = notes.add(incoming)
-        confirm(note)
-        return note != nil
-    }
-
-    /// On the notepad itself the new row says enough.
-    func confirm(_ note: Note?) {
-        guard page != .notes else { return }
-        // The page itself tells what went wrong.
-        guard let note else { if notes.failed { expand(.notes) }; return }
-        haptic(.levelChange)
-        show(.noteAdded(note))
-    }
-
-    func paste(_ providers: [NSItemProvider]) async { addNotes(await NotesStore.read(providers)) }
-
-    func commitNote() {
-        guard let note = notes.commitDraft() else { return }
-        guard quickEntry else { return }
-        collapse()
-        confirm(note)
-    }
-
-    /// The keyboard shortcut.
-    func toggleNotes() {
-        guard preferences.isOn(.notes) else { return }
-        if page == .notes { return collapse() }
-        expand(.notes)
-        quickEntry = true
-    }
-
-    /// Escape: first out of a change, then out of the island.
-    func escape() {
-        if notes.editing != nil { notes.cancelEditing() } else { collapse() }
-    }
-
-    func setDrag(nearby: Bool, onIsland: Bool = false) {
-        let nearby = nearby && preferences.isOn(.notes)
-        if nearby != dragNearby {
-            dragNearby = nearby
-            if nearby { page = nil; alertTask?.cancel() } else { runAlerts() }
-        }
-        let onIsland = nearby && onIsland
-        guard onIsland != dragOnIsland else { return }
-        dragOnIsland = onIsland
-        if onIsland { haptic(.alignment) }
-    }
+    // MARK: Opening and closing
 
     /// Opened without the pointer nearby, for example from Finder: closes again if nobody comes.
     func expandBriefly() {
@@ -723,8 +646,6 @@ final class IslandModel {
     private func pageChanged() {
         // An open island covers the alerts, so their time stands still.
         if page == nil { runAlerts() } else { alertTask?.cancel() }
-        if page != .notes { quickEntry = false; notes.settleEditing() }
-        onKeyboard(page == .notes)
     }
 
     // MARK: Alerts
@@ -744,7 +665,7 @@ final class IslandModel {
 
     private func runAlerts() {
         alertTask?.cancel()
-        guard page == nil, !dragNearby, !locked else { return }
+        guard page == nil, !locked else { return }
         alerts.removeAll(where: \.isStale)
         guard let alert else { return }
         announce(alert)
@@ -797,15 +718,13 @@ final class IslandModel {
             guard page != nil else { return }
             collapseTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(0.6))
-                // Wait for an open menu, a drag that started here and half-written notes.
-                while !Task.isCancelled, let self, self.menuOpen || self.mouseIsDown() || self.isWriting { try? await Task.sleep(for: .seconds(0.3)) }
+                // Wait for an open menu, and for a drag that started here.
+                while !Task.isCancelled, let self, self.menuOpen || self.mouseIsDown() { try? await Task.sleep(for: .seconds(0.3)) }
                 guard !Task.isCancelled, let self, !self.hovering else { return }
                 self.collapse()
             }
         }
     }
-
-    private var isWriting: Bool { page == .notes && (quickEntry || !notes.draft.isEmpty) }
 
     func pressBegan(_ target: String) {
         // Sliding off the island cancels a press; it must not start again out there.
@@ -897,7 +816,6 @@ final class IslandModel {
         }
         if page == nil, let alert { alerts.removeAll { $0.id == alert.id }; if alert.isTimer { alarm?.stop() } }
         page = new
-        if new == .notes { keyboardRequests += 1 }
         haptic(.levelChange)
     }
 
@@ -917,9 +835,8 @@ final class IslandModel {
         }
         if let page {
             switch direction {
-            // A long list scrolls instead.
-            case .up where page != .notes || notes.notes.count <= NotesPage.visibleRows: collapse()
-            case .up, .down: break
+            case .up: collapse()
+            case .down: break
             case .left, .right:
                 guard let index = pages.firstIndex(of: page) else { return }
                 let next = index + (direction == .left ? 1 : -1)
@@ -976,7 +893,6 @@ final class IslandModel {
         case .downloaded: tr("Your download is done", "Je download is klaar")
         case .taskNews(let task): [task.title, task.value, task.detail].compactMap { $0 }.joined(separator: ", ")
         case .taskDone(let task, let success, _): task.title + " " + (success ? tr("done", "klaar") : tr("failed", "mislukt"))
-        case .noteAdded(let note): tr("Added to notepad: \(note.headline)", "Op je kladblok: \(note.headline)")
         }
         if !text.isEmpty { AccessibilityNotification.Announcement(text).post() }
     }

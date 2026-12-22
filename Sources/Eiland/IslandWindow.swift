@@ -23,46 +23,15 @@ final class IslandPanel: NSPanel {
         title = "Eiland"
     }
 
-    /// Only the notepad needs the keyboard. The app the user works in stays in front all the while.
-    var takesKeyboard = false
-    override var canBecomeKey: Bool { takesKeyboard }
+    // The keyboard stays with the app the user works in.
+    override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
     // Otherwise macOS pushes the window down, below the menu bar.
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
-/// Invisible. Takes the keyboard over from the island and then disappears, which hands it back to the app
-/// in front. Hiding the island itself for that would make it flicker.
-private final class RelayPanel: NSPanel {
-    init() {
-        super.init(contentRect: CGRect(x: 0, y: 0, width: 1, height: 1),
-                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        alphaValue = 0
-        ignoresMouseEvents = true
-        isReleasedWhenClosed = false
-        animationBehavior = .none
-        collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle]
-    }
-    override var canBecomeKey: Bool { true }
-}
-
 final class IslandHostingView: NSHostingView<IslandView> {
     var makeMenu: () -> NSMenu? = { nil }
-    var onDrag: (CGPoint) -> Bool = { _ in false }
-    var onDragEnd: () -> Void = {}
-    var onDrop: (NSPasteboard) -> Bool = { _ in false }
-
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
-    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        // A note that is dragged out must not land back on the notepad.
-        guard sender.draggingSource == nil, let window,
-              onDrag(window.convertPoint(toScreen: sender.draggingLocation)) else { return [] }
-        return sender.draggingSourceOperationMask.contains(.copy) ? .copy : .generic
-    }
-    override func draggingExited(_ sender: NSDraggingInfo?) { onDragEnd() }
-    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool { true }
-    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool { onDrop(sender.draggingPasteboard) }
-    override func concludeDragOperation(_ sender: NSDraggingInfo?) { onDragEnd() }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     /// For a right click, a two-finger click and Control-click alike.
@@ -80,10 +49,6 @@ final class IslandController: NSObject, NSMenuDelegate {
     var mouseIsDown: () -> Bool = { NSEvent.pressedMouseButtons != 0 }
     private var monitors: [Any] = []
     private var pointerTimer: Timer?
-    private var dragCount = NSPasteboard(name: .drag).changeCount
-    private(set) lazy var hotKey = HotKey { [weak self] in self?.model.toggleNotes() }
-    private var shortcutTaken = false
-    private let relay = RelayPanel()
     private(set) weak var openMenu: NSMenu?
     private let menuBarRoom = MenuBarRoom()
     private var swipe = (dx: CGFloat(0), dy: CGFloat(0), done: false)
@@ -95,10 +60,6 @@ final class IslandController: NSObject, NSMenuDelegate {
         let view = IslandHostingView(rootView: IslandView(model: model) { [weak self] in self?.showMenu() })
         view.sizingOptions = []
         view.makeMenu = { [weak self] in self?.menu() }
-        view.registerForDraggedTypes(NotesStore.types)
-        view.onDrag = { [weak self] in self?.dragged(to: $0) ?? false }
-        view.onDragEnd = { [weak self] in self?.model.setDrag(nearby: false) }
-        view.onDrop = { [weak self] in self?.dropped($0) ?? false }
         panel.contentView = view
         menuBarRoom.screen = { Self.screen }
         menuBarRoom.isNeeded = { [weak model] in model.map { $0.presentation != .idle || $0.showsPrivacyDot } ?? false }
@@ -108,9 +69,7 @@ final class IslandController: NSObject, NSMenuDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(place),
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
         watchPointer()
-        watchKeyboard()
         model.mouseIsDown = { [weak self] in self?.mouseIsDown() ?? false }
-        model.onPreferences = { [weak self] in self?.updateShortcut() }
     }
 
     /// Not in the self test, which decides for itself how much room there is.
@@ -123,83 +82,6 @@ final class IslandController: NSObject, NSMenuDelegate {
         withObservationTracking { _ = menuBarRoom.isNeeded() } onChange: { [weak self] in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.menuBarRoom.needChanged(); self?.watchNeed() } }
         }
-    }
-
-    // MARK: Keyboard
-
-    private func watchKeyboard() {
-        model.onKeyboard = { [weak self] in self?.setKeyboard($0) }
-        if let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
-            MainActor.assumeIsolated { self?.handles(event) == true } ? nil : event
-        }) { monitors.append(monitor) }
-        NotificationCenter.default.addObserver(self, selector: #selector(lostKeyboard),
-                                               name: NSWindow.didResignKeyNotification, object: panel)
-    }
-
-    private func setKeyboard(_ on: Bool) {
-        guard on != panel.takesKeyboard else { return }
-        panel.takesKeyboard = on
-        if on {
-            panel.makeKey()
-        } else if panel.isKeyWindow {
-            relay.makeKeyAndOrderFront(nil)
-            relay.orderOut(nil)
-        }
-    }
-
-    /// The user went to another app with the keyboard.
-    @objc private func lostKeyboard() {
-        if panel.takesKeyboard, !model.menuOpen, !ignoresOthers { model.collapse() }
-    }
-
-    private func handles(_ event: NSEvent) -> Bool {
-        guard panel.isKeyWindow else { return false }
-        // Escape and Return first belong to an input method that is still composing.
-        if let editor = panel.firstResponder as? NSTextView, editor.hasMarkedText() { return false }
-        if event.keyCode == 53 { model.escape(); return true }
-        guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-              event.charactersIgnoringModifiers == "v" else { return false }
-        // Text goes into the field as usual; pictures and files become a note right away.
-        let content = NotesStore.read(.general)
-        let isText = content.allSatisfy { if case .text = $0 { true } else if case .link = $0 { true } else { false } }
-        return isText ? false : model.addNotes(content)
-    }
-
-    func updateShortcut() {
-        if model.preferences.shortcut, model.preferences.isOn(.notes) {
-            shortcutTaken = !hotKey.enable()
-        } else {
-            hotKey.disable()
-            shortcutTaken = false
-        }
-    }
-
-    // MARK: Dragging
-
-    /// Looks only at whether something is being dragged, never at what, until it is dropped here.
-    private func trackDrag() {
-        guard NSPasteboard(name: .drag).changeCount != dragCount else { return }
-        let point = islandPoint
-        // Opens on approach and closes a little further away, so it does not flutter at the border.
-        let reach = model.dragNearby ? CGSize(width: 300, height: 190) : CGSize(width: 210, height: 90)
-        let near = abs(point.x) < reach.width && point.y < reach.height && point.y > -10
-        guard near || model.dragNearby else { return }
-        model.setDrag(nearby: near, onIsland: near && model.geometry.contains(point))
-        trackPointer()
-    }
-
-    private func dragged(to screenPoint: CGPoint) -> Bool {
-        let point = CGPoint(x: screenPoint.x - panel.frame.midX, y: panel.frame.maxY - screenPoint.y)
-        let inside = model.geometry.contains(point)
-        model.setDrag(nearby: true, onIsland: inside)
-        return inside && model.dragNearby
-    }
-
-    func dropped(_ pasteboard: NSPasteboard) -> Bool {
-        model.setDrag(nearby: false)
-        let content = NotesStore.read(pasteboard)
-        if !content.isEmpty { return model.addNotes(content) }
-        return model.notes.receivePromises(pasteboard) { [model] in model.confirm($0) }
     }
 
     // MARK: Position
@@ -231,15 +113,12 @@ final class IslandController: NSObject, NSMenuDelegate {
     // MARK: Pointer
 
     private func watchPointer() {
-        let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
-        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: moves, handler: { [weak self] event in
-            let dragging = event.type == .leftMouseDragged
-            MainActor.assumeIsolated { if dragging, self?.ignoresOthers == false { self?.trackDrag() } else { self?.trackPointer() } }
+        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.trackPointer() }
         }) { monitors.append(monitor) }
         if let monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, !self.ignoresOthers else { return }
-                self.dragCount = NSPasteboard(name: .drag).changeCount
                 if self.model.page != nil, !self.model.menuOpen { self.model.collapse() }
             }
         }) { monitors.append(monitor) }
@@ -256,10 +135,9 @@ final class IslandController: NSObject, NSMenuDelegate {
 
     func trackPointer() {
         let inside = pointerIsOnIsland
-        let takesEvents = inside || model.dragNearby
-        if panel.ignoresMouseEvents == takesEvents { panel.ignoresMouseEvents = !takesEvents }
+        if panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
         model.setHovering(inside)
-        if takesEvents, pointerTimer == nil {
+        if inside, pointerTimer == nil {
             // Over our own window the global monitor stays silent, so look for ourselves until the pointer leaves.
             let timer = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.pointerTick() }
@@ -270,13 +148,9 @@ final class IslandController: NSObject, NSMenuDelegate {
     }
 
     private func pointerTick() {
-        if !mouseIsDown() {
-            model.releaseStalePress()
-            // Let go outside the island, or cancelled with Escape.
-            if model.dragNearby { model.setDrag(nearby: false) }
-        }
+        if !mouseIsDown() { model.releaseStalePress() }
         trackPointer()
-        if !model.hovering, !model.dragNearby {
+        if !model.hovering {
             model.openedFrom = nil
             pointerTimer?.invalidate()
             pointerTimer = nil
@@ -343,14 +217,6 @@ final class IslandController: NSObject, NSMenuDelegate {
                 model.timer.start(Double(minutes) * 60)
             })
         }
-        if model.preferences.isOn(.notes) {
-            let item = ActionItem(tr("Notepad", "Kladblok")) { [model] in model.expand(.notes) }
-            if model.preferences.shortcut, !shortcutTaken {
-                item.keyEquivalent = "k"
-                item.keyEquivalentModifierMask = [.control, .option]
-            }
-            menu.addItem(item)
-        }
         menu.addItem(submenu(tr("New Timer", "Nieuwe timer"), timers))
         // For whoever has a mouse, and so cannot swipe.
         if let id = pointedActivity {
@@ -385,15 +251,6 @@ final class IslandController: NSObject, NSMenuDelegate {
             })
         }
         menu.addItem(submenu("Live Activities", features))
-        if model.preferences.isOn(.notes) {
-            let title = shortcutTaken
-                ? tr("Shortcut \(HotKey.label) (used by another app)", "Sneltoets \(HotKey.label) (bezet door een andere app)")
-                : tr("Shortcut \(HotKey.label) for Notepad", "Sneltoets \(HotKey.label) voor kladblok")
-            menu.addItem(ActionItem(title, on: model.preferences.shortcut && !shortcutTaken) { [weak self, model] in
-                model.preferences.shortcut.toggle()
-                self?.updateShortcut()
-            })
-        }
         menu.addItem(ActionItem(tr("Open at Login", "Start bij inloggen"), on: SMAppService.mainApp.status == .enabled) { Self.toggleLogin() })
         menu.addItem(ActionItem(tr("Show Demo", "Demo tonen")) { [model] in model.collapse(); model.demo() })
         menu.addItem(.separator())

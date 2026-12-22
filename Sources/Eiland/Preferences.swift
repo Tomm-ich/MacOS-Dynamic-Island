@@ -4,13 +4,12 @@ import Observation
 
 /// What the user can switch off, like iOS does per app under "Live Activities".
 enum Feature: String, CaseIterable {
-    case music, calls, notes, downloads, power, audio, sound, wifi, internet, privacy, unlock, tasks
+    case music, calls, downloads, power, audio, sound, wifi, internet, privacy, unlock, tasks
 
     var title: String {
         switch self {
         case .music: tr("Music", "Muziek")
         case .calls: tr("Calls and Recordings", "Gesprekken en opnames")
-        case .notes: tr("Notepad", "Kladblok")
         case .downloads: "Downloads"
         case .power: tr("Battery and Charging", "Batterij en opladen")
         case .audio: tr("AirPods, AirPlay and Bluetooth", "AirPods, AirPlay en bluetooth")
@@ -40,13 +39,11 @@ enum ExpandMode: String, CaseIterable {
 final class Preferences {
     private(set) var disabled: Set<Feature>
     var expandMode: ExpandMode { didSet { defaults.set(expandMode.rawValue, forKey: "expandMode") } }
-    /// The keyboard shortcut for the notepad.
-    var shortcut: Bool { didSet { defaults.set(!shortcut, forKey: "shortcutOff") } }
     @ObservationIgnored private let defaults = UserDefaults.standard
 
     init() {
+        // Skips what an older version could switch off and this one no longer has.
         disabled = Set((defaults.stringArray(forKey: "disabledFeatures") ?? []).compactMap(Feature.init))
-        shortcut = !defaults.bool(forKey: "shortcutOff")
         expandMode = defaults.string(forKey: "expandMode").flatMap(ExpandMode.init) ?? .hold
     }
 

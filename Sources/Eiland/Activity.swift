@@ -71,7 +71,6 @@ struct IslandAlert: Equatable, Identifiable {
         case taskDone(TaskInfo, success: Bool, elapsed: TimeInterval)
         case taskNews(TaskInfo)
         case downloaded(name: String?, file: URL?)
-        case noteAdded(Note)
     }
 
     let id = UUID()
@@ -81,7 +80,7 @@ struct IslandAlert: Equatable, Identifiable {
     /// Old news is no news: a charger from a minute ago needs no announcement.
     var isStale: Bool {
         switch kind {
-        case .power, .status, .connected, .unlocked, .noteAdded, .taskNews: Date().timeIntervalSince(created) > 8
+        case .power, .status, .connected, .unlocked, .taskNews: Date().timeIntervalSince(created) > 8
         // Still worth knowing when the island was open for a while.
         case .downloaded: Date().timeIntervalSince(created) > 120
         default: false
@@ -92,7 +91,7 @@ struct IslandAlert: Equatable, Identifiable {
     var seconds: Double {
         switch kind {
         case .welcome: 7
-        case .power, .status, .unlocked, .noteAdded: 2.5
+        case .power, .status, .unlocked: 2.5
         case .connected: 3.5
         case .lowBattery, .taskDone, .taskNews, .downloaded: 5
         case .timerDone: 60
@@ -102,7 +101,7 @@ struct IslandAlert: Equatable, Identifiable {
     /// The newest state of the same thing takes the place of the older one.
     func replaces(_ other: IslandAlert) -> Bool {
         switch (kind, other.kind) {
-        case (.power, .power), (.noteAdded, .noteAdded): true
+        case (.power, .power): true
         case (.power(let reading), .lowBattery): reading.pluggedIn
         case (.status(let new), .status(let old)): new.isSound == old.isSound
         case (.taskNews(let new), .taskNews(let old)): new.id == old.id
@@ -144,7 +143,7 @@ struct AlertFace {
 }
 
 extension IslandAlert {
-    @MainActor func face(notes: NotesStore) -> AlertFace? {
+    var face: AlertFace? {
         switch kind {
         case .unlocked: return nil
         case .welcome:
@@ -174,9 +173,6 @@ extension IslandAlert {
         case .downloaded(let name, _):
             return AlertFace(symbol: "arrow.down.circle.fill", color: .blue, title: name ?? tr("Your download", "Je download"),
                              detail: tr("Downloaded", "Gedownload"), state: AlertFace.good)
-        case .noteAdded(let note):
-            return AlertFace(symbol: "note.text", color: .yellow, title: tr("Added to Notepad", "Op je kladblok"), detail: note.headline,
-                             accessory: notes.image(for: note) == nil ? 0 : 36)
         }
     }
 

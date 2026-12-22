@@ -2,7 +2,7 @@ import Foundation
 
 /// One line of JSON from the `eiland` command to the app, over a Unix socket only this user can open.
 public struct Command: Codable, Equatable {
-    public enum Verb: String, Codable { case start, update, stop, timer, note, demo }
+    public enum Verb: String, Codable { case start, update, stop, timer, demo }
     public enum Outcome: String, Codable { case success, failure }
 
     public var verb: Verb
@@ -26,14 +26,11 @@ public struct Command: Codable, Equatable {
     public var at: Double?
     /// Opens the island for a few seconds, because this matters.
     public var alert: Bool?
-    /// For the notepad.
-    public var text: String?
     /// The activity ends when this connection closes.
     public var attached: Bool?
 
     public init(_ verb: Verb) { self.verb = verb }
 
-    public static let maxText = 10_000
     public static let maxValue = 12
 
     /// Keeps oversized input from a script out of the island.
@@ -66,7 +63,7 @@ public struct Reply: Codable, Equatable {
 
 public enum SocketPath {
     public static var folder: URL {
-        // Another folder keeps a test copy apart from the user's own notepad.
+        // Another folder keeps a test copy apart from the user's own app.
         if let other = ProcessInfo.processInfo.environment["EILAND_FOLDER"], !other.isEmpty {
             return URL(fileURLWithPath: other, isDirectory: true)
         }

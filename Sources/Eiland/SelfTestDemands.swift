@@ -131,7 +131,7 @@ extension SelfTest {
         func dot() -> Int {
             let g = model.geometry
             var orange = 0
-            shot()?.scan(CGRect(x: -8, y: g.y + g.shoulder, width: 16, height: 14)) { r, g, b, _ in if r > 0.8, g > 0.4, g < 0.75, b < 0.3 { orange += 1 } }
+            shot()?.scan(CGRect(x: (g.floating ? 0 : -g.notchWidth / 2 - 10) - 8, y: g.y, width: 16, height: g.floating ? 14 : 32)) { r, g, b, _ in if r > 0.8, g > 0.4, g < 0.75, b < 0.3 { orange += 1 } }
             return orange
         }
         model.expand(.home)
@@ -416,10 +416,10 @@ extension SelfTest {
         check(open("eiland://start?name=laundry&title=Laundry&icon=washer&value=40%C2%B0"), "a link starts an activity")
         check(model.tasks["task:laundry"]?.value == "40°" && model.tasks["task:laundry"]?.source == nil, "and nothing more than that")
         check(open("eiland://update?name=laundry&progress=50") && open("eiland://stop?name=laundry"), "updates it and stops it")
-        check(!open("eiland://note?text=hello") && !open("eiland://demo") && model.notes.notes.isEmpty, "but writes no note")
+        check(!open("eiland://note?text=hello") && !open("eiland://demo"), "but does nothing else")
         check(command(.start, "later") { $0.title = "Later"; $0.at = Date().timeIntervalSince1970 + 1.5 }.ok, "an activity for later")
         check(model.tasks["task:later"] == nil && controller.menu().items.contains { $0.title == tr("Call Off a Planned Activity", "Geplande activiteit afzeggen") }, "waits, and shows in the menu")
-        check(Schedule(folder: model.notes.archive.folder).commands.map(\.id) == ["later"], "also after a restart")
+        check(Schedule(folder: Self.ownFolder!).commands.map(\.id) == ["later"], "also after a restart")
         await wait(1.8)
         check(model.tasks["task:later"] != nil && model.schedule.commands.isEmpty, "and starts on time")
         _ = command(.stop, "later")

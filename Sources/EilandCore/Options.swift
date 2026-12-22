@@ -73,8 +73,8 @@ extension Command {
 
     /// Reads a link such as `eiland://start?name=pizza&title=Pizza&until=18:40`, for Shortcuts and Siri.
     ///
-    /// Any website can offer such a link. So it can only show something and set a timer: it cannot run a command,
-    /// open an app or a file, or write on the notepad.
+    /// Any website can offer such a link. So it can only show something and set a timer: it cannot run a command
+    /// or open an app or a file.
     public init(link: URL, now: Date = Date()) throws {
         guard link.scheme?.lowercased() == "eiland", let parts = URLComponents(url: link, resolvingAgainstBaseURL: false),
               let verb = (parts.host?.isEmpty == false ? parts.host : parts.path.split(separator: "/").first.map(String.init))

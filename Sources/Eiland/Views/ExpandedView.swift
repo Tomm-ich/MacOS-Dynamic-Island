@@ -15,7 +15,6 @@ struct ExpandedView: View {
             Group {
                 switch page {
                 case .home: HomePage(model: model).padding(.top, row + 4)
-                case .notes: NotesPage(model: model, store: model.notes)
                 case .activity(IslandModel.musicID): MusicPage(music: model.music) { model.openFromPage(IslandModel.musicID) }
                 case .activity(IslandModel.timerID): TimerPage(timer: model.timer).padding(.top, row)
                 case .activity(let id):

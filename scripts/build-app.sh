@@ -47,20 +47,11 @@ cat > "$APP/Contents/Info.plist" <<P
     <key>CFBundleTypeRole</key><string>Viewer</string>
     <key>CFBundleURLSchemes</key><array><string>eiland</string></array>
   </dict></array>
-  <key>NSServices</key><array><dict>
-    <key>NSMenuItem</key><dict><key>default</key><string>Add to Notepad</string></dict>
-    <key>NSMessage</key><string>addToNotes</string>
-    <key>NSPortName</key><string>Eiland</string>
-    <key>NSSendTypes</key><array><string>public.utf8-plain-text</string><string>public.url</string></array>
-    <key>NSSendFileTypes</key><array><string>public.item</string></array>
-  </dict></array>
   <key>NSAppleEventsUsageDescription</key><string>Eiland shows the artwork and controls the music you play.</string>
 </dict></plist>
 P
-# The two texts that macOS shows for us, in Dutch. The app itself keeps its languages in the code.
-mkdir -p "$APP/Contents/Resources/en.lproj" "$APP/Contents/Resources/nl.lproj"
-echo '"Add to Notepad" = "Add to Notepad";' > "$APP/Contents/Resources/en.lproj/ServicesMenu.strings"
-echo '"Add to Notepad" = "Zet op kladblok";' > "$APP/Contents/Resources/nl.lproj/ServicesMenu.strings"
+# The one text that macOS shows for us, in Dutch. The app itself keeps its languages in the code.
+mkdir -p "$APP/Contents/Resources/nl.lproj"
 echo '"NSAppleEventsUsageDescription" = "Eiland toont de albumhoes en bedient de muziek die je afspeelt.";' > "$APP/Contents/Resources/nl.lproj/InfoPlist.strings"
 xattr -cr "$APP"
 # A real identity keeps macOS's permissions across rebuilds; without one, sign ad hoc.
