@@ -25,7 +25,7 @@ final class SelfTest {
     /// The parts do not depend on each other, so `--selftest <folder> 1`, `2` and so on can run side by side. Only
     /// part 1 opens a menu, and macOS shows one menu at a time, so do not run that part twice at once.
     /// 6 is about the menu bar icons and downloads, 7 and 8 about what 2.2 added. 4 and 5 were about the notepad.
-    static let parts = [1, 2, 3, 6, 7, 8, 9, 10]
+    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11]
     /// Without a number they all run, one after another.
     let part = CommandLine.arguments.compactMap(Int.init).first
     var count = 0
@@ -37,6 +37,8 @@ final class SelfTest {
     }
 
     func run() {
+        // Also when it is cut short, everything up to there is told.
+        setvbuf(stdout, nil, _IOLBF, 0)
         if let part, !Self.parts.contains(part) {
             let why = part == 4 || part == 5 ? "Part \(part) tested the notepad, which Eiland no longer has." : "There is no part \(part)."
             print("\(why) Choose from \(Self.parts.map(String.init).joined(separator: ", ")), or give no number for all of them.")
@@ -64,6 +66,7 @@ final class SelfTest {
             if part == nil || part == 8 { await callsAndStates(); await yourOwn() }
             if part == nil || part == 9 { await besideTheMenus() }
             if part == nil || part == 10 { await pages() }
+            if part == nil || part == 11 { await shapeOnTheWay() }
             print(failures == 0 ? "SELF TEST PASSED" : "SELF TEST: \(failures) FAILED")
             exit(failures == 0 ? 0 : 1)
         }
