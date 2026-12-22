@@ -112,51 +112,68 @@ struct IslandAlert: Equatable, Identifiable {
     }
 }
 
-/// What a large alert shows: a picture, two lines, and something on the right.
+/// What an alert shows: a picture, a small line above a bold one, and on the right how it is.
 struct AlertFace {
-    var symbol: String?
+    struct State { var symbol: String, color: Color }
+
+    var symbol: String
     var color: Color = .white
     var title: String
     var detail: String
-    /// The room for what stands on the right.
+    var state: State?
+    /// The room for something else on the right.
     var accessory: CGFloat = 0
-    var height: CGFloat = 64
     /// A longer story may take a second line.
     var wraps = false
 
-    /// Just wide enough for its content, within reason.
-    var width: CGFloat { min(340, max(250, taken + max(textWidth(title, .systemFont(ofSize: 14, weight: .semibold)), detailWidth) + 2)) }
-    var body: CGFloat { height + (wraps && taken + detailWidth > width ? 15 : 0) }
+    static let good = State(symbol: "checkmark.circle", color: .green)
+    static func bad(_ color: Color = .red) -> State { State(symbol: "xmark.circle", color: color) }
+    static func careful(_ color: Color = .red) -> State { State(symbol: "exclamationmark.circle", color: color) }
 
-    private var detailWidth: CGFloat { textWidth(detail, .monospacedDigitSystemFont(ofSize: 12, weight: .regular)) }
-    /// Everything but the words: the picture, the margins and what stands on the right.
-    private var taken: CGFloat { (symbol == nil ? 24 : 68) + (accessory > 0 ? 24 + accessory : 12) + 20 }
+    /// Wider than usual only for a long name, but never wider than the player.
+    func size(floating: Bool) -> CGSize {
+        let usual = floating ? PanelLayout.alertFloating : PanelLayout.alert
+        let details = textWidth(detail, .monospacedDigitSystemFont(ofSize: 13, weight: .regular))
+        var taken: CGFloat = 23 + 38 + 12 + 20
+        if accessory > 0 { taken += accessory + 12 }
+        if state != nil { taken += 48 }
+        let words = max(textWidth(title, .systemFont(ofSize: 17, weight: .bold)), wraps ? 0 : details)
+        let width = min(PanelLayout.music.width, max(usual.width, taken + words + 2))
+        return CGSize(width: width, height: usual.height + (wraps && taken + details > width ? 8 : 0))
+    }
 }
 
 extension IslandAlert {
     @MainActor func face(notes: NotesStore) -> AlertFace? {
         switch kind {
-        case .power, .status, .unlocked: return nil
+        case .unlocked: return nil
         case .welcome:
-            return AlertFace(symbol: "hand.tap.fill", color: .cyan, title: tr("Welcome to Eiland", "Welkom bij Eiland"),
-                             detail: tr("Press and hold to open", "Houd ingedrukt om te openen"), height: 66)
+            return AlertFace(symbol: "hand.tap.fill", color: .cyan, title: tr("Press and hold to open", "Houd ingedrukt om te openen"),
+                             detail: tr("Welcome to Eiland", "Welkom bij Eiland"))
+        case .power(let reading):
+            return AlertFace(symbol: reading.charging ? "bolt.fill" : reading.pluggedIn ? "powerplug.fill" : "bolt.slash.fill",
+                             color: reading.pluggedIn ? .green : .white,
+                             title: reading.charging ? tr("Charging", "Opladen") : reading.pluggedIn ? tr("Plugged In", "Aangesloten") : tr("On Battery", "Op batterij"),
+                             detail: tr("Battery \(reading.level)%", "Batterij \(reading.level)%"), accessory: 35)
         case .lowBattery(let level):
             return AlertFace(symbol: "battery.25percent", color: .red, title: tr("Low Battery", "Batterij bijna leeg"),
-                             detail: tr("\(level)% remaining", "Nog \(level)% over"), accessory: 26)
-        case .connected(let name, let symbol, let how, let battery):
-            return AlertFace(symbol: symbol, title: name, detail: how, accessory: battery == nil ? 0 : 34)
+                             detail: tr("\(level)% remaining", "Nog \(level)% over"), state: AlertFace.careful())
+        case .status(let status):
+            return AlertFace(symbol: status.symbol, title: status.news, detail: status.subject, state: status.state)
+        case .connected(let name, let symbol, let how, _):
+            return AlertFace(symbol: symbol, title: name, detail: how, accessory: 36)
         case .timerDone(let total):
-            return AlertFace(color: .orange, title: tr("Timer Done", "Timer klaar"), detail: clockText(total), accessory: 92, height: 74)
+            return AlertFace(symbol: "timer", color: .orange, title: tr("Timer Done", "Timer klaar"), detail: clockText(total), accessory: 96)
         case .taskDone(let task, let success, let elapsed):
-            return AlertFace(symbol: success ? "checkmark.circle.fill" : "xmark.circle.fill", color: success ? .green : .red,
-                             title: task.title, detail: Self.outcome(success, elapsed))
+            return AlertFace(symbol: task.symbol, color: task.color, title: task.title, detail: Self.outcome(success, elapsed),
+                             state: success ? AlertFace.good : AlertFace.bad())
         case .taskNews(let task):
             let right = task.widestLabel ?? task.progress.map { _ in "100%" }
             return AlertFace(symbol: task.symbol, color: task.color, title: task.title, detail: task.detail ?? "",
-                             accessory: right.map { textWidth($0, .monospacedDigitSystemFont(ofSize: 20, weight: .medium)) } ?? 0, wraps: true)
+                             accessory: right.map { textWidth($0, .monospacedDigitSystemFont(ofSize: 20, weight: .medium)) + 4 } ?? 0, wraps: true)
         case .downloaded(let name, _):
             return AlertFace(symbol: "arrow.down.circle.fill", color: .blue, title: name ?? tr("Your download", "Je download"),
-                             detail: tr("Downloaded", "Gedownload"))
+                             detail: tr("Downloaded", "Gedownload"), state: AlertFace.good)
         case .noteAdded(let note):
             return AlertFace(symbol: "note.text", color: .yellow, title: tr("Added to Notepad", "Op je kladblok"), detail: note.headline,
                              accessory: notes.image(for: note) == nil ? 0 : 36)
@@ -191,12 +208,29 @@ extension IslandAlert.Status {
         case .hotspot: "personalhotspot"
         }
     }
-    var color: Color {
+    /// The small line and the bold line of its alert. The title says both at once, for VoiceOver.
+    var subject: String {
         switch self {
-        case .muted: .red
-        case .unmuted: .white
-        case .wifiOff, .offline: .orange
-        case .online, .hotspot: .green
+        case .muted, .unmuted: tr("Sound", "Geluid")
+        case .wifiOff: tr("Wi-Fi", "Wifi")
+        case .offline, .online, .hotspot: "Internet"
+        }
+    }
+    var news: String {
+        switch self {
+        case .muted, .wifiOff: tr("Off", "Uit")
+        case .unmuted: tr("On", "Aan")
+        case .offline: tr("No Connection", "Geen verbinding")
+        case .online: tr("Back Online", "Weer online")
+        case .hotspot: tr("Personal Hotspot", "Persoonlijke hotspot")
+        }
+    }
+    var state: AlertFace.State {
+        switch self {
+        case .muted: AlertFace.bad()
+        case .wifiOff: AlertFace.bad(.orange)
+        case .offline: AlertFace.careful(.orange)
+        case .unmuted, .online, .hotspot: AlertFace.good
         }
     }
 }

@@ -55,6 +55,7 @@ final class SelfTest {
             if part == nil || part == 6 { outline(); await besideTheIcons() }
             if part == nil || part == 7 { await inTheRoomOfARealMac(); await clearSwaps() }
             if part == nil || part == 8 { await callsAndStates(); await yourOwn() }
+            if part == nil || part == 9 { await pages() }
             print(failures == 0 ? "SELF TEST PASSED" : "SELF TEST: \(failures) FAILED")
             exit(failures == 0 ? 0 : 1)
         }
@@ -68,10 +69,10 @@ final class SelfTest {
         at = CGPoint(x: x, y: y)
         controller.trackPointer()
     }
-    /// Where the content of an open island starts, below the menu bar.
-    var top: CGFloat { model.metrics.barHeight + IslandGeometry.gap }
-    /// The same, below the row with tabs.
-    var row: CGFloat { top + IslandModel.tabsHeight }
+    /// The top edge of an open island.
+    var top: CGFloat { model.metrics.floating ? 6 : 0 }
+    /// Where the one row of a low page starts.
+    var row: CGFloat { top + PanelLayout.rowTop(floating: model.metrics.floating) }
     func away() { move(-400, 250) }
     func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
 
@@ -309,13 +310,13 @@ final class SelfTest {
         await press(model.metrics.width / 2 + 18, 14, hold: 0.5)
         check(model.page == .activity(IslandModel.musicID), "a long press expands the music")
         await snap("music-open")
-        await press(0, row + 122)
+        await press(0, top + 143)
         check(!model.music.isPlaying, "pause button of the music works")
         check(model.page != nil, "pressing a button does not also open the player")
-        await press(100, row + 88)
+        await press(100, top + 109)
         check(model.music.position(at: Date()) > 150, "time bar jumps to the chosen place")
         check(model.page != nil, "time bar does not also open the player")
-        await press(0, row + 122)
+        await press(0, top + 143)
         check(model.music.isPlaying, "play works")
         move(0, 150)
         await wait(0.8)
@@ -339,10 +340,12 @@ final class SelfTest {
         check(model.page == .activity(IslandModel.musicID), "a long press on a circle opens that activity")
         model.expand(.activity(IslandModel.timerID))
         await snap("timer-open")
-        await press(-150, row + 34)
+        await press(-128, row + 24)
         check(model.timer.isPaused, "pause button of the timer works")
-        await press(-150, row + 34)
+        await press(-128, row + 24)
         check(!model.timer.isPaused, "resume works")
+        await press(27, row + 13)
+        check(model.timer.total == 332, "a minute more works")
         model.expand(.activity("task:build"))
         await snap("task-open")
         model.collapse()
@@ -374,7 +377,7 @@ final class SelfTest {
         await wait(1.6)
         if case .timerDone = model.alert?.kind { check(true, "timer goes off") } else { check(false, "timer goes off") }
         await snap("timer-done")
-        await press(model.geometry.width / 2 - 41, top + 37)
+        await press(model.geometry.width / 2 - 42, row + 22)
         check(model.alert == nil, "stop button ends the alarm")
         check(!model.timer.isActive, "timer has ended")
         away()

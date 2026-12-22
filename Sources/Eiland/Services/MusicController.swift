@@ -187,8 +187,9 @@ final class MusicController {
     }
 
     #if DEBUG
-    func simulate(_ track: Track, playing: Bool, position: TimeInterval, artwork image: NSImage?) {
+    func simulate(_ track: Track, playing: Bool, position: TimeInterval, artwork image: NSImage?, denied: Bool = false) {
         simulated = true
+        controlDenied = denied
         apply(track, playing: playing, position: position)
         artwork = image
         tint = image?.accent ?? .white

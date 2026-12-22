@@ -225,8 +225,8 @@ final class IslandModel {
 
     private var alertGeometry: IslandGeometry {
         guard let alert, alert.kind != .unlocked else { return stripGeometry }
-        let size = metrics.floating ? PanelLayout.alertFloating : PanelLayout.alert
-        return .panel(metrics, width: size.width, height: size.height + (alert.face(notes: notes)?.extraHeight ?? 0))
+        let size = alert.face(notes: notes)?.size(floating: metrics.floating) ?? PanelLayout.alert
+        return .panel(metrics, width: size.width, height: size.height)
     }
 
     private func pageSize(_ page: Page) -> CGSize {
@@ -991,6 +991,7 @@ final class IslandModel {
 #if DEBUG
 extension IslandModel {
     /// For the self test, which does not have the patience for a long call.
+    func pretendWelcome() { show(.welcome) }
     func pretend(_ id: String, lasts seconds: Double) { tasks[id]?.started = Date(timeIntervalSinceNow: -seconds) }
 }
 #endif
