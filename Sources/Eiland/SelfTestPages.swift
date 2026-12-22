@@ -140,7 +140,7 @@ extension SelfTest {
     }
 
     /// Saves the picture and looks for anything that is where nothing should be.
-    private func look(_ name: String) async {
+    func look(_ name: String) async {
         await wait(0.8)
         let g = model.geometry, m = model.metrics
         guard g.isPanel, let shot = shot() else { return check(false, "\(name) is open") }

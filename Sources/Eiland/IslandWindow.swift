@@ -67,7 +67,8 @@ final class IslandController: NSObject, NSMenuDelegate {
         super.init()
         let view = IslandHostingView(rootView: IslandView(model: model) { [weak self] in self?.showMenu() })
         view.sizingOptions = []
-        view.makeMenu = { [weak self] in self?.menu() }
+        // A second click halfway a drag asks for nothing.
+        view.makeMenu = { [weak self] in self?.model.slide.isDragging == true ? nil : self?.menu() }
         panel.contentView = view
         menuBarRoom.screen = { [weak self] in self?.screen }
         menuBarRoom.isNeeded = { [weak model] in model.map { $0.presentation != .idle || $0.showsPrivacyDot } ?? false }
@@ -195,6 +196,7 @@ final class IslandController: NSObject, NSMenuDelegate {
 
     private func pointerTick() {
         if !mouseIsDown() { model.releaseStalePress() }
+        model.slide.watch(mouseIsDown: mouseIsDown())
         trackPointer()
         if !model.hovering {
             model.openedFrom = nil
@@ -212,6 +214,8 @@ final class IslandController: NSObject, NSMenuDelegate {
     private var pointerIsOnIsland: Bool {
         let point = islandPoint, m = model.metrics, g = model.geometry
         if model.isGone { return false }
+        // Whoever holds the slider holds the island.
+        if model.slide.isDragging { return true }
         if g.contains(point) {
             (model.openedFrom, model.leftBehind) = (nil, nil)
             return true
@@ -244,6 +248,7 @@ final class IslandController: NSObject, NSMenuDelegate {
     }
 
     func followSwipe(dx: CGFloat, dy: CGFloat, began: Bool, natural: Bool) {
+        if model.slide.isDragging { swipe.done = true; return }
         if began {
             swipe = (0, 0, false)
             // What the fingers started on, even when it moves away underneath the pointer.
@@ -278,6 +283,7 @@ final class IslandController: NSObject, NSMenuDelegate {
 
         menu.addItem(submenu(model.timer.isActive ? "Timer" : tr("New Timer", "Nieuwe timer"), timerMenu()))
         menu.addItem(submenu(model.awake.isOn ? model.awake.text : tr("Keep Awake", "Wakker houden"), awakeMenu()))
+        favorite.map(menu.addItem)
         // For whoever has a mouse, and so cannot swipe.
         if let id = pointedActivity {
             let name = model.name(of: id)
@@ -327,6 +333,9 @@ final class IslandController: NSObject, NSMenuDelegate {
         menu.addItem(ActionItem(tr("Icons Make Room", "Icoontjes maken ruimte"), on: model.preferences.makesRoom) { [model] in
             model.preferences.makesRoom.toggle()
         })
+        menu.addItem(ActionItem(tr("Show New Songs", "Toon nieuwe nummers"), on: model.preferences.showsNewSongs) { [model] in
+            model.preferences.showsNewSongs.toggle()
+        })
         // The loose pill always stays away there.
         if !model.metrics.floating {
             menu.addItem(ActionItem(tr("Hide in Full Screen", "Verberg in volledig scherm"), on: model.preferences.hidesInFullScreen) { [model] in
@@ -347,6 +356,19 @@ final class IslandController: NSObject, NSMenuDelegate {
         menu.addItem(ActionItem(tr("Quit Eiland", "Stop Eiland")) { NSApp.terminate(nil) })
 
         return menu
+    }
+
+    /// For the song of Apple Music that is in the island. Spotify has no way to do this.
+    private var favorite: NSMenuItem? {
+        let music = model.music
+        guard let song = music.track, song.player == .music,
+              model.stack.visible.contains(IslandModel.musicID) || model.page == .activity(IslandModel.musicID) else { return nil }
+        let isOne = music.extras.favorite == true
+        let item = ActionItem(tr("Add to Favorites", "Voeg toe aan favorieten"), on: isOne) {
+            Task { if !(await music.setFavorite(!isOne, for: song)) { NSSound.beep() } }
+        }
+        item.isEnabled = !music.controlDenied
+        return item
     }
 
     private func timerMenu() -> NSMenu {

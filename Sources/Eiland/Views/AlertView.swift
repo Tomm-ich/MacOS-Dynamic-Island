@@ -7,7 +7,9 @@ struct AlertView: View {
     var geometry: IslandGeometry
 
     var body: some View {
-        if let face = alert.face {
+        if case .song(let song) = alert.kind {
+            SongAlert(model: model, song: song, geometry: geometry)
+        } else if let face = alert.face {
             panel(face)
         } else if case .level(let level) = alert.kind {
             LevelView(level: level).padding(.top, model.metrics.floating ? 0 : model.metrics.height - 2)

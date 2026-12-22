@@ -57,6 +57,8 @@ final class ShortcutKeys {
     }
     private var keys: [Key: EventHotKeyRef] = [:]
     private var handler: EventHandlerRef?
+    /// Escape is only here for something that is being dragged.
+    private var borrowsEscape = false
     private static let signature: OSType = 0x4549_4C53
 
     /// Replaceable, because a test must stay away from the keyboard of whoever is working on this Mac.
@@ -87,8 +89,22 @@ final class ShortcutKeys {
         let inside: [Key] = [.left, .right, .press, .close]
         // Always all of them, also when macOS did not want to give one away.
         release(inside)
+        borrowsEscape = false
         guard on else { return }
         for key in inside { keys[key] = register(key, 0) }
+    }
+
+    /// Escape alone, for as long as a drag takes. Not when it is taken already.
+    func takeEscape(_ on: Bool) {
+        if on, keys[.close] == nil {
+            install()
+            borrowsEscape = true
+            keys[.close] = register(.close, 0)
+        } else if !on, borrowsEscape {
+            borrowsEscape = false
+            lastTouch = Date()
+            release([.close])
+        }
     }
 
     private func release(_ some: [Key]) {

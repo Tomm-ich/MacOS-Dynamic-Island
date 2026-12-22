@@ -35,12 +35,23 @@ final class MusicController {
     private(set) var artwork: NSImage?
     /// Whether that is the cover of this very song.
     @ObservationIgnored private var isPictured = false
+    /// Only when it belongs to the song that plays now.
+    var cover: NSImage? { isPictured ? artwork : nil }
     private(set) var tint = Color.white
     /// The user refused to let this app control the player.
     private(set) var controlDenied = false
+    /// Shuffle and repeat, and whether this song is a favorite in Apple Music.
+    struct Extras: Equatable { var order = PlayOrder(), favorite: Bool? }
+    private(set) var extras = Extras()
+    /// What the player itself said last, for when it refuses something.
+    @ObservationIgnored private var said = Extras()
+    /// Changes on their way to the player. Until they are there it still tells how things were.
+    @ObservationIgnored private var underway = 0
     private var anchor: (position: TimeInterval, date: Date) = (0, .distantPast)
 
     @ObservationIgnored var onChange: () -> Void = {}
+    /// Someone goes to another song from here.
+    @ObservationIgnored var onSkip: () -> Void = {}
     /// Switched off means off: no listening, no permission dialog, no artwork.
     @ObservationIgnored private var enabled = false
     /// Without the disk cache of the shared session: what someone listens to is nobody's business.
@@ -48,6 +59,8 @@ final class MusicController {
     @ObservationIgnored private let scripts = ScriptRunner()
     /// The self test shows a made-up song and must stay away from the real player.
     @ObservationIgnored private var simulated = false
+    /// Whether that made-up player does what it is told.
+    @ObservationIgnored var pretendAnswer: (String) -> Bool = { _ in true }
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
     func start() {
@@ -103,8 +116,46 @@ final class MusicController {
         setPlaying(!wasPlaying)
         Task { if await !send(wasPlaying ? "pause" : "play") { setPlaying(wasPlaying) } }
     }
-    func next() { Task { await send("next track") } }
-    func previous() { Task { await send("previous track") } }
+    func next() { onSkip(); Task { await send("next track") } }
+    func previous() { onSkip(); Task { await send("previous track") } }
+
+    func toggleShuffle() {
+        guard let player = track?.player, let on = extras.order.shuffles else { return }
+        Task { await change(PlayerScripts.shuffle(!on, player)) { $0.order.shuffles = !on } }
+    }
+
+    func nextRepeat() {
+        guard let player = track?.player, let next = extras.order.repeats?.next(knowsOne: player == .music) else { return }
+        Task { await change(PlayerScripts.repeats(next, player)) { $0.order.repeats = next } }
+    }
+
+    /// False when it did not work. The menu may have been open for so long that another song plays by now.
+    func setFavorite(_ on: Bool, for song: Track) async -> Bool {
+        guard song.player == .music, song.isSameSong(as: track) else { return false }
+        return await change(PlayerScripts.favorite(on)) { $0.favorite = on }
+    }
+
+    /// Shows at once what was asked, and what the player made of it as soon as that is known.
+    @discardableResult
+    private func change(_ command: String, _ edit: (inout Extras) -> Void) async -> Bool {
+        guard let player = track?.player else { return false }
+        edit(&extras)
+        underway += 1
+        let done = await send(command)
+        // Right after a change a player may still tell the old story.
+        if done, !simulated { try? await Task.sleep(for: .seconds(1)) }
+        underway -= 1
+        // Whoever clicks again meanwhile waits for the last answer.
+        guard underway == 0 else { return done }
+        if !done { extras = said } else if simulated { said = extras } else { await refresh(player, adopt: false) }
+        return done
+    }
+
+    private func take(_ new: Extras) {
+        guard underway == 0 else { return }
+        said = new
+        if extras != new { extras = new }
+    }
 
     private func setPlaying(_ playing: Bool) {
         anchor = (position(at: Date()), Date())
@@ -133,27 +184,14 @@ final class MusicController {
     /// False when the player did not get the command.
     @discardableResult
     private func send(_ command: String) async -> Bool {
-        if simulated { return true }
+        if simulated { return pretendAnswer(command) }
         guard let player = track?.player, player.isRunning, await allowed(player) else { return false }
-        if case .failed = await scripts.run(Self.script(player, command)) { return false }
+        if case .failed = await scripts.run(PlayerScripts.script(player, command)) { return false }
         Task {
             try? await Task.sleep(for: .milliseconds(250))
             await refresh(player, adopt: false)
         }
         return true
-    }
-
-    /// Never starts a player that was just quit, and gives up on one that hangs.
-    private static func script(_ player: Player, _ body: String) -> String {
-        """
-        if application id "\(player.rawValue)" is running then
-            with timeout of 3 seconds
-                tell application id "\(player.rawValue)"
-                    \(body)
-                end tell
-            end timeout
-        end if
-        """
     }
 
     // MARK: Incoming
@@ -180,6 +218,8 @@ final class MusicController {
     private func apply(_ new: Track, playing: Bool, position: TimeInterval) {
         if !new.isSameSong(as: track) {
             isPictured = false
+            // Shuffle and repeat belong to the player, a favorite to the song.
+            if new.player != track?.player { (extras, said) = (Extras(), Extras()) } else { (extras.favorite, said.favorite) = (nil, nil) }
             // The old cover stays until the new one is here, so that nothing flashes. But not for long.
             if track == nil { noArtwork() } else {
                 Task { [weak self] in
@@ -195,10 +235,12 @@ final class MusicController {
     }
 
     #if DEBUG
-    func simulate(_ track: Track, playing: Bool, position: TimeInterval, artwork image: NSImage?, denied: Bool = false) {
+    func simulate(_ track: Track, playing: Bool, position: TimeInterval, artwork image: NSImage?, denied: Bool = false,
+                  extras new: Extras = Extras(order: PlayOrder(shuffles: false, repeats: .off))) {
         simulated = true
         controlDenied = denied
         apply(track, playing: playing, position: position)
+        take(new)
         artwork = image
         tint = image?.accent ?? .white
         isPictured = true
@@ -225,14 +267,8 @@ final class MusicController {
 
     private func refresh(_ player: Player, adopt: Bool) async {
         guard player.isRunning else { return }
-        let art = player == .spotify ? "artwork url of t" : "\"\""
-        let result = await scripts.run(Self.script(player, """
-            set s to player state as string
-            if s is "stopped" then return {s}
-            set t to current track
-            return {s, name of t, artist of t, album of t, duration of t, player position, \(art)}
-            """))
-        guard enabled, case .list(let items) = result, items.count == 7, let state = items[0].text else { return }
+        let result = await scripts.run(PlayerScripts.script(player, PlayerScripts.reading(player)))
+        guard enabled, case .list(let items) = result, items.count == 10, let state = items[0].text else { return }
         let playing = state == "playing"
         if adopt { guard track == nil || playing else { return } } else { guard track?.player == player else { return } }
         let duration = items[4].number ?? 0
@@ -240,6 +276,9 @@ final class MusicController {
                         album: items[3].text ?? "", duration: player == .spotify ? duration / 1000 : duration)
         guard !new.title.isEmpty else { return }
         apply(new, playing: playing, position: items[5].number ?? 0)
+        // Live radio has nothing to shuffle or to repeat.
+        let order = new.duration > 0 ? PlayerScripts.order(shuffled: items[7].text, repeated: items[8].text, player) : PlayOrder()
+        take(Extras(order: order, favorite: items[9].text.flatMap(Bool.init)))
         if !isPictured { await loadArtwork(for: new, url: items[6].text) }
     }
 
@@ -255,7 +294,7 @@ final class MusicController {
                 data = try? await session.data(from: url).0
             }
         } else {
-            let result = await scripts.run(Self.script(wanted.player, "return data of artwork 1 of current track"))
+            let result = await scripts.run(PlayerScripts.script(wanted.player, "return data of artwork 1 of current track"))
             if case .item(let value) = result { data = value.data }
         }
         // Covers can be thousands of pixels wide; the island shows them at 56 points.

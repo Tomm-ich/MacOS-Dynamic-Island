@@ -64,7 +64,9 @@ private struct MusicPage: View {
                        label: music.isPlaying ? tr("Pause", "Pauze") : tr("Play", "Speel af")) { music.playPause() }
                 button("forward.fill", size: 26, label: tr("Next", "Volgende")) { music.next() }
             }
+            .frame(maxWidth: .infinity)
             .frame(height: 34)
+            .overlay { OrderButtons(music: music) }
             .padding(.top, 9)
             if music.controlDenied { PermissionHint(player: music.track?.player.name ?? tr("the player", "de speler")).padding(.top, 10) }
         }
@@ -342,28 +344,29 @@ private struct HomePage: View {
             HStack(spacing: 0) {
                 ForEach([1, 5, 10, 25, 60], id: \.self) { minutes in
                     if minutes > 1 { Spacer(minLength: 0) }
-                    // A timer that runs gets more time. Starting over by a click on the wrong place would lose it.
                     let more = model.timer.isActive
-                    Button {
-                        if more { model.timer.add(Double(minutes) * 60) } else { model.timer.start(Double(minutes) * 60) }
-                        model.expand(.activity(IslandModel.timerID))
-                    } label: {
+                    // A slide that began here is not a click.
+                    Button { if !model.slide.tookPress { model.pickTime(minutes) } } label: {
                         VStack(spacing: -1) {
                             Text(more ? "+\(minutes)" : "\(minutes)").font(.system(size: more ? 18 : 20, weight: .semibold)).monospacedDigit().foregroundStyle(.orange)
                             Text("min").font(.system(size: 10)).dimmed(0.63)
                         }
                     }
                     .buttonStyle(RoundButton(background: Color(white: 0.175), size: 52))
-                    .help(more ? tr("Add to the timer", "Bij de timer") : tr("Start a timer", "Start een timer"))
+                    .help(more ? tr("Add to the timer. Drag sideways for any other time.", "Bij de timer. Sleep opzij voor een andere tijd.")
+                        : tr("Start a timer. Drag sideways for any other time.", "Start een timer. Sleep opzij voor een andere tijd."))
                     .accessibilityLabel(more ? tr("\(minutes) more minutes", "\(minutes) \(minutes == 1 ? "minuut" : "minuten") erbij") : tr("\(minutes) minute timer", "Timer van \(minutes) \(minutes == 1 ? "minuut" : "minuten")"))
                 }
             }
+            .slidesToATime(model)
             .padding(.horizontal, 22)
             HStack(spacing: 16) {
                 left.layoutPriority(1)
                 Spacer(minLength: 0)
                 right
             }
+            .givesWay(to: model.slide)
+            .overlay { SlideHint(model: model) }
             .font(.system(size: 12, weight: .medium))
             .dimmed(0.63)
             .lineLimit(1)

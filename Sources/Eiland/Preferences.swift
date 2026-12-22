@@ -45,6 +45,8 @@ final class Preferences {
     var takesLevels: Bool { didSet { defaults.set(takesLevels, forKey: "levelKeys") } }
     /// Nothing at all beside the notch while an app fills the screen.
     var hidesInFullScreen: Bool { didSet { defaults.set(hidesInFullScreen, forKey: "hidesInFullScreen") } }
+    /// A short card when another song starts.
+    var showsNewSongs: Bool { didSet { defaults.set(showsNewSongs, forKey: "newSongs") } }
     /// The screen that was chosen in the menu. nil: the one with the notch.
     var screen: String? { didSet { defaults.set(screen, forKey: "screen") } }
     /// The keys that open the island.
@@ -61,6 +63,7 @@ final class Preferences {
         makesRoom = !defaults.bool(forKey: "iconsStay")
         takesLevels = defaults.bool(forKey: "levelKeys")
         hidesInFullScreen = defaults.bool(forKey: "hidesInFullScreen")
+        showsNewSongs = defaults.bool(forKey: "newSongs")
         screen = defaults.string(forKey: "screen")
         shortcut = defaults.string(forKey: "shortcut").flatMap(Shortcut.init)
         keysAreOut = defaults.bool(forKey: "keysAreOut")
