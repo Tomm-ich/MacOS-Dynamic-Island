@@ -64,7 +64,7 @@ Would you rather have it as on iPhone, where a click goes straight to the app an
 
 **Open, the island lies over the menu bar.** Move the pointer away and the menu bar is free again.
 
-**Icons make room.** Icons close to the notch step aside while the island needs the space. On macOS 27 they wait behind the **«** button that macOS puts in the menu bar. Would you rather keep every icon in its place? Right-click the island and turn off **Icons Make Room**.
+**Icons make room.** Icons close to the notch step aside while the island needs the space. On macOS 27 they wait behind the **«** button that macOS puts in the menu bar. Would you rather keep every icon in its place? Right-click the island and turn off **Icons Make Room**. With a second screen that has its own menu bar, icons always stay where they are.
 
 **Menus make the island step back.** macOS does not tell where the menus of an app end, so in an app with many menus the island can cover the last one. Go to a menu right beside the island, and it steps back into the notch.
 
@@ -84,7 +84,7 @@ If you do not allow Eiland to control the player, you still see the title and ar
 
 ![A call beside the notch](images/call.png)
 
-During a call you see a green phone and how long it has been going on. Click it, and then the round button, to go back to the app. This works for FaceTime, calls through your iPhone, WhatsApp, Discord, Zoom, Teams and Slack.
+During a call you see the icon of the app and how long the call has been going on. Click it, and then the round button, to go back to the app. This works for FaceTime, calls through your iPhone, WhatsApp, Discord, Zoom, Teams and Slack.
 
 A recording in Voice Memos or QuickTime Player shows in red. QuickTime uses the microphone as soon as its recording window is open, so the time counts from there.
 
@@ -94,7 +94,7 @@ Eiland only sees which app uses the microphone and the speakers. It never listen
 
 ![A running timer](images/timer.png)
 
-Open the island and pick a time, or right-click and choose **New Timer** for more choices. From Terminal, any duration works: `eiland timer 12`.
+Open the island and pick a time, or right-click and choose **New Timer** for more choices. While a timer runs, that menu can also add a minute. From Terminal, any duration works: `eiland timer 12`.
 
 In a small circle you see the minutes that are left, and in the last minute the seconds.
 
@@ -214,7 +214,7 @@ The first counts down until 18:40. The second starts by itself at 20:45, also if
 When something important happens, let the island open for a moment:
 
 ```bash
-eiland update match --value 1-0 --text "Brobbey, 12th minute" --alert
+eiland update match --value 1-0 --text "Goal, 12th minute" --alert
 ```
 
 ![The same match with a goal](images/score-alert.png)

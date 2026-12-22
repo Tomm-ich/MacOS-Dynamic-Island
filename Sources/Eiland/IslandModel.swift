@@ -56,8 +56,13 @@ final class IslandModel {
     @ObservationIgnored var menuOpen = false
     /// Where the strip and its circles were when the island opened. The pointer may still be there, beside the open island.
     @ObservationIgnored var openedFrom: ClosedRange<CGFloat>?
+    /// The outline of the page before this one. The pointer that chose this page may stand outside a smaller one.
+    @ObservationIgnored var leftBehind: IslandGeometry?
     @ObservationIgnored private var staleTicks = 0
     @ObservationIgnored private var pressTask: Task<Void, Never>?
+    /// Not right after opening: the second half of a double click must not press a button that just got there.
+    private(set) var takesClicks = true
+    @ObservationIgnored private var clickTask: Task<Void, Never>?
     @ObservationIgnored private var hoverTask: Task<Void, Never>?
     @ObservationIgnored private var hapticTask: Task<Void, Never>?
     /// The self test runs without noise.
@@ -129,17 +134,19 @@ final class IslandModel {
     /// follow the pointer or a retreat, because then the icons would go back and forth.
     var iconNeed: IconNeed? {
         guard preferences.makesRoom else { return nil }
-        let notch = metrics.width / 2, unlocked = alert?.kind == .unlocked
-        if page != nil || (alert != nil && !unlocked) {
+        let notch = metrics.width / 2
+        // The lock stands on the left of the notch, and is no reason to move an icon.
+        if page != nil || (alert != nil && alert?.kind != .unlocked) {
             let side = restingGeometry.width / 2 + 4
             return IconNeed(right: side, left: metrics.floating ? side : -notch, coversButton: true)
         }
-        var sides: (leading: CGFloat, trailing: CGFloat) = unlocked ? (38, 38) : (0, 0)
-        if !unlocked, let primary = stack.primary { let its = compactSides(primary); sides = (its.leading, its.trailing) }
-        let right = StripLayout.wanted(trailing: sides.trailing, bubbles: unlocked ? 0 : stack.bubbles.count,
+        var sides: (leading: CGFloat, trailing: CGFloat) = (0, 0)
+        if let primary = stack.primary { let its = compactSides(primary); sides = (its.leading, its.trailing) }
+        let right = StripLayout.wanted(trailing: sides.trailing, bubbles: stack.bubbles.count,
                                        bubbleSize: IslandGeometry.bubbleSize(metrics), dot: showsPrivacyDot)
-        guard right > 0 else { return nil }
-        return IconNeed(right: notch + right, left: metrics.floating ? notch + max(sides.leading, sides.trailing) + 8 : -notch)
+        // A notch at rest needs nothing. A loose pill is always there.
+        guard right > 0 || metrics.floating else { return nil }
+        return IconNeed(right: notch + max(right, StripLayout.margin), left: metrics.floating ? notch + max(sides.leading, sides.trailing) + 8 : -notch)
     }
 
     var pages: [Page] { stack.visible.map(Page.activity) + [.home] }
@@ -205,14 +212,15 @@ final class IslandModel {
         return g.grown(leading: room, trailing: room, height: down)
     }
 
-    /// Text beside the notch, with a little air on both sides.
+    /// Text beside the notch: 12 points from the end, and a little air before the camera.
     static let labelFont = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
-    private func slot(_ text: String) -> CGFloat { max(side, min(100, textWidth(text, Self.labelFont) + 12)) }
+    private func slot(_ text: String) -> CGFloat { max(side, min(104, textWidth(text, Self.labelFont) + 16)) }
 
     /// Room for a picture beside the notch. Without a notch, what the pill is wider than the bare one, on both sides.
     var side: CGFloat {
         guard metrics.floating else { return 40 }
-        if case .compact = presentation, !stack.bubbles.isEmpty { return 30 }
+        // Not by `presentation`, because the icons must not notice it when the island makes way for a menu.
+        if page == nil, alert == nil, !stack.bubbles.isEmpty { return 30 }
         return 38
     }
 
@@ -243,6 +251,8 @@ final class IslandModel {
         case .activity(Self.timerID): size = floating ? PanelLayout.timerFloating : PanelLayout.timer
         case .activity(let id): size.height += tasks[id].map(TaskPage.extraHeight) ?? 0
         }
+        // The round buttons have to fit beside the notch, which is wider on some screens.
+        if !floating { size.width = max(size.width, metrics.width + 2 * PanelLayout.toolsWidth(tools.count + 1)) }
         return size
     }
 
@@ -466,7 +476,10 @@ final class IslandModel {
             }
             guard let id = taskID(command) else { return Reply(ok: false, error: tr("No name given", "Geen naam opgegeven")) }
             if let at = command.at, at > Date().timeIntervalSince1970 + 0.5 {
-                guard schedule.add(command) else { return Reply(ok: false, error: tr("There are already \(Schedule.limit) activities waiting to start", "Er staan al \(Schedule.limit) activiteiten klaar om te starten")) }
+                guard schedule.add(command) else {
+                    if schedule.commands.count < Schedule.limit { return Reply(ok: false, error: tr("Could not save this activity", "Kon deze activiteit niet opslaan")) }
+                    return Reply(ok: false, error: tr("There are already \(Schedule.limit) activities waiting to start", "Er staan al \(Schedule.limit) activiteiten klaar om te starten"))
+                }
                 planNext()
                 return Reply(ok: true, error: Self.remark(command))
             }
@@ -548,7 +561,8 @@ final class IslandModel {
 
     func startPlanned() {
         for command in schedule.due(Date()) where preferences.isOn(.tasks) {
-            guard let id = taskID(command), tasks[id] != nil || ownTasks.count < Self.maxTasks else { continue }
+            // Also when there are many already: it was promised.
+            guard let id = taskID(command) else { continue }
             begin(id, command, started: command.at.map(Date.init(timeIntervalSince1970:)) ?? Date())
         }
         planNext()
@@ -833,7 +847,16 @@ final class IslandModel {
             let circles = bubbles.indices.map(bubbleRect)
             openedFrom = min(g.minX, circles.map(\.minX).min() ?? 0)...max(g.maxX, circles.map(\.maxX).max() ?? 0)
         }
+        if page != nil, page != new { leftBehind = geometry }
         if page == nil, let alert { alerts.removeAll { $0.id == alert.id }; if alert.isTimer { alarm?.stop() } }
+        if page == nil {
+            takesClicks = false
+            clickTask?.cancel()
+            clickTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(0.35))
+                if !Task.isCancelled { self?.takesClicks = true }
+            }
+        }
         page = new
         haptic(.levelChange)
     }
@@ -841,6 +864,7 @@ final class IslandModel {
     func collapse() {
         collapseTask?.cancel()
         page = nil
+        leftBehind = nil
         if music.track != nil, !music.isPlaying { musicChanged() }
     }
 

@@ -12,9 +12,15 @@ public struct Schedule {
 
     public init(folder: URL) {
         file = folder.appendingPathComponent("scheduled.json")
-        if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode([Command].self, from: data) {
-            commands = Array(saved.filter { $0.verb == .start && $0.id != nil && $0.at != nil }.map { $0.sanitized() }.prefix(Self.limit))
+        if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode([Readable].self, from: data) {
+            commands = Array(saved.compactMap(\.command).filter { $0.verb == .start && $0.id != nil && $0.at != nil }.map { $0.sanitized() }.prefix(Self.limit))
         }
+    }
+
+    /// One plan that makes no sense, such as one of a later version, must not take the others along.
+    private struct Readable: Decodable {
+        var command: Command?
+        init(from decoder: Decoder) { command = try? Command(from: decoder) }
     }
 
     public var next: Date? { commands.first?.at.map(Date.init(timeIntervalSince1970:)) }

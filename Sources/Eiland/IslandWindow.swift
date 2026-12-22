@@ -65,7 +65,10 @@ final class IslandController: NSObject, NSMenuDelegate {
         menuBarRoom.screen = { Self.screen }
         menuBarRoom.isNeeded = { [weak model] in model.map { $0.presentation != .idle || $0.showsPrivacyDot } ?? false }
         menuBarRoom.onChange = { [weak model] in if model?.firstIcon != $0 { model?.firstIcon = $0 } }
-        menuBarRoom.need = { [weak model] in model?.iconNeed }
+        // On a second menu bar the same icons have room enough, and what pushes them aside would be a hole in between.
+        menuBarRoom.need = { [weak model] in
+            NSScreen.screensHaveSeparateSpaces && NSScreen.screens.count > 1 ? nil : model?.iconNeed
+        }
         menuRetreat.onChange = { [weak model] in model?.retreated = $0 }
         place()
         panel.orderFrontRegardless()
@@ -170,7 +173,15 @@ final class IslandController: NSObject, NSMenuDelegate {
 
     private var pointerIsOnIsland: Bool {
         let point = islandPoint, m = model.metrics, g = model.geometry
-        if g.contains(point) { model.openedFrom = nil; return true }
+        if g.contains(point) {
+            (model.openedFrom, model.leftBehind) = (nil, nil)
+            return true
+        }
+        // On a button of the page before this one: stay open until the pointer moves away.
+        if model.page != nil, let before = model.leftBehind {
+            if before.contains(point) { return true }
+            model.leftBehind = nil
+        }
         // Just opened by pressing a circle beside the island: give the pointer time to come to the open island.
         if model.page != nil, let from = model.openedFrom, from.contains(point.x), (-2...m.barHeight).contains(point.y) { return true }
         return model.bubble(at: point) != nil
@@ -233,6 +244,9 @@ final class IslandController: NSObject, NSMenuDelegate {
             })
         }
         menu.addItem(submenu(tr("New Timer", "Nieuwe timer"), timers))
+        if model.timer.isActive {
+            menu.addItem(ActionItem(tr("Add a Minute to the Timer", "Minuut bij de timer")) { [model] in model.timer.addMinute() })
+        }
         // For whoever has a mouse, and so cannot swipe.
         if let id = pointedActivity {
             let name = model.name(of: id)

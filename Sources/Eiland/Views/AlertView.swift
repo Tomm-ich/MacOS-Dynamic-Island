@@ -11,8 +11,9 @@ struct AlertView: View {
             panel(face)
         } else {
             HStack(spacing: 0) {
-                UnlockIcon().frame(width: geometry.leading)
-                Color.clear.frame(width: geometry.notchWidth + geometry.trailing)
+                // Without a notch and with little room there are no sides, only the lock.
+                UnlockIcon().frame(width: geometry.leading > 0 ? geometry.leading : geometry.width)
+                Spacer(minLength: 0)
             }
             .frame(width: geometry.width, height: model.metrics.height)
         }
@@ -47,7 +48,7 @@ struct AlertView: View {
 
     @ViewBuilder private var accessory: some View {
         switch alert.kind {
-        case .power(let reading): BatteryGlyph(reading: reading).scaleEffect(1.35).frame(width: 35)
+        case .power(let reading): BatteryGlyph(reading: reading).scaleEffect(1.35).frame(width: 35).padding(.trailing, 4)
         case .connected(_, _, _, let battery):
             ZStack {
                 if let battery {
@@ -71,7 +72,7 @@ struct AlertView: View {
                 if task.label != nil { TaskLabel(task: task) }
                 else if let progress = task.progress { Text("\(Int((progress * 100).rounded()))%").foregroundStyle(task.color) }
             }
-            .font(.system(size: 20, weight: .medium)).monospacedDigit().lineLimit(1).fixedSize().padding(.trailing, 4)
+            .font(.system(size: 20, weight: .medium)).monospacedDigit().lineLimit(1).fixedSize()
         case .timerDone(let total):
             HStack(spacing: 8) {
                 Button { model.timer.start(total) } label: {

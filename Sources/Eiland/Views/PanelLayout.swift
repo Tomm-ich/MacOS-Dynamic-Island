@@ -12,4 +12,5 @@ enum PanelLayout {
     static func rowTop(floating: Bool) -> CGFloat { floating ? 14 : 38 }
     /// Room for the round buttons beside the notch.
     static let toolSize: CGFloat = 24
+    static func toolsWidth(_ count: Int) -> CGFloat { CGFloat(count) * (toolSize + 2) - 2 + 10 }
 }

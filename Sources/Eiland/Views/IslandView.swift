@@ -30,7 +30,7 @@ struct IslandView: View {
             if m.floating, case .expanded = model.presentation {
                 Tools(model: model, openMenu: openMenu).offset(x: g.centerOffset, y: g.looseToolsRect.minY)
                     // Not before the island itself is down there.
-                    .transition(appear(after: 0.3))
+                    .transition(Swap.fade(after: 0.3))
             }
             ForEach(Array(model.bubbles.enumerated()), id: \.element) { index, id in
                 let r = model.bubbleRect(index)
@@ -65,16 +65,29 @@ struct IslandView: View {
         }
     }
 
-    /// The black circle slides out from under the island. What is on it comes a little later and goes a little
-    /// sooner, so that nothing is ever in view twice while it moves from the island to the circle or back.
+    /// The black circle slides out from under the island, and back under it.
     private struct Drop: Transition {
         var away: CGFloat
         /// A loose island opens a little lower than its strip, and must still cover the circle.
         var down: CGFloat
         func body(content: Content, phase: TransitionPhase) -> some View {
-            content.environment(\.showsContent, phase.isIdentity)
-                .scaleEffect(phase.isIdentity ? 1 : 0.7)
-                .offset(x: phase.isIdentity ? 0 : away, y: phase.isIdentity ? 0 : down)
+            content.modifier(Sliding(out: phase.isIdentity ? 1 : 0, away: away, down: down))
+        }
+
+        /// Black as long as it touches the island. What is on it shows only when it is as good as in its place, so
+        /// that nothing is ever cut in half, or in view twice while it moves from the island to the circle or back.
+        private struct Sliding: ViewModifier, Animatable {
+            var out: CGFloat
+            var away: CGFloat
+            var down: CGFloat
+            nonisolated var animatableData: CGFloat { get { out } set { out = newValue } }
+
+            func body(content: Content) -> some View {
+                content
+                    .overlay { Circle().fill(.black).opacity(1 - min(1, max(0, (out - 0.86) / 0.12))).allowsHitTesting(false) }
+                    .scaleEffect(0.7 + 0.3 * out)
+                    .offset(x: (1 - out) * away, y: (1 - out) * down)
+            }
         }
     }
 
@@ -85,14 +98,15 @@ struct IslandView: View {
     private func island(_ g: IslandGeometry) -> some View {
         let shape = IslandShape(top: g.topRadius, corner: g.bottomRadius, floating: g.floating)
         return ZStack(alignment: .top) {
-            content
+            // Under the pointer a loose island also grows upwards, and then its content stays where it was.
+            content.offset(y: model.restingGeometry.y - g.y)
             if !g.floating, case .expanded = model.presentation {
                 // In the strip beside the notch, on the right.
                 Tools(model: model, openMenu: openMenu)
                     .padding(.top, (model.metrics.height - PanelLayout.toolSize) / 2 + 1)
                     .padding(.trailing, 10)
                     .frame(width: model.restingGeometry.width, alignment: .trailing)
-                    .transition(appear(after: Swap.pause))
+                    .transition(Swap.fade())
             }
             if model.showsPrivacyDot { privacyDot(g) }
         }
@@ -102,26 +116,16 @@ struct IslandView: View {
             .clipShape(shape)
             // On the menu bar a shadow would only look like dirt between the icons, so only an open island has one.
             .background { shape.fill(.black).shadow(color: .black.opacity(g.isPanel ? 0.35 : 0), radius: g.isPanel ? 12 : 0, y: g.isPanel ? 8 : 0) }
-            .overlay { rim(shape, lifted: g.isPanel) }
             .overlay {
                 ContrastLine(shape: shape)
                     // Not along the top of the screen, and not around the notch itself.
                     .mask { Rectangle().padding(.horizontal, -20).padding(.top, g.floating ? 0 : 1) }
                     .opacity(g.floating || g.topRadius > 0 ? 1 : 0)
             }
-            .contentShape(Rectangle())
+            // Whoever pushes the pointer against the top of the screen means the loose island too.
+            .contentShape(Rectangle().inset(by: -g.y))
             .gesture(press(IslandModel.mainTarget, size: CGSize(width: g.width, height: g.height)))
             .offset(x: g.centerOffset, y: g.y)
-    }
-
-    /// A hint of light along the bottom, so the open island stands out on a dark desktop. The top has none: up there
-    /// only pure black disappears against the hardware.
-    private func rim(_ shape: IslandShape, lifted: Bool) -> some View {
-        shape.stroke(.white.opacity(0.1), lineWidth: 1).clipShape(shape)
-            .mask(LinearGradient(colors: [.clear, .black], startPoint: .center, endPoint: .bottom))
-            .opacity(lifted ? 1 : 0)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
     }
 
     /// In the strip it stands at the end, on the right if it fits there. On an open island it is out of the way of
@@ -131,7 +135,7 @@ struct IslandView: View {
         let size: CGFloat = g.isPanel ? 6 : 7
         let x: CGFloat = if g.isPanel { g.floating ? 0 : -g.notchWidth / 2 - 10 }
             else if g.floating { rest.width / 2 - (model.presentation == .idle ? 12.5 : 6.5) }
-            else { (model.strip.dot == .leading ? -1 : 1) * (rest.width / 2 - 1) }
+            else { (model.strip.dot == .leading ? -1 : 1) * (rest.width / 2 - 4.5) }
         return Circle().fill(camera ? .green : .orange)
             .frame(width: size, height: size)
             .offset(x: x, y: g.isPanel ? (g.floating ? 4 : (model.metrics.height - size) / 2) : (g.height - size) / 2)
@@ -144,20 +148,20 @@ struct IslandView: View {
         DragGesture(minimumDistance: 0)
             .onChanged { _ in model.pressBegan(target) }
             .onEnded { value in
-                model.pressEnded(target, inside: CGRect(origin: .zero, size: size).insetBy(dx: -4, dy: -4).contains(value.location))
+                model.pressEnded(target, inside: CGRect(origin: .zero, size: size).insetBy(dx: -4, dy: -8).contains(value.location))
             }
     }
 
     /// The old content is gone before the new one comes in: never two things on top of each other.
-    private var swap: AnyTransition {
+    private var swap: AnyTransition { swap(out: Swap.out) }
+    /// Sooner gone, because the island gets smaller and would cut it off.
+    private var closing: AnyTransition { swap(out: 0.045) }
+
+    private func swap(out: Double) -> AnyTransition {
         reduceMotion ? .opacity : .asymmetric(
             insertion: AnyTransition(.blurReplace).combined(with: .scale(scale: 0.92, anchor: .top))
                 .animation(.easeOut(duration: 0.24).delay(Swap.pause)),
-            removal: .opacity.animation(.easeOut(duration: Swap.out)))
-    }
-
-    private func appear(after delay: Double) -> AnyTransition {
-        .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.24).delay(delay)), removal: .opacity.animation(.easeOut(duration: Swap.out)))
+            removal: .opacity.animation(.easeOut(duration: out)))
     }
 
     @ViewBuilder private var content: some View {
@@ -175,11 +179,12 @@ struct IslandView: View {
                 .id(id + (strip.minimal ? " minimal" : waves ? " waves" : "")).transition(swap)
         case .alert:
             if let alert = model.alert {
-                AlertView(model: model, alert: alert, geometry: g).padding(.top, top).id(alert.id).transition(swap)
+                AlertView(model: model, alert: alert, geometry: g).padding(.top, top).id(alert.id).transition(closing)
             }
         case .expanded(let page):
             ExpandedView(model: model, page: page, geometry: g, swap: swap)
-                .padding(.top, top).id("expanded").transition(swap)
+                .allowsHitTesting(model.takesClicks)
+                .padding(.top, top).id("expanded").transition(closing)
         }
     }
 }
@@ -189,14 +194,9 @@ enum Swap {
     static let out = 0.08
     /// Until the old one is really gone.
     static let pause = 0.11
-}
 
-private struct ShowsContent: EnvironmentKey { static let defaultValue = true }
-extension EnvironmentValues {
-    /// False while a loose circle is on its way in or out.
-    var showsContent: Bool {
-        get { self[ShowsContent.self] }
-        set { self[ShowsContent.self] = newValue }
+    static func fade(after delay: Double = pause) -> AnyTransition {
+        .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.24).delay(delay)), removal: .opacity.animation(.easeOut(duration: out)))
     }
 }
 
@@ -254,8 +254,8 @@ struct CompactView: View {
             } else {
                 leading.frame(width: picture).padding(.leading, 10)
                 Spacer(minLength: 0)
-                // Words stand in the middle of their side, a picture has its own distance from the end.
-                if !minimal, hasWords { trailing.frame(width: geometry.trailing) } else if !minimal { trailing.padding(.trailing, 12) }
+                // Words get smaller before they come under the notch.
+                if !minimal { trailing.frame(maxWidth: geometry.trailing - 14, alignment: .trailing).padding(.trailing, 12) }
             }
         }
         .frame(width: geometry.width, height: model.metrics.height)
@@ -291,7 +291,7 @@ struct CompactView: View {
         let ring = minimal && task.label == nil
         return ZStack {
             if ring { TaskRing(task: task, size: picture) }
-            Image(systemName: task.symbol).font(.system(size: ring ? 9 : 13, weight: ring ? .bold : .semibold))
+            Symbol(name: task.symbol, size: ring ? 9 : 13, weight: ring ? .bold : .semibold, widest: ring ? picture * 0.6 : 18)
                 .foregroundStyle(task.color)
         }
     }
@@ -312,7 +312,7 @@ struct CompactView: View {
     }
 
     private func words(@ViewBuilder _ text: () -> some View) -> some View {
-        text().font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, geometry.floating && !minimal ? 0 : 4)
+        text().font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, minimal ? 4 : 0)
     }
 }
 
@@ -362,15 +362,12 @@ struct BubbleView: View {
     var model: IslandModel
     var id: String
     var size: CGFloat
-    @Environment(\.showsContent) private var showsContent
 
     var body: some View {
         ZStack {
             Circle().fill(.black)
             ContrastLine(shape: Circle())
             content
-                .opacity(showsContent ? 1 : 0)
-                .animation(showsContent ? .easeOut(duration: 0.24).delay(Swap.pause) : .easeOut(duration: Swap.out), value: showsContent)
         }
         .frame(width: size, height: size)
         .scaleEffect(model.pressed == id ? 0.92 : 1)
@@ -387,10 +384,11 @@ struct BubbleView: View {
     private func countdown(_ color: Color, paused: Bool, left: @escaping (Date) -> TimeInterval, fraction: @escaping (Date) -> Double) -> some View {
         TimelineView(.periodic(from: Date(timeIntervalSinceNow: left(.now).truncatingRemainder(dividingBy: 1) - 1 + 0.01), by: paused ? 3600 : 1)) { context in
             ZStack {
-                Ring(fraction: fraction(context.date), color: color, size: size - 6, lineWidth: 2.4)
+                Ring(fraction: fraction(context.date), color: color, size: size - 6, lineWidth: size > 24 ? 2.4 : 2)
                 if paused {
                     Image(systemName: "pause.fill").font(.system(size: size / 3, weight: .bold)).foregroundStyle(color)
-                } else {
+                } else if size > 20 {
+                    // In the low menu bar of an older Mac there is only room for the ring.
                     small(shortCountdown(left(context.date)), color)
                 }
             }
@@ -398,7 +396,7 @@ struct BubbleView: View {
     }
 
     private func small(_ text: String, _ color: Color) -> some View {
-        Text(text).font(.system(size: text.count > 2 ? size * 0.33 : size * 0.41, weight: .bold)).monospacedDigit()
+        Text(text).font(.system(size: size * (text.count > 2 ? 0.33 : text.count == 2 ? 0.36 : 0.41), weight: .bold)).monospacedDigit()
             .foregroundStyle(color).lineLimit(1).fixedSize()
     }
 

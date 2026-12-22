@@ -69,8 +69,9 @@ final class IconSpacer {
     var end: End? { item.flatMap(Self.end) }
 
     static func end(of item: NSStatusItem) -> End? {
-        // At first it stands in the left corner of the screen, until macOS gives it its place.
-        guard let window = item.button?.window, let screen = window.screen, window.frame.maxX > screen.frame.midX else { return nil }
+        // At first it stands in the left corner of the screen, without a height, until macOS gives it its place.
+        guard let window = item.button?.window, let screen = window.screen,
+              window.frame.height > 0, window.frame.minX > screen.frame.minX else { return nil }
         return (screen.frame.maxX - window.frame.maxX, screen, window.occlusionState.contains(.visible))
     }
 
