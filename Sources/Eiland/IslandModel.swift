@@ -66,6 +66,8 @@ final class IslandModel {
     @ObservationIgnored private var clickTask: Task<Void, Never>?
     @ObservationIgnored private var hoverTask: Task<Void, Never>?
     @ObservationIgnored private var hapticTask: Task<Void, Never>?
+    /// For the self test, which checks that nothing important ends up there.
+    var looksBehindCamera = false
     /// The self test runs without noise.
     @ObservationIgnored var muted = false
     @ObservationIgnored private var collapseTask: Task<Void, Never>?

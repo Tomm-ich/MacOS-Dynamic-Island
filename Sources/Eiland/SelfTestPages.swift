@@ -8,6 +8,9 @@ extension SelfTest {
     func pages() async {
         let long = "An unreasonably long title that goes on and on, far past the edge of any island"
         let hour = 3600.0, now = Date().timeIntervalSince1970
+        // Otherwise black would hide what this part looks for.
+        model.looksBehindCamera = true
+        defer { model.looksBehindCamera = false }
         model.alert.map { model.dismiss($0.id) }
         model.power.start()
         model.audio.start()

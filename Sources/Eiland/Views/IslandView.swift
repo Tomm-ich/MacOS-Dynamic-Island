@@ -109,6 +109,10 @@ struct IslandView: View {
                     .transition(Swap.fade())
             }
             if model.showsPrivacyDot { privacyDot(g) }
+            // Nothing shows where the camera is, not even while something passes or fades in beside it.
+            if !g.floating, !model.looksBehindCamera {
+                Rectangle().fill(.black).frame(width: g.notchWidth, height: model.metrics.height).offset(x: -g.centerOffset).allowsHitTesting(false)
+            }
         }
             .frame(width: g.width, height: g.height, alignment: .top)
             // One mask for the whole content. Without the group SwiftUI masks every layer apart and loses some.
@@ -135,7 +139,9 @@ struct IslandView: View {
         let size: CGFloat = g.isPanel ? 6 : 7
         let x: CGFloat = if g.isPanel { g.floating ? 0 : -g.notchWidth / 2 - 10 }
             else if g.floating { rest.width / 2 - (model.presentation == .idle ? 12.5 : 6.5) }
-            else { (model.strip.dot == .leading ? -1 : 1) * (rest.width / 2 - 4.5) }
+            // Beside the bare notch it stands in the middle of its own room, or the camera would cover part of it.
+            else if model.strip.dot == .leading { -rest.width / 2 + (rest.leading > 0 ? 4.5 : 0) }
+            else { rest.width / 2 - (rest.trailing > 0 ? 4.5 : 0) }
         return Circle().fill(camera ? .green : .orange)
             .frame(width: size, height: size)
             .offset(x: x, y: g.isPanel ? (g.floating ? 4 : (model.metrics.height - size) / 2) : (g.height - size) / 2)
