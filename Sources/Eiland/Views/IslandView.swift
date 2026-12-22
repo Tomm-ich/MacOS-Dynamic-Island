@@ -18,7 +18,7 @@ struct IslandView: View {
     private var spring: Animation {
         if reduceMotion { return .easeOut(duration: 0.15) }
         return switch model.presentation {
-        case .expanded, .alert: .spring(response: 0.42, dampingFraction: 0.76)
+        case .expanded, .alert, .drop: .spring(response: 0.42, dampingFraction: 0.76)
         default: .spring(response: 0.34, dampingFraction: 0.88)
         }
     }
@@ -191,6 +191,10 @@ struct IslandView: View {
         case .alert:
             if let alert = model.alert {
                 AlertView(model: model, alert: alert, geometry: g).padding(.top, top).id(alert.id).transition(closing)
+            }
+        case .drop:
+            if let offer = model.offer {
+                FileDropPage(offer: offer, floating: g.floating).frame(width: g.width, height: g.height).padding(.top, top).id("drop").transition(closing)
             }
         case .expanded(let page):
             ExpandedView(model: model, page: page, geometry: g, swap: swap)

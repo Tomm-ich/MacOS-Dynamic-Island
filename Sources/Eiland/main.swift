@@ -84,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         model.levels.stop()
+        model.files.quit()
         server?.stop()
     }
 }

@@ -6,12 +6,13 @@ import SwiftUI
 @MainActor @Observable
 final class IslandModel {
     enum Page: Hashable { case activity(String), home, duplicate(Duplicate) }
-    enum Presentation: Equatable { case idle, compact(String), alert(UUID), expanded(Page) }
+    enum Presentation: Equatable { case idle, compact(String), alert(UUID), expanded(Page), drop }
 
     static let musicID = "music"
     static let timerID = "timer"
     static let downloadsID = "downloads"
     static let callID = "call"
+    static let filesID = "files"
     static let maxTasks = 10
 
     var metrics = NotchMetrics(width: 185, height: 32, floating: false)
@@ -25,6 +26,8 @@ final class IslandModel {
     private(set) var alerts: [IslandAlert] = []
     private(set) var page: Page? { didSet { if page != oldValue { pageChanged() } } }
     private(set) var hovering = false
+    /// Files that are being dragged hang above the island.
+    private(set) var offer: FileOffer?
     private(set) var pressed: String?
 
     let preferences = Preferences()
@@ -33,6 +36,7 @@ final class IslandModel {
     let power = PowerMonitor()
     let audio = AudioMonitor()
     let downloads = DownloadMonitor()
+    let files = FileWork()
     let privacy = PrivacyMonitor()
     let network = NetworkMonitor()
     let accessories = AccessoryMonitor()
@@ -103,6 +107,7 @@ final class IslandModel {
     var ringing: IslandAlert? { alerts.first(where: \.isTimer) }
 
     var presentation: Presentation {
+        if offer != nil { return .drop }
         if let page { return .expanded(page) }
         if let alert { return .alert(alert.id) }
         if let primary = stack.primary, !retreated { return .compact(primary) }
@@ -200,6 +205,7 @@ final class IslandModel {
         case .idle: return .idle(metrics)
         case .compact: return stripGeometry
         case .alert: return alertGeometry
+        case .drop: return dropGeometry
         case .expanded(let page):
             let size = pageSize(page)
             return .panel(metrics, width: size.width, height: size.height)
@@ -242,7 +248,7 @@ final class IslandModel {
                 g.trailing += StripLayout.dotWidth / 2
             }
         }
-        guard page == nil, hovering else { return g }
+        guard page == nil, offer == nil, hovering else { return g }
         if !metrics.floating { g.topRadius = max(6, g.topRadius) }
         let (side, down): (CGFloat, CGFloat) = pressed == Self.mainTarget ? (2, 1) : (5, 4)
         // Grows only as far as there is room before the icons, and equally on both sides, so it does not seem to move.
@@ -317,6 +323,9 @@ final class IslandModel {
         }
         downloads.onChange = { [weak self] in self?.downloadsChanged($0) }
         downloads.onFinish = { [weak self] name, file in self?.downloaded(name, file) }
+        files.onChange = { [weak self] in self?.filesChanged($0) }
+        files.onDone = { [weak self] in self?.filesDone($0) }
+        files.onAsk = { [weak self] in self?.showWork(open: false) }
         audio.onConnected = { [weak self] name, symbol, airPlay in self?.connected(name, symbol, airPlay: airPlay) }
         audio.onMute = { [weak self] in self?.show(.status($0 ? .muted : .unmuted), feature: .sound) }
         accessories.onConnected = { [weak self] name, symbol in self?.connected(name, symbol, airPlay: false) }
@@ -584,6 +593,90 @@ final class IslandModel {
         if file == DownloadMonitor.folder { NSWorkspace.shared.open(file) } else { NSWorkspace.shared.activateFileViewerSelecting([file]) }
     }
 
+    // MARK: Files that are dropped
+
+    /// Not over a menu, or over the button that stops a ringing timer.
+    var takesFiles: Bool { preferences.isOn(.files) && !menuOpen && !locked && ringing == nil && offer?.isDropped != true }
+
+    var dropGeometry: IslandGeometry {
+        let size = metrics.floating ? PanelLayout.dropFloating : PanelLayout.drop
+        return .panel(metrics, width: max(size.width, metrics.width + 80), height: size.height)
+    }
+
+    func offer(_ actions: [FileAction]) -> Bool {
+        guard takesFiles, !actions.isEmpty else { return false }
+        guard offer == nil else { return true }
+        hoverTask?.cancel()
+        releasePress()
+        offer = FileOffer(actions: actions)
+        page = nil
+        alertTask?.cancel()
+        haptic(.levelChange)
+        let names = actions.map(\.title).joined(separator: ", ")
+        AccessibilityNotification.Announcement(tr("Drop here: ", "Laat hier los: ") + names).post()
+        return true
+    }
+
+    func light(_ target: Int?) {
+        guard offer?.isDropped == false, offer?.lit != target else { return }
+        offer?.lit = target
+        if target != nil { haptic(.alignment) }
+    }
+
+    func withdrawOffer() {
+        guard offer?.isDropped == false else { return }
+        offer = nil
+        runAlerts()
+    }
+
+    func drop(_ dropped: [URL]) -> Bool {
+        guard let action = offer?.action, !dropped.isEmpty else { withdrawOffer(); return false }
+        guard action != .airDrop else {
+            withdrawOffer()
+            // Not before the other app has heard that the files arrived.
+            Task { [weak self] in
+                guard let self, !self.files.share(dropped) else { return }
+                self.show(.files(FileReport(action: .airDrop, results: [.init(name: "AirDrop", bytes: 0, outcome: .failed(.noAirDrop))])))
+            }
+            return true
+        }
+        offer?.isDropped = true
+        files.start(dropped, action)
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.5))
+            if let self, self.offer?.isDropped == true { self.showWork(open: self.hovering) }
+        }
+        return true
+    }
+
+    /// It takes a while, so it becomes an activity.
+    private func showWork(open: Bool) {
+        // The pointer stands on the target, which may be lower than the page of the activity.
+        let before = geometry
+        offer = nil
+        filesChanged(files.summary)
+        guard open, stack.contains(Self.filesID) else { page = nil; return runAlerts() }
+        leftBehind = before
+        expand(.activity(Self.filesID))
+    }
+
+    private func filesChanged(_ now: FileWork.Summary?) {
+        guard let now else {
+            // Called off in the panel that asks where to save.
+            if offer?.isDropped == true { offer = nil; runAlerts() }
+            return remove(Self.filesID)
+        }
+        guard offer?.isDropped != true || stack.contains(Self.filesID) else { return }
+        tasks[Self.filesID] = TaskInfo(now, started: tasks[Self.filesID]?.started ?? Date())
+        stack.add(Self.filesID)
+    }
+
+    private func filesDone(_ report: FileReport) {
+        if offer?.isDropped == true { offer = nil }
+        show(.files(report), feature: .files)
+        runAlerts()
+    }
+
     func remove(_ id: String) {
         if id.hasPrefix("task:") { running.remove(String(id.dropFirst(5))) }
         stack.remove(id)
@@ -627,6 +720,7 @@ final class IslandModel {
         case .calls: privacy.look(); heard(sound)
         case .privacy: privacy.look()
         case .downloads: if preferences.isOn(.downloads) { downloads.start() } else { downloads.stop() }
+        case .files where !preferences.isOn(.files): files.cancel()
         default: break
         }
     }
@@ -830,6 +924,7 @@ final class IslandModel {
     func end(_ id: String) {
         guard tasks[id]?.attached == false else { return }
         haptic(.levelChange)
+        if id == Self.filesID { return files.cancel() }
         remove(id)
     }
 
@@ -995,7 +1090,7 @@ final class IslandModel {
 
     private func runAlerts() {
         alertTask?.cancel()
-        guard page == nil, !locked else { return }
+        guard page == nil, offer == nil, !locked else { return }
         alerts.removeAll(where: \.isStale)
         guard var alert else { return }
         // It rang behind the lock screen.
@@ -1123,6 +1218,7 @@ final class IslandModel {
         // Nothing to go to, so show the activity itself.
         case .taskNews(let task) where task.source == nil && stack.contains(task.id): return expand(.activity(task.id))
         case .taskDone(let task, _, _), .taskNews(let task): task.source.map(openApp)
+        case .files(let report) where !report.made.isEmpty: files.reveal(report.made)
         default: break
         }
         if case .downloaded(_, let file?) = alert.kind { reveal(file) }
@@ -1247,6 +1343,7 @@ final class IslandModel {
         case .linkFailed(let why): tr("This link does not work", "Deze link werkt niet") + ". " + why
         case .downloaded(let name?, _): tr("\(name) downloaded", "\(name) gedownload")
         case .downloaded: tr("Your download is done", "Je download is klaar")
+        case .files(let report): report.title + ", " + report.detail
         case .duplicate(let duplicate): duplicate.question
         case .level: ""
         case .solved(let duplicate): duplicate.name + ": " + tr("only in the island now", "nu alleen in het eiland")

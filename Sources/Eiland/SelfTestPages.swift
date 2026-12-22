@@ -128,6 +128,7 @@ extension SelfTest {
         _ = command(.stop, "match")
         await news("update-long") { _ = command(.start, "match") { $0.title = long; $0.detail = long; $0.symbol = "soccerball"; $0.color = "red"; $0.value = "3-1"; $0.alert = true } }
         _ = command(.stop, "match")
+        await droppedFiles()
     }
 
     private func song(_ title: String, _ artist: String, _ duration: Double, at position: Double = 56, playing: Bool, cover: Bool = true, denied: Bool = false) {
@@ -140,7 +141,7 @@ extension SelfTest {
     }
 
     /// Saves the picture and looks for anything that is where nothing should be.
-    private func look(_ name: String) async {
+    func look(_ name: String) async {
         await wait(0.8)
         let g = model.geometry, m = model.metrics
         guard g.isPanel, let shot = shot() else { return check(false, "\(name) is open") }

@@ -275,8 +275,8 @@ struct TaskPage: View {
                 Image(systemName: "xmark").font(.system(size: 18, weight: .medium)).foregroundStyle(.white)
             }
             .buttonStyle(RoundButton(background: Color(white: 0.23), size: 46))
-            .help(tr("End", "Beëindig"))
-            .accessibilityLabel(tr("End \(task.title)", "Beëindig \(task.title)"))
+            .help(task.id == IslandModel.filesID ? tr("Cancel", "Annuleer") : tr("End", "Beëindig"))
+            .accessibilityLabel(task.id == IslandModel.filesID ? tr("Cancel \(task.title)", "Annuleer \(task.title)") : tr("End \(task.title)", "Beëindig \(task.title)"))
         }
     }
 

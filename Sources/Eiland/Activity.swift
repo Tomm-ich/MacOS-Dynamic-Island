@@ -92,6 +92,7 @@ struct IslandAlert: Equatable, Identifiable {
         case taskDone(TaskInfo, success: Bool, elapsed: TimeInterval)
         case taskNews(TaskInfo)
         case downloaded(name: String?, file: URL?)
+        case files(FileReport)
         /// macOS shows this too. A click tells how to change that.
         case duplicate(Duplicate)
         case solved(Duplicate)
@@ -119,7 +120,7 @@ struct IslandAlert: Equatable, Identifiable {
     /// Something happened that you would want to know when you come back.
     var waitsForYou: Bool {
         switch kind {
-        case .timerMissed, .taskDone, .taskNews, .downloaded, .lowBattery: true
+        case .timerMissed, .taskDone, .taskNews, .downloaded, .files, .lowBattery: true
         default: false
         }
     }
@@ -133,7 +134,7 @@ struct IslandAlert: Equatable, Identifiable {
         case .connected, .solved: 3.5
         case .duplicate: 8
         case .level: 1.4
-        case .lowBattery, .taskDone, .taskNews, .downloaded, .linkFailed: 5
+        case .lowBattery, .taskDone, .taskNews, .downloaded, .files, .linkFailed: 5
         // Long enough to decide about the next round.
         case .timerMissed(_, _, let kind): kind == .plain ? 8 : 20
         case .timerDone: 60
@@ -228,6 +229,7 @@ extension IslandAlert {
         case .downloaded(let name, _):
             return AlertFace(symbol: "arrow.down.circle.fill", color: .blue, title: name ?? tr("Your download", "Je download"),
                              detail: tr("Downloaded", "Gedownload"), state: AlertFace.good)
+        case .files(let report): return report.face
         case .duplicate(let duplicate):
             return AlertFace(symbol: duplicate.symbol, title: duplicate.question, detail: tr("Click to see how to change that", "Klik om dat aan te passen"))
         case .solved(let duplicate):
