@@ -957,6 +957,7 @@ final class IslandModel {
 #if DEBUG
 extension IslandModel {
     /// For the self test, which does not have the patience for a long call.
+    func pretendWelcome() { show(.welcome) }
     func pretend(_ id: String, lasts seconds: Double) { tasks[id]?.started = Date(timeIntervalSinceNow: -seconds) }
 }
 #endif
