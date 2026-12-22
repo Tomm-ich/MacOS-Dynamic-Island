@@ -329,7 +329,7 @@ export class Island {
 
   render() {
     if (this.page !== 'drop') this.file = null;
-    const key = this.alert ? `alert ${this.alert.key}` : this.page ? `page ${this.page}` : this.order.length ? `row ${this.order[0]}` : 'idle';
+    const key = this.alert ? `alert ${this.alert.key}` : this.page ? `page ${this.page} ${this.file?.title ?? ''}` : this.order.length ? `row ${this.order[0]}` : 'idle';
     const g = this.geometry(), quick = !this.springs || still.matches;
     let fresh = false;
     this.host.classList.toggle('floating', !!(this.metrics.floating || this.metrics.below));

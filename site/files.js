@@ -82,7 +82,7 @@ export function files(field, island) {
   function lift(file) {
     const art = file.element.querySelector('.art'), ghost = art.cloneNode(true), box = art.getBoundingClientRect(), { x, y } = centre(art);
     ghost.classList.add('ghost');
-    Object.assign(ghost.style, { width: `${box.width}px`, height: `${box.height}px` });
+    ghost.style.setProperty('--art', `${box.width}px`);
     document.body.append(ghost);
     ghosts.add(ghost);
     set(ghost, x, y, 1);
@@ -103,7 +103,7 @@ export function files(field, island) {
     set(what.ghost, x, y);
     const base = field.getBoundingClientRect(), u = island.u, open = island.page === 'drop', middle = base.x + base.width / 2;
     const inside = Math.abs(x - middle) < (open ? 200 : 170) * u && y > base.y - 40 && y < base.y + 18 + (open ? 165 : 95) * u;
-    if (inside && !open) { island.touched = true; island.offer(what.file); }
+    if (inside && !(open && island.file.title === what.file.title)) { island.touched = true; island.offer(what.file); }
     if (!inside && open) island.close();
     what.over = null;
     let best = Infinity;

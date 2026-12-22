@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://tomm-ich.github.io/MacOS-Dynamic-Island/sitemap.xml
