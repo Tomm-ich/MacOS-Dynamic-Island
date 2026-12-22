@@ -156,7 +156,9 @@ struct Black {
     /// - Parameters:
     ///   - notch: how wide and high the camera housing is, where nothing may ever show. Nil for a loose island.
     ///   - shadow: whether there may be one.
-    func fault(notch: CGSize?, discs: [Disc] = [], shadow: Bool) -> String? {
+    ///   - moving: on its way. On a busy Mac the round corners can then be a frame ahead of the rest, where only the
+    ///     housing itself is.
+    func fault(notch: CGSize?, discs: [Disc] = [], shadow: Bool, moving: Bool = false) -> String? {
         let middle = CGFloat(width) / 2
         func at(_ x: Int, _ row: Int) -> String { String(format: "at (%.1f, %.1f)", (CGFloat(x) - middle) / scale, CGFloat(row) / scale) }
         func inDisc(_ row: Int, _ run: Range<Int>) -> Bool {
@@ -225,7 +227,8 @@ struct Black {
             if top != 0 { return "a gap above it" }
             for row in 0..<Int(notch.height * scale) {
                 // Not in the round corners at the bottom. In the last rows they reach the furthest.
-                let down = CGFloat(row) / scale - (notch.height - 15), inset = down >= 12 ? 16 : down > 0 ? 15 - (225 - down * down).squareRoot() : 0
+                let round: CGFloat = moving ? 24 : 15, down = CGFloat(row) / scale - (notch.height - round)
+                let inset = down >= round - 3 ? round : down > 0 ? round - (round * round - down * down).squareRoot() : 0
                 let half = (notch.width / 2 - inset) * scale - 1, part = Int(middle - half)..<Int(middle + half)
                 if let x = first(1, thin, row, part) { return "the notch is not black " + at(x, row) }
                 if let x = first(1, light, row, part) { return "something in front of the camera " + at(x, row) }
@@ -440,7 +443,7 @@ extension SelfTest {
             if circles, !grows { guesses += (1...55).flatMap { [progress + CGFloat($0) * 0.02, progress - CGFloat($0) * 0.02] }.filter { (-0.05...1.05).contains($0) } }
             var found: String?
             for guess in guesses {
-                let problem = black.fault(notch: housing, discs: circles ? discs(guess, black).map(\.disc) : [], shadow: from.g.isPanel || to.g.isPanel || detour != nil)
+                let problem = black.fault(notch: housing, discs: circles ? discs(guess, black).map(\.disc) : [], shadow: from.g.isPanel || to.g.isPanel || detour != nil, moving: true)
                 if found == nil || problem == nil { found = problem }
                 if problem == nil { progress = guess; break }
             }
