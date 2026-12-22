@@ -31,7 +31,6 @@ struct ExpandedView: View {
                 Group {
                 switch page {
                 case .home: HomePage(model: model)
-                case .notes: NotesPage(model: model, store: model.notes)
                 case .activity(IslandModel.musicID): MusicPage(music: model.music) { model.openFromPage(IslandModel.musicID) }
                 case .activity(IslandModel.timerID): TimerPage(timer: model.timer)
                 case .activity(let id):
@@ -78,7 +77,6 @@ struct ExpandedView: View {
     private func symbol(_ tab: IslandModel.Page) -> String {
         switch tab {
         case .home: "house.fill"
-        case .notes: "note.text"
         case .activity(IslandModel.musicID): "music.note"
         case .activity(IslandModel.timerID): "timer"
         case .activity(let id): model.tasks[id]?.symbol ?? "terminal.fill"
@@ -88,7 +86,6 @@ struct ExpandedView: View {
     private func label(_ tab: IslandModel.Page) -> String {
         switch tab {
         case .home: tr("Overview", "Overzicht")
-        case .notes: tr("Notepad", "Kladblok")
         case .activity(let id): model.name(of: id)
         }
     }

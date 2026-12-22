@@ -10,7 +10,6 @@ eiland: put your own Live Activity in the island.
   eiland stop <name> [--done | --failed]
   eiland timer <duration>             for example 25 (minutes), 90s, 5:00 or 1h15
   eiland timer stop
-  eiland note <text>                  add to your notepad; also: pbpaste | eiland note
   eiland demo
 
 Options:
@@ -34,7 +33,6 @@ eiland: zet je eigen Live Activity in het eiland.
   eiland stop <naam> [--klaar | --mislukt]
   eiland timer <duur>                 bijvoorbeeld 25 (minuten), 90s, 5:00 of 1u15
   eiland timer stop
-  eiland noteer <tekst>               zet iets op je kladblok; ook: pbpaste | eiland noteer
   eiland demo
 
 Opties:
@@ -231,16 +229,6 @@ case "timer":
     }
     var command = Command(.timer)
     command.seconds = seconds
-    deliver(command)
-case "note", "noteer":
-    var text = rest.joined(separator: " ")
-    if rest.isEmpty {
-        if isatty(STDIN_FILENO) == 1 { fail(tr("usage: eiland note <text>, or pipe text into it", "gebruik: eiland noteer <tekst>, of stuur tekst door met een |")) }
-        text = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
-    }
-    guard text.count <= Command.maxText else { fail(tr("too long: the notepad takes \(Command.maxText) characters at a time", "te lang: het kladblok neemt \(Command.maxText) tekens per keer")) }
-    var command = Command(.note)
-    command.text = text
     deliver(command)
 case "demo":
     deliver(Command(.demo))

@@ -7,7 +7,7 @@ struct AlertView: View {
     var geometry: IslandGeometry
 
     var body: some View {
-        if let face = alert.face(notes: model.notes) {
+        if let face = alert.face {
             panel(face)
         } else {
             switch alert.kind {
@@ -86,12 +86,6 @@ struct AlertView: View {
                 else if let progress = task.progress { Text("\(Int((progress * 100).rounded()))%").foregroundStyle(task.color) }
             }
             .font(.system(size: 20, weight: .medium)).monospacedDigit().lineLimit(1).fixedSize()
-        case .noteAdded(let note):
-            if let image = model.notes.image(for: note) {
-                Image(nsImage: image).resizable().aspectRatio(contentMode: note.kind == .image ? .fill : .fit)
-                    .frame(width: 36, height: 36)
-                    .clipShape(RoundedRectangle(cornerRadius: note.kind == .image ? 8 : 0, style: .continuous))
-            }
         case .timerDone(let total):
             HStack(spacing: 8) {
                 Button { model.timer.start(total) } label: {

@@ -13,6 +13,8 @@ final class SelfTest {
         guard let i = arguments.firstIndex(of: "--selftest"), i + 1 < arguments.count else { return nil }
         return URL(fileURLWithPath: arguments[i + 1])
     }
+    /// Where the app itself keeps things during a test.
+    static var ownFolder: URL? { folder?.appendingPathComponent("eiland-\(getpid())", isDirectory: true) }
 
     let model: IslandModel
     let controller: IslandController
@@ -20,9 +22,11 @@ final class SelfTest {
     var at = CGPoint(x: -400, y: 250)
     var down = false
     var failures = 0
-    /// The parts do not depend on each other, so `--selftest <folder> 1` to `4` can run side by side. Only part 1
-    /// opens a menu, and macOS shows one menu at a time, so do not run that part twice at once.
-    /// 5 only makes pictures of the notepad, 6 is about the menu bar icons and downloads, 7 and 8 about what 2.2 added.
+    /// The parts do not depend on each other, so `--selftest <folder> 1`, `2` and so on can run side by side. Only
+    /// part 1 opens a menu, and macOS shows one menu at a time, so do not run that part twice at once.
+    /// 6 is about the menu bar icons and downloads, 7 and 8 about what 2.2 added. 4 and 5 were about the notepad.
+    static let parts = [1, 2, 3, 6, 7, 8]
+    /// Without a number they all run, one after another.
     let part = CommandLine.arguments.compactMap(Int.init).first
     var count = 0
 
@@ -33,6 +37,11 @@ final class SelfTest {
     }
 
     func run() {
+        if let part, !Self.parts.contains(part) {
+            let why = part == 4 || part == 5 ? "Part \(part) tested the notepad, which Eiland no longer has." : "There is no part \(part)."
+            print("\(why) Choose from \(Self.parts.map(String.init).joined(separator: ", ")), or give no number for all of them.")
+            exit(2)
+        }
         controller.pointer = { self.screenPoint(self.at) }
         controller.mouseIsDown = { self.down }
         controller.ignoresOthers = true
@@ -50,8 +59,6 @@ final class SelfTest {
             if part == nil || part == 1 { await alertsAndPointer() }
             if part == nil || part == 2 { await activities() }
             if part == nil || part == 3 { await tasksAndTimer() }
-            if part == nil || part == 4 { await notepad() }
-            if part == 5 { await notepadPictures() }
             if part == nil || part == 6 { outline(); await besideTheIcons() }
             if part == nil || part == 7 { await inTheRoomOfARealMac(); await clearSwaps() }
             if part == nil || part == 8 { await callsAndStates(); await yourOwn() }
@@ -201,27 +208,6 @@ final class SelfTest {
         }
         (layer.presentation() ?? layer).render(in: context)
         return stride(from: 3, to: pixels.count, by: 4).filter { pixels[$0] > 12 }.count
-    }
-
-    func key(_ characters: String, code: UInt16 = 0) {
-        // Someone may just have clicked another window.
-        if controller.panel.takesKeyboard { controller.panel.makeKey() }
-        for type in [NSEvent.EventType.keyDown, .keyUp] {
-            guard let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [],
-                                               timestamp: ProcessInfo.processInfo.systemUptime,
-                                               windowNumber: controller.panel.windowNumber, context: nil,
-                                               characters: characters, charactersIgnoringModifiers: characters,
-                                               isARepeat: false, keyCode: code) else { return }
-            // Through the app, so the window controller sees it like a real key.
-            NSApp.sendEvent(event)
-        }
-    }
-
-    func pasteboard(_ fill: (NSPasteboard) -> Void) -> NSPasteboard {
-        let board = NSPasteboard(name: .init("eiland-test-\(getpid())"))
-        board.clearContents()
-        fill(board)
-        return board
     }
 
     func command(_ verb: Command.Verb, _ id: String, _ edit: (inout Command) -> Void = { _ in }) -> Reply {
@@ -467,7 +453,7 @@ final class SelfTest {
             model.firstIcon = model.metrics.width / 2 + CGFloat(room)
             await wait(0.5)
             await film("open with room \(room)") { model.expand(.activity(IslandModel.musicID)) }
-            await film("notepad with room \(room)") { model.expand(.notes) }
+            await film("overview with room \(room)") { model.expand(.home) }
             await film("close with room \(room)") { model.collapse() }
             await film("alert with room \(room)") { model.audio.onConnected("AirPods", "airpods.pro", false) }
             await film("alert away with room \(room)") { model.alert.map { model.dismiss($0.id) } }
@@ -554,125 +540,6 @@ final class SelfTest {
         progress.unpublish()
         await wait(0.5)
         return (task?.title, task?.progress)
-    }
-
-    /// The notepad for the README. Checks nothing and leaves the keyboard to whoever is using the Mac.
-    func notepadPictures() async {
-        model.onKeyboard = { _ in }
-        let picture = NSImage(size: CGSize(width: 300, height: 200), flipped: false) { rect in
-            NSGradient(colors: [.systemIndigo, .systemPink, .systemOrange])!.draw(in: rect, angle: 60)
-            return true
-        }
-        let file = folder.appendingPathComponent("Travel plan.txt")
-        try? Data("test".utf8).write(to: file)
-        model.notes.add([.link(URL(string: "https://www.apple.com/macbook-pro/")!, title: "MacBook Pro"), .image(picture.tiffRepresentation!),
-                         .text("Call back about the bike"), .file(file), .text("Buy milk")])
-        model.expand(.notes)
-        await snap("notepad")
-        model.collapse()
-        await wait(0.6)
-        down = true
-        model.setDrag(nearby: true, onIsland: true)
-        await snap("drop")
-        down = false
-        model.setDrag(nearby: false)
-    }
-
-    func notepad() async {
-        let notes = model.notes
-        notes.clipboard = pasteboard { _ in }
-        check(notes.notes.isEmpty, "test starts with a notepad of its own, empty")
-        model.toggleNotes()
-        await snap("notepad-empty")
-        check(model.page == .notes && controller.panel.isKeyWindow, "shortcut opens the notepad and takes the keyboard")
-        for letter in "buy milk" { key(String(letter)) }
-        await wait(0.1)
-        check(notes.draft == "buy milk", "typing ends up in the field: '\(notes.draft)'")
-        await snap("notepad-typing", settle: 0.4)
-        key("\r", code: 36)
-        await wait(0.2)
-        check(notes.notes.first?.text == "buy milk" && notes.draft.isEmpty, "Return saves the note")
-        check(model.page == nil, "after the shortcut the island closes by itself")
-        check(!controller.panel.isKeyWindow, "the keyboard goes back to the other app")
-        await snap("notepad-confirmation")
-        await wait(2.2)
-
-        down = true
-        model.setDrag(nearby: true)
-        await snap("drag-nearby")
-        model.setDrag(nearby: true, onIsland: true)
-        await snap("drag-over")
-        down = false
-        check(model.presentation == .drop, "island becomes a drop zone during a drag")
-        check(controller.dropped(pasteboard { $0.setString("Recipe: 200 g flour\n3 eggs", forType: .string) }), "drop text")
-        check(!model.dragNearby && model.alert != nil, "a drop is confirmed")
-        check(controller.dropped(pasteboard {
-            $0.writeObjects([URL(string: "https://www.apple.com/macbook-pro/")! as NSURL])
-            $0.setString("MacBook Pro", forType: .init("public.url-name"))
-        }), "drop a link")
-        let picture = NSImage(size: CGSize(width: 300, height: 200), flipped: false) { rect in
-            NSGradient(colors: [.systemGreen, .systemYellow])!.draw(in: rect, angle: 45)
-            return true
-        }
-        check(controller.dropped(pasteboard { $0.setData(picture.tiffRepresentation, forType: .tiff) }), "drop a picture")
-        let file = folder.appendingPathComponent("Report \(getpid()).txt")
-        try? Data("test".utf8).write(to: file)
-        check(controller.dropped(pasteboard { $0.writeObjects([file as NSURL]) }), "drop a file")
-        check(!controller.dropped(pasteboard { $0.setString("  ", forType: .string) }), "dropping nothing adds nothing")
-        check(notes.notes.map(\.kind) == [.file, .image, .link, .text, .text], "everything is there, newest first")
-        check(notes.location(of: notes.notes[0])?.lastPathComponent == file.lastPathComponent, "file can be found again")
-        check(notes.notes[2].title == "MacBook Pro", "link keeps its title")
-
-        model.expand(.notes)
-        await snap("notepad-full")
-        let y = row + 8 + NotesPage.fieldHeight + 8 + NotesPage.rowHeight * 3.5
-        await press(-60, y)
-        check(notes.clipboard.string(forType: .string)?.hasPrefix("Recipe") == true, "a click on a note copies it")
-        check(model.page == .notes, "copying leaves the notepad open")
-        await snap("notepad-copied", settle: 0.35)
-        let image = notes.notes[1]
-        notes.delete(image)
-        await snap("notepad-deleted")
-        check(notes.notes.count == 4 && notes.deleted != nil, "delete")
-        notes.undoDelete()
-        check(notes.notes[1] == image && notes.image(for: image) != nil, "undo, picture included")
-        let reloaded = NotesStore(folder: notes.archive.folder)
-        check(reloaded.notes.map(\.id) == notes.notes.map(\.id), "everything is still there after a restart")
-        notes.edit(notes.notes[3])
-        await wait(0.2)
-        check(notes.draft.hasPrefix("Recipe"), "editing puts the text in the field")
-        key("\u{1b}", code: 53)
-        check(notes.editing == nil && model.page == .notes, "Escape first ends the edit")
-
-        // Nothing that was typed may get lost, whatever happens to the island.
-        notes.draft = "half typed"
-        notes.edit(notes.notes[3])
-        notes.draft = "Recipe: 300 g flour"
-        model.timer.start(1)
-        await wait(1.4)
-        check(model.page == .notes && model.ringing != nil, "timer leaves the notepad open while typing")
-        await snap("notepad-timer-done")
-        model.dismiss(model.ringing!.id)
-        model.collapse()
-        check(notes.notes[3].text == "Recipe: 300 g flour", "closing keeps an edit")
-        check(notes.draft == "half typed" && notes.editing == nil, "a half typed note stays")
-        notes.draft = ""
-        let lost = NotesStore(folder: folder.appendingPathComponent("broken-\(getpid())"))
-        lost.add([.text("old")])
-        let place = lost.archive.folder.path
-        chmod(place, 0o500)
-        check(lost.add([.text("new")]) == nil && lost.failed && lost.notes.count == 1, "a failed save does not count as saved")
-        lost.delete(lost.notes[0])
-        check(lost.notes.count == 1, "a failed delete leaves the note")
-        chmod(place, 0o700)
-        check(lost.add([.text("new")]) != nil && !lost.failed, "after that, saving works again")
-        model.expand(.notes)
-        await wait(0.2)
-        key("\u{1b}", code: 53)
-        check(model.page == nil, "Escape again closes the notepad")
-        check(model.handle({ var c = Command(.note); c.text = "from Terminal"; return c }()).ok, "eiland note")
-        check(notes.notes.first?.text == "from Terminal", "text from Terminal comes first")
-        await wait(0.4)
     }
 }
 #endif

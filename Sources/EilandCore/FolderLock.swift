@@ -1,6 +1,6 @@
 import Foundation
 
-/// Lets one copy of the app at a time use the folder with the notes and the socket.
+/// Lets one copy of the app at a time use the folder with the plans and the socket.
 /// macOS lets go of the lock by itself when the app stops, however it stops.
 public enum FolderLock {
     /// False when another copy already uses this folder.

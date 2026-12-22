@@ -19,7 +19,7 @@ struct IslandView: View {
     private var spring: Animation {
         if reduceMotion { return .easeOut(duration: 0.15) }
         return switch model.presentation {
-        case .expanded, .alert, .drop: .spring(response: 0.42, dampingFraction: 0.76)
+        case .expanded, .alert: .spring(response: 0.42, dampingFraction: 0.76)
         default: .spring(response: 0.34, dampingFraction: 0.88)
         }
     }
@@ -187,8 +187,6 @@ struct IslandView: View {
             if let alert = model.alert {
                 AlertView(model: model, alert: alert, geometry: g).id(alert.id).transition(swap)
             }
-        case .drop:
-            DropZone(targeted: model.dragOnIsland, geometry: g).id("drop").transition(swap)
         case .expanded(let page):
             ExpandedView(model: model, page: page, geometry: g, swap: swap, openMenu: openMenu).id("expanded").transition(swap)
         }
