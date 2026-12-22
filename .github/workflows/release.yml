@@ -19,7 +19,9 @@ jobs:
         shell: bash
         # Errors also appear on the page of the run, where you can read them without signing in.
         run: swift test 2>&1 | tee test.log || { grep "error:" test.log | sort -u | head -9 | sed 's/^/::error::/'; exit 1; }
-      - run: ./scripts/package.sh
+      - name: Package
+        shell: bash
+        run: ./scripts/package.sh 2>&1 | tee package.log || { grep -v "^\[" package.log | tail -9 | sed 's/^/::error::/'; exit 1; }
         env:
           EILAND_IDENTITY: "-"
       - name: Publish
