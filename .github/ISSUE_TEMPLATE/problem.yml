@@ -1,0 +1,51 @@
+name: Problem
+description: Something in Eiland does not work, or not the way you expect
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everyone can read this, so leave out anything personal. Look at a picture before you add it: your menu bar, your music and your windows may be in it.
+
+        The [guide](https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/docs/GUIDE.md#troubleshooting) has the answers to the most common problems.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: What did you do just before, and what did you see? Does it happen every time?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: dropdown
+    id: notch
+    attributes:
+      label: Does your Mac have a notch?
+      description: The notch is the black part around the camera, at the top of the screen.
+      options:
+        - With a notch
+        - Without a notch
+        - With a notch, and a second screen
+        - Without a notch, and a second screen
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: Which version of macOS?
+      description: Choose About This Mac in the Apple menu.
+      placeholder: "27.3"
+    validations:
+      required: true
+  - type: input
+    id: eiland
+    attributes:
+      label: Which version of Eiland?
+      description: Right-click the island. The version is next to Eiland, near the bottom of the menu.
+      placeholder: "3.2"
+    validations:
+      required: true

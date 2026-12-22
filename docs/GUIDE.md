@@ -234,6 +234,8 @@ eiland stop backup --done
 
 Replace `sleep 1` with your own work.
 
+**Ready-made scripts** for a backup, a long build, a git push, GitHub Actions, a countdown and Claude Code are in the [examples](../examples/README.md).
+
 ### All commands
 
 | Command | What it does |
