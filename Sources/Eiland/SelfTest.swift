@@ -528,8 +528,12 @@ final class SelfTest {
         await snap("closed-beside-icons")
         model.music.stop()
 
-        // A real published download, as browsers do it, in the folder of the test.
-        let folder = DownloadMonitor.folder!
+        // A real published download, as browsers do it. In a folder of this test alone, because every copy of the app
+        // that watches the same folder would show it.
+        let folder = Self.ownFolder!.appendingPathComponent("downloads", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        setenv("EILAND_DOWNLOADS", folder.path, 1)
+        check(DownloadMonitor.folder?.path == folder.path, "a download folder of its own")
         model.downloads.start()
         for (name, shown) in [("Report.pdf", "Report.pdf"), ("Photos.zip.crdownload", "Photos.zip"), ("Unconfirmed 866618.crdownload", "Download")] {
             let done = await download(folder.appendingPathComponent(name), size: 4_000_000, cancel: false)

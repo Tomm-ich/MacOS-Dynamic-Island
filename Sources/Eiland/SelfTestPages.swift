@@ -71,7 +71,7 @@ extension SelfTest {
             _ = command(.stop, name)
         }
         await activity("title") { $0.title = "Laundry"; $0.symbol = "washer.fill"; $0.color = "purple" }
-        await activity("score") { $0.title = "Ajax – PSV"; $0.detail = "Brobbey, 67th minute"; $0.symbol = "soccerball"; $0.color = "red"; $0.value = "2-1" }
+        await activity("score") { $0.title = "Ajax – PSV"; $0.detail = "Goal, 67th minute"; $0.symbol = "soccerball"; $0.color = "red"; $0.value = "2-1" }
         await activity("both") { $0.title = "Ajax – PSV"; $0.detail = "Second half"; $0.symbol = "soccerball"; $0.color = "red"; $0.value = "2-1"; $0.until = now + 1300 }
         await activity("countdown") { $0.title = "Pizza"; $0.detail = "Margherita and a salad from the place around the corner, delivered to the back door"; $0.symbol = "bicycle"; $0.color = "orange"; $0.until = now + 1510 }
         await activity("bar") { $0.title = "Firmware"; $0.detail = "Compiling"; $0.symbol = "hammer.fill"; $0.progress = 0.43 }
@@ -100,7 +100,7 @@ extension SelfTest {
         await news("timer") { model.timer.onFinish(1500) }
         await news("done") { _ = startBuild(); _ = command(.stop, "build") { $0.outcome = .success } }
         await news("failed") { _ = startBuild(); _ = command(.stop, "build") { $0.outcome = .failure } }
-        await news("update") { _ = command(.start, "match") { $0.title = "Ajax – PSV"; $0.detail = "Brobbey, 67th minute"; $0.symbol = "soccerball"; $0.color = "red"; $0.value = "3-1"; $0.alert = true } }
+        await news("update") { _ = command(.start, "match") { $0.title = "Ajax – PSV"; $0.detail = "Goal, 67th minute"; $0.symbol = "soccerball"; $0.color = "red"; $0.value = "3-1"; $0.alert = true } }
         _ = command(.stop, "match")
         await news("update-long") { _ = command(.start, "match") { $0.title = long; $0.detail = long; $0.symbol = "soccerball"; $0.color = "red"; $0.value = "3-1"; $0.alert = true } }
         _ = command(.stop, "match")

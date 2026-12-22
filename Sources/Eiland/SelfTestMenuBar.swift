@@ -21,7 +21,12 @@ extension SelfTest {
             _ = model.handle(command)
         }
 
-        check(model.iconNeed == nil, "icons stay where they are while nothing shows")
+        // A bare notch has no icons near it. A loose pill is always there, and wants no more than itself.
+        let least = model.metrics.floating ? IconNeed(right: notch + 8, left: notch + 8) : nil
+        check(model.iconNeed == least, "icons stay where they are while nothing shows")
+        model.screenUnlocked()
+        check(model.alert?.kind == .unlocked && model.iconNeed == least, "also when the Mac is unlocked")
+        model.alert.map { model.dismiss($0.id) }
         move(-notch - 40, y)
         await wait(0.5)
         check(!model.retreated, "nothing to make way for while nothing shows")
@@ -84,7 +89,7 @@ extension SelfTest {
         away()
         for id in ["one", "two"] { model.remove("task:" + id) }
         await wait(0.3)
-        check(model.iconNeed == nil, "and the icons may come back")
+        check(model.iconNeed == least, "and the icons may come back")
     }
 }
 #endif

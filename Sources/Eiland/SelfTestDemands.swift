@@ -358,7 +358,7 @@ extension SelfTest {
         check(command(.start, "match") { $0.title = "Ajax – PSV"; $0.symbol = "soccerball"; $0.color = "red"; $0.value = "2-1" }.ok, "an activity with a score")
         await snap("score", on: [.plain, .light, .dark])
         check(!model.strip.minimal && right() > 40, "the score is beside the notch")
-        check(command(.update, "match") { $0.value = "3-1"; $0.detail = "Brobbey, 67th minute"; $0.alert = true }.ok, "an update that matters")
+        check(command(.update, "match") { $0.value = "3-1"; $0.detail = "Goal, 67th minute"; $0.alert = true }.ok, "an update that matters")
         check(model.geometry.isPanel, "opens the island")
         await snap("score-alert", on: [.plain, .light, .dark])
         let start = Date()
