@@ -685,7 +685,7 @@ final class IslandModel {
 
     private func pageChanged() {
         // An open island covers the alerts, so their time stands still.
-        if page == nil { runAlerts() } else { alertTask?.cancel() }
+        if page == nil { leftBehind = nil; runAlerts() } else { alertTask?.cancel() }
     }
 
     // MARK: Alerts
@@ -880,7 +880,6 @@ final class IslandModel {
     func collapse() {
         collapseTask?.cancel()
         page = nil
-        leftBehind = nil
         if music.track != nil, !music.isPlaying { musicChanged() }
     }
 
