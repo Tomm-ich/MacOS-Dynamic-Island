@@ -26,8 +26,13 @@ struct TaskInfo: Equatable, Identifiable {
     var file: URL?
     /// Counts up, for a call.
     var counts = false
+    /// That call is a recording.
+    var records = false
     /// An hour or longer, which takes more room beside the notch.
     var isLong = false
+
+    /// The app of a call or a recording, whose icon says more than a symbol.
+    var app: String? { counts ? source : nil }
 
     var label: Label? {
         if let value { return .text(value) }

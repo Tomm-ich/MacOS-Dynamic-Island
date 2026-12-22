@@ -49,6 +49,7 @@ final class CoreTests: XCTestCase {
 
     func testPicturesFitInALowMenuBar() {
         XCTAssertEqual(NotchMetrics(width: 185, height: 32, floating: false).symbolSize, 22)
+        XCTAssertEqual(NotchMetrics(width: 100, height: 24, floating: true, topInset: 3).symbolSize, 18)
         XCTAssertEqual(NotchMetrics(width: 74, height: 20, floating: true, topInset: 3, barHeight: 24).symbolSize, 16)
     }
 
@@ -67,35 +68,83 @@ final class CoreTests: XCTestCase {
         for room in stride(from: CGFloat(0), through: 220, by: 1) {
             for bubbles in 0...2 {
                 for dot in [false, true] {
-                    let strip = StripLayout.fit(leading: 36, trailing: 54, minimalLeading: 54, bubbles: bubbles, bubbleSize: 27,
+                    let strip = StripLayout.fit(leading: 36, trailing: 54, minimalLeading: 54, bubbles: bubbles, bubbleSize: 28,
                                                 dot: dot, room: room)
-                    let used = strip.trailing + (strip.dot == .trailing ? 12 : 0) + CGFloat(strip.bubbles) * 35
+                    let used = strip.trailing + (strip.dot == .trailing ? 12 : 0) + CGFloat(strip.bubbles) * 36
                     XCTAssertLessThanOrEqual(used, room)
                     XCTAssertGreaterThanOrEqual(strip.slack, 0)
                     XCTAssertEqual(strip.dot != .none, dot, "The dot is about privacy, so it always shows")
                 }
             }
         }
-        let wide = StripLayout.fit(leading: 38, trailing: 38, minimalLeading: 38, bubbles: 2, bubbleSize: 27, dot: false, room: .infinity)
-        XCTAssertEqual([wide.leading, wide.trailing, CGFloat(wide.bubbles)], [38, 38, 2])
+        let wide = StripLayout.fit(leading: 40, trailing: 40, minimalLeading: 38, bubbles: 2, bubbleSize: 28, dot: false, room: .infinity)
+        XCTAssertEqual([wide.leading, wide.trailing, CGFloat(wide.bubbles)], [40, 40, 2])
         // Two activities next to each other rather than one in full.
-        let tight = StripLayout.fit(leading: 38, trailing: 38, minimalLeading: 38, bubbles: 1, bubbleSize: 27, dot: false, room: 60)
+        let tight = StripLayout.fit(leading: 40, trailing: 40, minimalLeading: 38, bubbles: 1, bubbleSize: 28, dot: false, room: 60)
         XCTAssertTrue(tight.minimal && tight.bubbles == 1)
     }
 
-    func testBesideTheNeckClicksGoToTheMenuBar() {
-        let m = NotchMetrics(width: 185, height: 32, floating: false, barHeight: 33)
-        let open = IslandGeometry.panel(m, width: 390, body: 150)
-        XCTAssertTrue(open.contains(CGPoint(x: 0, y: 0)))
-        XCTAssertTrue(open.contains(CGPoint(x: 90, y: 20)))
-        XCTAssertFalse(open.contains(CGPoint(x: 100, y: 20)))
-        XCTAssertTrue(open.contains(CGPoint(x: 190, y: 60)))
-        let loose = NotchMetrics(width: 74, height: 20, floating: true, topInset: 3, barHeight: 24)
-        let panel = IslandGeometry.panel(loose, width: 390, body: 150)
-        XCTAssertEqual(panel.y, 30)
-        XCTAssertFalse(panel.contains(CGPoint(x: 100, y: 12)))
-        XCTAssertTrue(panel.contains(CGPoint(x: 0, y: 25)), "The way down from the pill to the open island")
-        XCTAssertTrue(IslandGeometry.row(loose, leading: 38, trailing: 38).contains(CGPoint(x: 60, y: 0)), "Up to the very edge")
+    private let notch = NotchMetrics(width: 185, height: 32, floating: false, barHeight: 33)
+    private let loose = NotchMetrics(width: 100, height: 24, floating: true, topInset: 3, barHeight: 30)
+
+    func testTheOpenIslandIsOneBodyFromTheTopOfTheScreen() {
+        let open = IslandGeometry.panel(notch, width: 372, height: 184)
+        XCTAssertEqual([open.y, open.height, open.minX, open.maxX, open.topRadius, open.bottomRadius], [0, 184, -186, 186, 10, 42])
+        XCTAssertEqual(IslandGeometry.panel(notch, width: 344, height: 98).bottomRadius, 35.8, accuracy: 0.001)
+        XCTAssertTrue(open.contains(CGPoint(x: 0, y: -1)), "Up to the very edge")
+        XCTAssertTrue(open.contains(CGPoint(x: 180, y: 20)), "Also in the menu bar")
+        XCTAssertTrue(open.contains(CGPoint(x: -180, y: 180)))
+        XCTAssertFalse(open.contains(CGPoint(x: 190, y: 20)))
+        XCTAssertFalse(open.contains(CGPoint(x: 0, y: 190)))
+    }
+
+    func testTheLooseIslandIsEvenlyRound() {
+        let open = IslandGeometry.panel(loose, width: 372, height: 190), low = IslandGeometry.panel(loose, width: 344, height: 76)
+        XCTAssertEqual([open.y, open.height, open.topRadius, open.bottomRadius], [6, 190, 0, 44])
+        XCTAssertEqual(low.bottomRadius, 38, "A low one is a pill")
+        XCTAssertTrue(open.contains(CGPoint(x: 180, y: 12)), "Also in the menu bar")
+        XCTAssertTrue(open.contains(CGPoint(x: 0, y: 0)), "Up to the very edge")
+        XCTAssertTrue(IslandGeometry.row(loose, leading: 38, trailing: 38).contains(CGPoint(x: 60, y: 0)))
+    }
+
+    func testTheWayToTheLooseButtonsBelongsToTheIsland() {
+        var open = IslandGeometry.panel(loose, width: 372, height: 190)
+        XCTAssertFalse(open.contains(CGPoint(x: 0, y: 210)), "Without buttons there is nothing under it")
+        open.looseTools = 3
+        XCTAssertEqual(open.looseToolsRect, CGRect(x: -53, y: 204, width: 106, height: 30))
+        for y in stride(from: CGFloat(190), through: 236, by: 1) {
+            for x in [CGFloat(-50), 0, 50] { XCTAssertTrue(open.contains(CGPoint(x: x, y: y)), "\(x), \(y)") }
+        }
+        XCTAssertFalse(open.contains(CGPoint(x: 0, y: 245)))
+        XCTAssertFalse(open.contains(CGPoint(x: 120, y: 215)), "Beside them clicks go to what is behind it")
+    }
+
+    func testAtRestTheIslandIsTheNotchItself() {
+        let idle = IslandGeometry.idle(notch)
+        XCTAssertEqual([idle.width, idle.height, idle.y, idle.topRadius], [185, 32, 0, 0])
+        XCTAssertGreaterThan(IslandGeometry.row(notch, leading: 40, trailing: 40).topRadius, 0)
+        let pill = IslandGeometry.idle(loose)
+        XCTAssertEqual([pill.width, pill.height, pill.y, pill.bottomRadius], [100, 24, 3, 12])
+    }
+
+    func testALoosePillSharesTheMiddleWithItsCircles() {
+        for room in stride(from: CGFloat(0), through: 160, by: 1) {
+            for bubbles in 0...2 {
+                for dot in [false, true] {
+                    let strip = StripLayout.fit(leading: 30, trailing: 30, minimalLeading: 38, bubbles: bubbles, bubbleSize: 24,
+                                                dot: dot, room: room, minimalRoom: room + 50 - 19, centered: true)
+                    let pill: CGFloat = strip.minimal ? 38 : 160, circles = CGFloat(strip.bubbles) * 32
+                    let half = (pill + (dot ? 12 : 0) + circles) / 2
+                    if strip.bubbles > 0 || !strip.minimal { XCTAssertLessThanOrEqual(half + 8, room + 50, "Half of it all stays off the icons") }
+                    XCTAssertEqual(strip.leftBubbles, 0)
+                }
+            }
+        }
+        // In the room of a real Mac: two activities in full, three with only the essence of the first.
+        let two = StripLayout.fit(leading: 30, trailing: 30, minimalLeading: 38, bubbles: 1, bubbleSize: 24, dot: false, room: 60, minimalRoom: 91, centered: true)
+        XCTAssertTrue(two.bubbles == 1 && !two.minimal)
+        let three = StripLayout.fit(leading: 30, trailing: 30, minimalLeading: 38, bubbles: 2, bubbleSize: 24, dot: false, room: 60, minimalRoom: 91, centered: true)
+        XCTAssertTrue(three.bubbles == 2 && three.minimal)
     }
 
     func testDownloadNames() {
@@ -245,7 +294,7 @@ final class CoreTests: XCTestCase {
     // MARK: What the client asked for in 2.2
 
     private func fit(_ activities: Int, dot: Bool, room: CGFloat) -> StripLayout {
-        .fit(leading: 38, trailing: 38, minimalLeading: 38, bubbles: activities - 1, bubbleSize: 27, dot: dot, room: room)
+        .fit(leading: 40, trailing: 40, minimalLeading: 38, bubbles: activities - 1, bubbleSize: 28, dot: dot, room: room)
     }
 
     func testThreeActivitiesAreThreeInTheRoomOfARealMac() {
@@ -267,7 +316,7 @@ final class CoreTests: XCTestCase {
                     let strip = fit(count, dot: dot, room: room)
                     guard strip.leftBubbles > 0 else { continue }
                     // One more on the right would not have fitted, not even with the least of everything else.
-                    XCTAssertLessThan(room, CGFloat(strip.bubbles + 1) * 35 + 8)
+                    XCTAssertLessThan(room, CGFloat(strip.bubbles + 1) * 36 + 8)
                     XCTAssertEqual(strip.leftBubbles, 1)
                 }
             }

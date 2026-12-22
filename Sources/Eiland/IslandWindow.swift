@@ -217,7 +217,7 @@ final class IslandController: NSObject, NSMenuDelegate {
                                          barHeight: max(screen.safeAreaInsets.top, screen.frame.maxY - screen.visibleFrame.maxY))
         } else {
             let bar = max(24, screen.frame.maxY - screen.visibleFrame.maxY)
-            model.metrics = NotchMetrics(width: 74, height: min(bar - 4, 26), floating: true, topInset: 3, barHeight: bar)
+            model.metrics = NotchMetrics(width: 100, height: min(bar - 6, 24), floating: true, topInset: 3, barHeight: bar)
         }
         // In full screen the notch sits in a black bar anyway; a loose pill would lie over the film.
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle,
@@ -292,7 +292,7 @@ final class IslandController: NSObject, NSMenuDelegate {
     private var pointerIsOnIsland: Bool {
         let point = islandPoint, m = model.metrics, g = model.geometry
         if g.contains(point) { model.openedFrom = nil; return true }
-        // Just opened by pressing beside the notch: give the pointer time to come down to the island.
+        // Just opened by pressing a circle beside the island: give the pointer time to come to the open island.
         if model.page != nil, let from = model.openedFrom, from.contains(point.x), (-2...m.barHeight).contains(point.y) { return true }
         return model.bubble(at: point) != nil
     }

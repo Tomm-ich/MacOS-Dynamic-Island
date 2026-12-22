@@ -66,7 +66,7 @@ final class IslandModel {
 
     /// True while the context menu is open, so the island does not close underneath it.
     @ObservationIgnored var menuOpen = false
-    /// Where the strip was when the island opened. The pointer is still there, beside the neck of the open island.
+    /// Where the strip and its circles were when the island opened. The pointer may still be there, beside the open island.
     @ObservationIgnored var openedFrom: ClosedRange<CGFloat>?
     @ObservationIgnored private var staleTicks = 0
     @ObservationIgnored private var pressTask: Task<Void, Never>?
@@ -115,64 +115,84 @@ final class IslandModel {
     /// What fits between the notch and the menu bar icons.
     var strip: StripLayout {
         var sides: (leading: CGFloat, trailing: CGFloat, minimal: CGFloat) = (0, 0, 0)
-        var bubbles = 0
+        var bubbles = 0, records = false
         switch presentation {
         case .compact(let id):
             sides = compactSides(id)
             bubbles = stack.bubbles.count
-        case .alert where alert?.kind == .unlocked: sides = (38, 38, 38)
+            records = tasks[id]?.records == true
+        case .alert where alert?.kind == .unlocked: sides = (side, side, side)
         default: break
         }
-        return .fit(leading: sides.leading, trailing: sides.trailing, minimalLeading: sides.minimal, bubbles: bubbles,
-                    bubbleSize: IslandGeometry.bubbleSize(metrics), dot: showsPrivacyDot, room: room,
-                    // Without a notch to go around, the pill is then only as wide as what it shows.
-                    minimalRoom: metrics.floating && sides.minimal > 0 ? max(0, firstIcon - sides.minimal / 2) : nil)
+        func fit(_ trailing: CGFloat) -> StripLayout {
+            .fit(leading: sides.leading, trailing: trailing, minimalLeading: sides.minimal, bubbles: bubbles,
+                 bubbleSize: IslandGeometry.bubbleSize(metrics), dot: showsPrivacyDot, room: room,
+                 // Without a notch to go around, the pill is then only as wide as what it shows.
+                 minimalRoom: metrics.floating && sides.minimal > 0 ? max(0, firstIcon - sides.minimal / 2) : nil,
+                 centered: metrics.floating)
+        }
+        let whole = fit(sides.trailing)
+        guard whole.minimal, records else { return whole }
+        // No room for the time of a recording. Then its waveform may still fit.
+        let short = fit(side)
+        return short.minimal ? whole : short
     }
 
     var pages: [Page] { stack.visible.map(Page.activity) + [.home] + (preferences.isOn(.notes) ? [.notes] : []) }
 
-    var showsPrivacyDot: Bool { preferences.isOn(.privacy) && (privacy.cameraInUse || !privacy.microphoneUsers.isEmpty) }
+    /// Beside a notch the camera of the Mac has a light of its own, so there only the microphone needs a dot.
+    var showsPrivacyDot: Bool {
+        preferences.isOn(.privacy) && (!privacy.microphoneUsers.isEmpty || (metrics.floating && privacy.cameraInUse))
+    }
 
-    /// The outline without the hover effect and the privacy dot, which the content is laid out in.
+    /// The outline without the hover effect, the privacy dot and a taller notch, which the content is laid out in.
     var restingGeometry: IslandGeometry {
         switch presentation {
-        case .idle:
-            var g = IslandGeometry.row(metrics, leading: 0, trailing: 0)
-            // Exactly the notch itself, so nothing shows until there is something to show.
-            if !metrics.floating { g.topRadius = 0 }
-            return g
+        case .idle: return .idle(metrics)
         case .compact: return stripGeometry
         case .alert: return alertGeometry
-        case .expanded(let page): return .panel(metrics, width: 390, body: Self.tabsHeight + bodyHeight(page))
-        case .drop: return .panel(metrics, width: dragOnIsland ? 350 : 330, body: dragOnIsland ? 92 : 84)
+        case .expanded(let page):
+            let size = pageSize(page)
+            return .panel(metrics, width: size.width, height: size.height)
+        case .drop: return .panel(metrics, width: dragOnIsland ? 350 : 330, height: 122)
         }
     }
 
     private var stripGeometry: IslandGeometry {
         let strip = strip
         guard metrics.floating else { return .row(metrics, leading: strip.leading, trailing: strip.trailing) }
-        // Without a notch to keep in the middle, the pill itself stands there, and a small one is all content.
-        if strip.minimal {
-            var pill = metrics
-            pill.width = strip.leading
-            return .row(pill, leading: 0, trailing: 0)
-        }
-        return .row(metrics, leading: max(strip.leading, strip.trailing), trailing: strip.trailing)
+        // Without a notch to keep in the middle, the pill stands there together with its circles. A small one is all content.
+        let circles = CGFloat(strip.bubbles) * (IslandGeometry.bubbleSize(metrics) + IslandGeometry.bubbleGap) / 2
+        var pill = metrics
+        if strip.minimal { pill.width = strip.leading }
+        let side = strip.minimal ? 0 : strip.trailing
+        return .row(pill, leading: side + circles, trailing: side - circles)
     }
 
     var geometry: IslandGeometry {
         var g = outline
-        // The little curves at the top reach outside the island. With an icon right there, they have to go.
-        if !metrics.floating { g.topRadius = min(g.topRadius, max(0, firstIcon - (g.isPanel ? metrics.width / 2 : g.maxX))) }
+        // The little curves at the top reach outside the strip. With an icon right there, they have to go.
+        if !g.isPanel { g.topRadius = min(g.topRadius, max(0, firstIcon - g.maxX)) }
         return g
     }
 
+    /// The pages count on a notch of 32 points. On a screen that shows more, it is taller.
+    var extraTop: CGFloat { metrics.floating ? 0 : max(0, metrics.height - 32) }
+
     private var outline: IslandGeometry {
         var g = restingGeometry
+        if g.isPanel { g.height += extraTop }
+        if metrics.floating, page != nil { g.looseTools = tools.count + 1 }
         let strip = strip
         if !g.isPanel, strip.dot != .none {
-            if strip.dot == .leading { g.leading += StripLayout.dotWidth } else { g.trailing += StripLayout.dotWidth }
-            if !metrics.floating { g.topRadius = 6 }
+            if !metrics.floating {
+                if strip.dot == .leading { g.leading += StripLayout.dotWidth } else { g.trailing += StripLayout.dotWidth }
+                (g.topRadius, g.bottomRadius) = (6, 12)
+            } else if presentation != .idle {
+                // Stays in the middle. The bare pill has room enough as it is.
+                g.leading += StripLayout.dotWidth / 2
+                g.trailing += StripLayout.dotWidth / 2
+            }
         }
         guard page == nil, !dragNearby, hovering else { return g }
         if !metrics.floating { g.topRadius = max(6, g.topRadius) }
@@ -184,35 +204,44 @@ final class IslandModel {
 
     /// Text beside the notch, with a little air on both sides.
     static let labelFont = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
-    private static func slot(_ text: String) -> CGFloat { max(38, min(100, textWidth(text, labelFont) + 12)) }
+    private func slot(_ text: String) -> CGFloat { max(side, min(100, textWidth(text, Self.labelFont) + 12)) }
 
-    private func compactSides(_ id: String) -> (leading: CGFloat, trailing: CGFloat, minimal: CGFloat) {
-        // Too little room: the words themselves, without the symbol.
-        if id == Self.timerID {
-            let time = Self.slot(timer.total >= 3600 ? "0:00:00" : timer.total >= 600 ? "00:00" : "0:00")
-            return (36, time, time)
-        }
-        if let text = tasks[id]?.widestLabel { return (36, Self.slot(text), Self.slot(text)) }
-        return (38, 38, 38)
+    /// Room for a picture beside the notch. Without a notch, what the pill is wider than the bare one, on both sides.
+    var side: CGFloat {
+        guard metrics.floating else { return 40 }
+        if case .compact = presentation, !stack.bubbles.isEmpty { return 30 }
+        return 38
     }
 
-    /// The row of buttons at the top of an open island.
-    static let tabsHeight: CGFloat = 36
+    private func compactSides(_ id: String) -> (leading: CGFloat, trailing: CGFloat, minimal: CGFloat) {
+        let task = tasks[id]
+        let text = id != Self.timerID ? task?.widestLabel : timer.total >= 3600 ? "0:00:00" : timer.total >= 600 ? "00:00" : "0:00"
+        // The icon of its app says more about a call than how long it lasts.
+        let minimal = text.flatMap { task?.app == nil ? slot($0) : nil } ?? (metrics.floating ? 38 : side)
+        // Without a notch there is room for everything inside the pill.
+        guard !metrics.floating, let text else { return (side, side, minimal) }
+        return (side, slot(text) + (task?.records == true ? 24 : 0), minimal)
+    }
 
     private var alertGeometry: IslandGeometry {
         guard let alert, alert.kind != .unlocked else { return stripGeometry }
-        guard let face = alert.face(notes: notes) else { return .panel(metrics, width: 250, body: 44) }
-        return .panel(metrics, width: face.width, body: face.body)
+        let size = metrics.floating ? PanelLayout.alertFloating : PanelLayout.alert
+        return .panel(metrics, width: size.width, height: size.height + (alert.face(notes: notes)?.extraHeight ?? 0))
     }
 
-    private func bodyHeight(_ page: Page) -> CGFloat {
+    private func pageSize(_ page: Page) -> CGSize {
+        let floating = metrics.floating
+        var size = floating ? PanelLayout.taskFloating : PanelLayout.task
         switch page {
-        case .home: music.track != nil && !stack.visible.contains(Self.musicID) ? 158 : 112
-        case .notes: NotesPage.height(count: notes.notes.count)
-        case .activity(Self.musicID): music.controlDenied ? 180 : 156
-        case .activity(Self.timerID): 78
-        case .activity(let id): tasks[id].map(TaskPage.height) ?? 92
+        case .home: size = floating ? PanelLayout.homeFloating : PanelLayout.home
+        case .notes: size = CGSize(width: 390, height: 36 + NotesPage.height(count: notes.notes.count))
+        case .activity(Self.musicID):
+            size = floating ? PanelLayout.musicFloating : PanelLayout.music
+            if music.controlDenied { size.height += 24 }
+        case .activity(Self.timerID): size = floating ? PanelLayout.timerFloating : PanelLayout.timer
+        case .activity(let id): size.height += tasks[id].map(TaskPage.extraHeight) ?? 0
         }
+        return size
     }
 
     // MARK: Start
@@ -308,7 +337,7 @@ final class IslandModel {
         tasks[Self.callID] = TaskInfo(id: Self.callID, title: app.name,
                                       detail: app.isRecorder ? tr("Recording", "Neemt op") : tr("In a call", "In gesprek"),
                                       symbol: app.isRecorder ? "waveform" : "phone.fill", color: app.isRecorder ? .red : .green,
-                                      started: session.started, source: app.id, attached: true, counts: true)
+                                      started: session.started, source: app.id, attached: true, counts: true, records: app.isRecorder)
         stack.add(Self.callID)
         watchDeadlines()
     }
@@ -823,7 +852,7 @@ final class IslandModel {
             if case .downloaded(_, let file?) = alert.kind { reveal(file) }
             return dismiss(alert.id)
         }
-        guard let id = target == Self.mainTarget ? stack.primary : target else { return expand(.home) }
+        guard let id = target == Self.mainTarget ? stack.primary : target else { return expandPrimary() }
         if preferences.expandMode == .hold, open(id) { return }
         expand(.activity(id))
     }
@@ -846,13 +875,18 @@ final class IslandModel {
         return true
     }
 
-    private func expandPrimary() { expand(stack.primary.map(Page.activity) ?? .home) }
+    /// Music that plays but is out of sight, swiped away or beside its own app, still comes before the overview.
+    private func expandPrimary() {
+        let id = stack.primary ?? (music.isPlaying && stack.contains(Self.musicID) ? Self.musicID : nil)
+        expand(id.map(Page.activity) ?? .home)
+    }
 
     func expand(_ new: Page) {
         hoverTask?.cancel()
         if case .activity(let id) = new {
             guard stack.contains(id) else { return }
-            if page == nil { stack.promote(id) }
+            // What was swiped away stays away after a look at it.
+            if page == nil, stack.visible.contains(id) { stack.promote(id) }
             if id == Self.musicID { music.sync() }
         }
         // Whoever opens the island has seen what was on it.

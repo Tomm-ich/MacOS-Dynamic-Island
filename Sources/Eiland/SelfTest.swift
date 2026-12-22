@@ -383,17 +383,12 @@ final class SelfTest {
 
     /// The island on its way from any size to any other: always one piece, without a line on the inside.
     func outline() {
-        let floating = model.metrics.floating, bar = model.metrics.barHeight
         var shapes = 0, wrong = 0
         for width in stride(from: 185.0, through: 470, by: 47) {
-            for height in [26.0, 33, 35, 39, 44, 52, 61, 90, 190, 291] {
-                for down in floating ? [0.0, 3, 20, 39] : [0, 4, 17, 33, 39] where down <= height {
-                    for side in floating ? [60.0, 90, 140, 4000] : [0, 3, 9, 40, 62] {
-                        let shape = floating
-                            ? IslandShape(top: 0, bottom: 24, bodyCorner: 0, neckLeading: 0, neckTrailing: 0, bodyTop: 0,
-                                          bar: bar - down, free: side, floating: true)
-                            : IslandShape(top: 6, bottom: 24, bodyCorner: min(24, down), neckLeading: side,
-                                          neckTrailing: side * 0.8, bodyTop: down, bar: bar, free: 4000, floating: false)
+            for height in [18.0, 24, 26, 33, 35, 39, 44, 52, 61, 90, 190, 291] {
+                for top in [0.0, 3, 6, 10, 12] {
+                    for corner in [9.0, 12, 24, 36, 44, 50] {
+                        let shape = IslandShape(top: top, corner: corner, floating: model.metrics.floating)
                         shapes += 1
                         let path = shape.path(in: CGRect(x: 0, y: 0, width: width, height: height)).cgPath
                         if !Self.isOnePiece(path) { wrong += 1 }
