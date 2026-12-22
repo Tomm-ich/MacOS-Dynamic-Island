@@ -177,16 +177,7 @@ private struct TimerPage: View {
             .accessibilityLabel(tr("Cancel timer", "Annuleer timer"))
             Spacer(minLength: 0)
             HStack(alignment: .lastTextBaseline, spacing: 10) {
-                // A third round button would push the time off the island, so this one sits on top of the word.
-                VStack(alignment: .trailing, spacing: 2) {
-                    Button { timer.addMinute() } label: {
-                        Text("+1 min").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
-                    }
-                    .buttonStyle(RoundButton(background: Color(white: 0.23), size: 20, width: 51))
-                    .accessibilityLabel(tr("Add a minute", "Minuut erbij"))
-                    Text("Timer").font(.system(size: 15, weight: .medium)).foregroundStyle(.orange)
-                }
-                .fixedSize()
+                Text("Timer").font(.system(size: 15, weight: .medium)).foregroundStyle(.orange).fixedSize()
                 TimelineView(.periodic(from: .now, by: 0.5)) { _ in
                     TimerText(timer: timer).font(.system(size: size, weight: .light))
                 }
@@ -249,6 +240,8 @@ struct TaskPage: View {
                 if Self.hasButton(task) { button }
             }
             .frame(height: Self.wraps(task) ? 56 : 48)
+            .padding(.leading, 22)
+            .padding(.trailing, Self.hasButton(task) ? 20 : 26)
             if let progress = task.progress {
                 GeometryReader { space in
                     ZStack(alignment: .leading) {
@@ -258,13 +251,11 @@ struct TaskPage: View {
                     .clipShape(Capsule())
                 }
                 .frame(height: 6)
-                .padding(.horizontal, 6)
+                .padding(.horizontal, 28)
                 .animation(.easeOut(duration: 0.3), value: progress)
                 .accessibilityHidden(true)
             }
         }
-        .padding(.leading, 22)
-        .padding(.trailing, Self.hasButton(task) ? 20 : 26)
     }
 
     @ViewBuilder private var button: some View {
@@ -369,7 +360,7 @@ private struct HomePage: View {
             .buttonStyle(.plain)
             .padding(.vertical, -6)
             .accessibilityLabel((model.music.isPlaying ? tr("Pause", "Pauze") : tr("Play", "Speel af")) + " " + track.title)
-        } else if !model.audio.outputName.isEmpty {
+        } else if !model.audio.outputName.isEmpty, !(model.privacy.cameraInUse && !model.privacy.microphoneUsers.isEmpty) {
             // "MacBook Pro Speakers" is a long name for the Mac itself.
             let name = [" Speakers", " luidsprekers", "-luidsprekers"].reduce(model.audio.outputName) { $0.replacingOccurrences(of: $1, with: "") }
             Text(tr("Sound via \(name)", "Geluid via \(name)"))

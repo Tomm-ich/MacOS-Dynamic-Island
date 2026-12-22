@@ -33,6 +33,8 @@ final class MusicController {
     private(set) var track: Track?
     private(set) var isPlaying = false
     private(set) var artwork: NSImage?
+    /// Whether that is the cover of this very song.
+    @ObservationIgnored private var isPictured = false
     private(set) var tint = Color.white
     /// The user refused to let this app control the player.
     private(set) var controlDenied = false
@@ -177,8 +179,14 @@ final class MusicController {
 
     private func apply(_ new: Track, playing: Bool, position: TimeInterval) {
         if !new.isSameSong(as: track) {
-            artwork = nil
-            tint = .white
+            isPictured = false
+            // The old cover stays until the new one is here, so that nothing flashes. But not for long.
+            if track == nil { noArtwork() } else {
+                Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(3))
+                    if let self, !self.isPictured, new.isSameSong(as: self.track) { self.noArtwork() }
+                }
+            }
         }
         if track != new { track = new }
         if isPlaying != playing { isPlaying = playing }
@@ -193,13 +201,19 @@ final class MusicController {
         apply(track, playing: playing, position: position)
         artwork = image
         tint = image?.accent ?? .white
+        isPictured = true
     }
     #endif
 
+    private func noArtwork() {
+        artwork = nil
+        tint = .white
+    }
+
     private func clear() {
+        // Not the artwork, because the island still shows it while it closes.
         track = nil
         isPlaying = false
-        artwork = nil
         onChange()
     }
 
@@ -226,7 +240,7 @@ final class MusicController {
                         album: items[3].text ?? "", duration: player == .spotify ? duration / 1000 : duration)
         guard !new.title.isEmpty else { return }
         apply(new, playing: playing, position: items[5].number ?? 0)
-        if artwork == nil { await loadArtwork(for: new, url: items[6].text) }
+        if !isPictured { await loadArtwork(for: new, url: items[6].text) }
     }
 
     nonisolated private static func thumbnail(_ data: Data) -> CGImage? {
@@ -245,11 +259,13 @@ final class MusicController {
             if case .item(let value) = result { data = value.data }
         }
         // Covers can be thousands of pixels wide; the island shows them at 56 points.
-        guard let data, let small = await Task.detached(operation: { Self.thumbnail(data) }).value,
-              wanted.isSameSong(as: track) else { return }
+        let small = if let data { await Task.detached(operation: { Self.thumbnail(data) }).value } else { nil as CGImage? }
+        guard wanted.isSameSong(as: track) else { return }
+        guard let small else { return noArtwork() }
         let image = NSImage(cgImage: small, size: .zero)
         artwork = image
         tint = image.accent
+        isPictured = true
     }
 }
 

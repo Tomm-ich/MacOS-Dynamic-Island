@@ -60,11 +60,11 @@ Would you rather have it as on iPhone, where a click goes straight to the app an
 
 ## Menu bar icons
 
-**Closed, the island stays beside your icons.** Eiland looks where they begin and fits in the room beside the notch. With little room you see only the essence of an activity on the left of the notch, and the third circle moves to the left side too.
+**Closed, the island stays beside your icons.** Eiland looks where they begin and fits in the room beside the notch. With little room you see only the essence of an activity on the left of the notch, and the circle of a third activity moves to the left side too.
 
 **Open, the island lies over the menu bar.** Move the pointer away and the menu bar is free again.
 
-**Icons make room.** Icons close to the notch step aside while the island needs the space. On macOS 27 they wait behind the **«** button that macOS puts in the menu bar. Would you rather keep every icon in its place? Right-click the island and turn off **Icons Make Room**.
+**Icons make room.** Icons close to the notch step aside while the island needs the space. On macOS 27 they wait behind the **«** button that macOS puts in the menu bar. Would you rather keep every icon in its place? Right-click the island and turn off **Icons Make Room**. With a second screen that has its own menu bar, icons always stay where they are.
 
 **Menus make the island step back.** macOS does not tell where the menus of an app end, so in an app with many menus the island can cover the last one. Go to a menu right beside the island, and it steps back into the notch.
 
@@ -84,7 +84,7 @@ If you do not allow Eiland to control the player, you still see the title and ar
 
 ![A call beside the notch](images/call.png)
 
-During a call you see a green phone and how long it has been going on. Click it, and then the round button, to go back to the app. This works for FaceTime, calls through your iPhone, WhatsApp, Discord, Zoom, Teams and Slack.
+During a call you see the icon of the app and how long the call has been going on. Click it, and then the round button, to go back to the app. This works for FaceTime, calls through your iPhone, WhatsApp, Discord, Zoom, Teams and Slack.
 
 A recording in Voice Memos or QuickTime Player shows in red. QuickTime uses the microphone as soon as its recording window is open, so the time counts from there.
 
@@ -94,7 +94,7 @@ Eiland only sees which app uses the microphone and the speakers. It never listen
 
 ![A running timer](images/timer.png)
 
-Open the island and pick a time, or right-click and choose **New Timer** for more choices. From Terminal, any duration works: `eiland timer 12`.
+Open the island and pick a time, or right-click and choose **New Timer** for more choices. While a timer runs, that menu can also add a minute. From Terminal, any duration works: `eiland timer 12`.
 
 In a small circle you see the minutes that are left, and in the last minute the seconds.
 
@@ -214,7 +214,7 @@ The first counts down until 18:40. The second starts by itself at 20:45, also if
 When something important happens, let the island open for a moment:
 
 ```bash
-eiland update match --value 1-0 --text "Brobbey, 12th minute" --alert
+eiland update match --value 1-0 --text "Goal, 12th minute" --alert
 ```
 
 ![The same match with a goal](images/score-alert.png)
@@ -319,7 +319,7 @@ Run the unit tests:
 swift test
 ```
 
-The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. The number at the end picks a part: 1, 2, 3, 6, 7 or 8. Without a number they all run. Only part 1, which opens a menu, asks you to leave the Mac alone. Part 6 checks that the closed island is never drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links.
+The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. The number at the end picks a part: 1, 2, 3, 6, 7, 8, 9 or 10. Without a number they all run. Only part 1, which opens a menu, asks you to leave the Mac alone. Part 6 checks that the closed island is never drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links. Part 9 checks that icons make room and that the island steps back for a menu, so your own menu bar icons may move for a moment. Part 10 takes a picture of every page and every alert.
 
 ```bash
 swift build && mkdir -p .build/pictures/downloads && EILAND_DOWNLOADS=.build/pictures/downloads .build/debug/Eiland --selftest .build/pictures 2

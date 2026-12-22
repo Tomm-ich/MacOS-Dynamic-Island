@@ -40,6 +40,8 @@ public struct Command: Codable, Equatable {
         c.title = title.map(Self.line)
         c.detail = detail.map(Self.line)
         c.value = value.map { String(Self.line($0).prefix(Self.maxValue)) }
+        c.symbol = symbol.map { String($0.prefix(60)) }
+        c.color = color.map { String($0.prefix(60)) }
         if let p = progress { c.progress = p.isFinite ? min(p, 1) : nil }
         let year = Date().timeIntervalSince1970 + 366 * 86_400
         if let u = until { c.until = u.isFinite && u <= year ? max(0, u) : nil }

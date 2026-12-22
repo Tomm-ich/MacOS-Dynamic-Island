@@ -153,7 +153,7 @@ extension IslandAlert {
             return AlertFace(symbol: reading.charging ? "bolt.fill" : reading.pluggedIn ? "powerplug.fill" : "bolt.slash.fill",
                              color: reading.pluggedIn ? .green : .white,
                              title: reading.charging ? tr("Charging", "Opladen") : reading.pluggedIn ? tr("Plugged In", "Aangesloten") : tr("On Battery", "Op batterij"),
-                             detail: tr("Battery \(reading.level)%", "Batterij \(reading.level)%"), accessory: 35)
+                             detail: tr("Battery \(reading.level)%", "Batterij \(reading.level)%"), accessory: 39)
         case .lowBattery(let level):
             return AlertFace(symbol: "battery.25percent", color: .red, title: tr("Low Battery", "Batterij bijna leeg"),
                              detail: tr("\(level)% remaining", "Nog \(level)% over"), state: AlertFace.careful())

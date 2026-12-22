@@ -81,6 +81,7 @@ final class Connection {
     func send(_ command: Command) -> Reply {
         guard var data = try? JSONEncoder().encode(command) else { return Reply(ok: false, error: tr("Internal error", "Interne fout")) }
         data.append(0x0A)
+        guard data.count <= LineBuffer.maxLine else { return Reply(ok: false, error: tr("This is too much text", "Dit is te veel tekst")) }
         guard data.withUnsafeBytes({ write(fd, $0.baseAddress, $0.count) }) == data.count else {
             return Reply(ok: false, error: tr("No connection to the app", "Geen verbinding met de app"))
         }
@@ -98,16 +99,22 @@ final class Connection {
     }
 }
 
+/// Many are used to writing `--title=Pizza`, which here is the same as `--title Pizza`.
+func unfolded(_ option: String) -> [String] {
+    guard option.hasPrefix("--"), let equals = option.firstIndex(of: "=") else { return [option] }
+    return [String(option[..<equals]), String(option[option.index(after: equals)...])]
+}
+
 /// Reads the options into the command and returns what is left.
 func parse(_ arguments: ArraySlice<String>, into command: inout Command) -> [String] {
     var rest: [String] = [], options: [(name: String, value: String?)] = []
     var i = arguments.startIndex
     while i < arguments.endIndex {
-        let word = arguments[i]
+        let parts = unfolded(arguments[i]), word = parts[0]
         i += 1
         guard word.hasPrefix("--") else { rest.append(word); continue }
         let name = String(word.dropFirst(2))
-        if Command.flags.contains(name) { options.append((name, nil)); continue }
+        if parts.count > 1 || Command.flags.contains(name) { options.append((name, parts.count > 1 ? parts[1] : nil)); continue }
         guard i < arguments.endIndex else { fail(tr("\(word) needs a value", "\(word) heeft een waarde nodig")) }
         options.append((name, arguments[i]))
         i += 1
@@ -148,7 +155,8 @@ func runCommand(_ arguments: ArraySlice<String>) -> Never {
     // Options come first; from the first other word on, or after --, it is the command itself.
     var i = arguments.startIndex
     while i < arguments.endIndex, arguments[i] != "--", arguments[i].hasPrefix("--") {
-        i += Command.flags.contains(String(arguments[i].dropFirst(2))) ? 1 : 2
+        let parts = unfolded(arguments[i])
+        i += parts.count > 1 || Command.flags.contains(String(parts[0].dropFirst(2))) ? 1 : 2
     }
     let split = min(i, arguments.endIndex)
     let words = Array(arguments[split...].drop { $0 == "--" })

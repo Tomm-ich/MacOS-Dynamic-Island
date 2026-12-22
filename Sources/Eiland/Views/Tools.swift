@@ -32,12 +32,14 @@ struct Tools: View {
         // Moves as one row along with the island.
         .geometryGroup()
         .opacity(shown ? 1 : 0)
+        .allowsHitTesting(model.takesClicks)
         .animation(.easeOut(duration: 0.2), value: shown)
     }
 
     private func button(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).dimmed(loose ? 1 : 0.78)
+            ZStack { Image(systemName: symbol).id(symbol).transition(Swap.fade()) }
+                .font(.system(size: 12, weight: .semibold)).dimmed(loose ? 1 : 0.78)
         }
         .buttonStyle(RoundButton(background: loose ? .black : .clear, size: loose ? IslandGeometry.looseToolSize : PanelLayout.toolSize))
         .overlay { if loose { ContrastLine(shape: Circle()) } }

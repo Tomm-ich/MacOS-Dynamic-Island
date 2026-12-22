@@ -16,8 +16,8 @@ final class MenuBarRoom {
     var need: () -> IconNeed? = { nil }
     var screen: () -> NSScreen? = { NSScreen.screens.first }
     private var last: CGFloat = 0
-    /// The same without a spacer.
-    private var atRest: CGFloat = 0
+    /// The same without a spacer, or nil when it has yet to be measured.
+    private var atRest: CGFloat?
     /// The screen it was measured on.
     private var measured: CGRect?
     private let spacer = IconSpacer()
@@ -93,7 +93,7 @@ final class MenuBarRoom {
     /// Looks again. If the screen is another one or has another size, nothing of before counts.
     func measure(after seconds: Double) {
         stale = true
-        if screen()?.frame != measured { atRest = 0 }
+        if screen()?.frame != measured { atRest = nil }
         update(after: seconds)
     }
 
@@ -118,11 +118,11 @@ final class MenuBarRoom {
             guard spacer.position != nil else { if stale { await lookAgain() }; return }
             return await release()
         }
-        if atRest == 0, spacer.position != nil { await release() }
+        if atRest == nil, spacer.position != nil { await release() }
         if spacer.position == nil {
             // When it is short anyway, the spacer itself tells how much room there is.
-            if stale, atRest == 0 || isEnough(need) || hopeless == need { await lookAgain() }
-            guard atRest > 0, !isEnough(need), hopeless != need else { return }
+            if stale, atRest == nil || isEnough(need) || hopeless == need { await lookAgain() }
+            guard atRest != nil, !isEnough(need), hopeless != need else { return }
         }
         guard let screen = screen(), Self.menuBarIsVisible(on: screen) else { return }
         await makeRoom(need, on: screen)
@@ -160,8 +160,9 @@ final class MenuBarRoom {
         var start = known[target] ?? SpacerSearch.start(target: target, offset: Self.hasButton ? button + 90 : 20)
         if let position = spacer.position {
             if isEnough(need) {
-                // Less will do. Only if that brings an icon back, and not for an open island, which closes again soon.
-                guard start > position, !need.coversButton else { return }
+                // Less will do. Only if that brings an icon back, which needs some room, and not for an open island,
+                // which closes again soon.
+                guard start > position, !need.coversButton, last - need.right > 24 else { return }
                 tell(min(last, need.right))
             } else {
                 start = min(start, position)
@@ -178,7 +179,7 @@ final class MenuBarRoom {
             reach = found
         } while search.moves(after: reach)
         // Nothing gained, for example because all that is left are icons of macOS itself.
-        if reach > target, half - reach <= atRest {
+        if reach > target, half - reach <= atRest ?? 0 {
             await release()
             return hopeless = need
         }
@@ -188,7 +189,7 @@ final class MenuBarRoom {
 
     private func release() async {
         // First the island, then the icons.
-        tell(min(last, atRest))
+        tell(min(last, atRest ?? last))
         stale = true
         spacer.remove()
         await lookAgain()

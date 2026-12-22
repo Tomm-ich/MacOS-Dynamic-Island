@@ -70,6 +70,8 @@ public struct IslandGeometry: Equatable {
         g.leading += left
         g.trailing += right
         g.height += extra
+        // From a notch it can only grow down, a loose island grows on all sides.
+        if floating { g.y -= extra / 2 }
         g.bottomRadius += extra / 2
         return g
     }
@@ -121,7 +123,7 @@ public struct StripLayout: Equatable {
     /// On the left are the menus of the app in front, so no more than one circle goes there.
     public static let maxLeft = 1
     /// For the curve at the top corner, and a little air before the first icon.
-    static let margin: CGFloat = 8
+    public static let margin: CGFloat = 8
 
     /// - Parameters:
     ///   - room: from the right edge of the notch to the first icon.
