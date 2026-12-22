@@ -7,7 +7,8 @@ import EilandCore
 extension SelfTest {
     func screens() async {
         // Without a notch by order, every screen is the same.
-        guard ProcessInfo.processInfo.environment["EILAND_FLOATING"] == nil else { return await films() }
+        let forced = getenv("EILAND_FLOATING") != nil
+        if forced { return await films() }
         let before = controller.displays, chosen = model.preferences.screen, panel = controller.panel
         defer { controller.displays = before; model.preferences.screen = chosen; controller.place() }
         model.preferences.screen = nil
