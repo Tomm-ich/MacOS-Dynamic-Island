@@ -805,20 +805,24 @@ final class IslandModel {
     private func click(_ target: String) {
         // An open island has its own buttons. A near miss must not throw you out of it.
         guard page == nil else { return }
-        if target == Self.mainTarget, let alert {
-            switch alert.kind {
-            case .welcome: return expandPrimary()
-            // Nothing to go to, so show the activity itself.
-            case .taskNews(let task) where task.source == nil && stack.contains(task.id): return expand(.activity(task.id))
-            case .taskDone(let task, _, _), .taskNews(let task): task.source.map(openApp)
-            default: break
-            }
-            if case .downloaded(_, let file?) = alert.kind { reveal(file) }
-            return dismiss(alert.id)
-        }
+        if target == Self.mainTarget, alert != nil { return clickAlert() }
         guard let id = target == Self.mainTarget ? stack.primary : target else { return expandPrimary() }
         if preferences.expandMode == .hold, open(id) { return }
         expand(.activity(id))
+    }
+
+    /// To what the alert is about, as far as there is something to go to.
+    func clickAlert() {
+        guard let alert else { return }
+        switch alert.kind {
+        case .welcome: return expandPrimary()
+        // Nothing to go to, so show the activity itself.
+        case .taskNews(let task) where task.source == nil && stack.contains(task.id): return expand(.activity(task.id))
+        case .taskDone(let task, _, _), .taskNews(let task): task.source.map(openApp)
+        default: break
+        }
+        if case .downloaded(_, let file?) = alert.kind { reveal(file) }
+        return dismiss(alert.id)
     }
 
     /// The artwork or title on an open page.
@@ -914,14 +918,6 @@ final class IslandModel {
         haptic(.levelChange)
         stack.hide(id)
         if page == .activity(id) { page = nil }
-    }
-
-    func color(of id: String) -> Color {
-        switch id {
-        case Self.musicID: music.tint
-        case Self.timerID: .orange
-        default: tasks[id]?.color ?? .white
-        }
     }
 
     /// For the menu and VoiceOver.

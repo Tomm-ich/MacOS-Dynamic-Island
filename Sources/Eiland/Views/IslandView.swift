@@ -32,14 +32,14 @@ struct IslandView: View {
                     // Not before the island itself is down there.
                     .transition(Swap.fade(after: 0.3))
             }
-            ForEach(Array(model.bubbles.enumerated()), id: \.element) { index, id in
+            ForEach(circles, id: \.name) { _, index, id in
                 let r = model.bubbleRect(index)
                 BubbleView(model: model, id: id, size: r.width)
                     .transition(drop(r, from: g))
                     .offset(x: r.midX, y: r.minY)
             }
             // Apart from the circles, because these come later and go sooner.
-            ForEach(Array(model.bubbles.enumerated()), id: \.element) { index, id in
+            ForEach(circles, id: \.name) { _, index, id in
                 let r = model.bubbleRect(index)
                 BubblePicture(model: model, id: id, size: r.width)
                     .transition(reduceMotion ? AnyTransition(.opacity) : .asymmetric(
@@ -58,6 +58,11 @@ struct IslandView: View {
         .environment(\.colorScheme, .dark)
         .symbolRenderingMode(.monochrome)
         .ignoresSafeArea()
+    }
+
+    /// On the other side of the island a circle is a new one, so that it does not pass underneath with its picture on.
+    private var circles: [(name: String, index: Int, id: String)] {
+        model.bubbles.enumerated().map { ($1 + ($0 < model.strip.bubbles ? "" : " left"), $0, $1) }
     }
 
     /// Everything except the menu bar icons. The edge moves along with the island, and always lies outside it.
@@ -153,7 +158,7 @@ struct IslandView: View {
     private var closing: AnyTransition { swap(out: 0.045) }
 
     private func swap(out: Double) -> AnyTransition {
-        reduceMotion ? .opacity : .asymmetric(
+        reduceMotion ? Swap.fade() : .asymmetric(
             insertion: AnyTransition(.blurReplace).combined(with: .scale(scale: 0.92, anchor: .top))
                 .animation(.easeOut(duration: 0.24).delay(Swap.pause)),
             removal: .opacity.animation(.easeOut(duration: out)))
@@ -165,6 +170,9 @@ struct IslandView: View {
         switch model.presentation {
         case .idle:
             Color.clear.id("idle")
+                // Without a pointer this is the way to the overview.
+                .accessibilityElement().accessibilityLabel("Eiland").accessibilityAddTraits(.isButton)
+                .accessibilityAction { model.expand(.home) }
         case .compact(let id):
             let strip = model.strip, waves = model.tasks[id]?.records == true && strip.trailing <= model.side
             CompactView(model: model, id: id, geometry: g, minimal: strip.minimal)
@@ -179,6 +187,7 @@ struct IslandView: View {
         case .expanded(let page):
             ExpandedView(model: model, page: page, geometry: g, swap: swap)
                 .allowsHitTesting(model.takesClicks)
+                .accessibilityAction(.escape) { model.collapse() }
                 .padding(.top, top).id("expanded").transition(closing)
         }
     }
@@ -238,6 +247,10 @@ struct CompactView: View {
     private var picture: CGFloat { model.metrics.symbolSize }
 
     var body: some View {
+        Spoken(changes: hasWords) { strip.activityAccessibility(model, id) }
+    }
+
+    private var strip: some View {
         HStack(spacing: 0) {
             if minimal, geometry.floating || (hasWords && task?.app == nil) {
                 leading.frame(width: geometry.floating ? geometry.width : geometry.leading)
@@ -254,7 +267,6 @@ struct CompactView: View {
             }
         }
         .frame(width: geometry.width, height: model.metrics.height)
-        .activityAccessibility(model, id)
     }
 
     private var hasWords: Bool { id == IslandModel.timerID || (task?.label != nil && !onlyWaves) }
@@ -332,13 +344,24 @@ extension View {
     }
 }
 
+/// VoiceOver reads the time as it is now, not as it was when the island was last drawn. For everyone else that costs nothing.
+struct Spoken<Content: View>: View {
+    var changes: Bool
+    @ViewBuilder var content: () -> Content
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    var body: some View {
+        if changes, voiceOver { TimelineView(.periodic(from: .now, by: 1)) { _ in content() } } else { content() }
+    }
+}
+
 struct TimerText: View {
     var timer: Countdown
 
     var body: some View {
         TimelineView(.periodic(from: phase, by: timer.isPaused ? 3600 : 1)) { context in
             Text(timer.text(at: context.date))
-                .monospacedDigit()
+                .monospacedDigit().contentTransition(.identity)
                 .foregroundStyle(.orange)
                 .lineLimit(1)
                 .fixedSize()
@@ -419,7 +442,7 @@ struct BubblePicture: View {
                 if let task = model.tasks[id] {
                     switch task.label {
                     // A score fits; a longer text does not, and then the picture says more.
-                    case .text(let text) where text.count <= 3: small(text, task.color)
+                    case .text(let text) where text.count <= 3 && textWidth(text, .systemFont(ofSize: size * 0.33, weight: .bold)) <= size - 6: small(text, task.color)
                     case .countdown(let end):
                         countdown(task.color, paused: false, left: { end.timeIntervalSince($0) },
                                   fraction: { end.timeIntervalSince($0) / max(1, end.timeIntervalSince(task.started)) })
