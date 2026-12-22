@@ -86,6 +86,7 @@ final class IslandController: NSObject, NSMenuDelegate {
     private let relay = RelayPanel()
     private(set) weak var openMenu: NSMenu?
     private let menuBarRoom = MenuBarRoom()
+    private(set) lazy var menuRetreat = MenuRetreat { [weak self] in self?.placeInMenuBar ?? .elsewhere }
     private var swipe = (dx: CGFloat(0), dy: CGFloat(0), done: false)
     private var swipedCircle: String?
 
@@ -103,6 +104,8 @@ final class IslandController: NSObject, NSMenuDelegate {
         menuBarRoom.screen = { Self.screen }
         menuBarRoom.isNeeded = { [weak model] in model.map { $0.presentation != .idle || $0.showsPrivacyDot } ?? false }
         menuBarRoom.onChange = { [weak model] in if model?.firstIcon != $0 { model?.firstIcon = $0 } }
+        menuBarRoom.need = { [weak model] in model?.iconNeed }
+        menuRetreat.onChange = { [weak model] in model?.retreated = $0 }
         place()
         panel.orderFrontRegardless()
         NotificationCenter.default.addObserver(self, selector: #selector(place),
@@ -120,7 +123,7 @@ final class IslandController: NSObject, NSMenuDelegate {
     }
 
     private func watchNeed() {
-        withObservationTracking { _ = menuBarRoom.isNeeded() } onChange: { [weak self] in
+        withObservationTracking { _ = menuBarRoom.isNeeded(); _ = menuBarRoom.need() } onChange: { [weak self] in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.menuBarRoom.needChanged(); self?.watchNeed() } }
         }
     }
@@ -241,6 +244,7 @@ final class IslandController: NSObject, NSMenuDelegate {
                 guard let self, !self.ignoresOthers else { return }
                 self.dragCount = NSPasteboard(name: .drag).changeCount
                 if self.model.page != nil, !self.model.menuOpen { self.model.collapse() }
+                self.menuRetreat.mouseDown()
             }
         }) { monitors.append(monitor) }
         // Over our own window, so that it lets go of the pointer the moment it leaves the island.
@@ -259,6 +263,7 @@ final class IslandController: NSObject, NSMenuDelegate {
         let takesEvents = inside || model.dragNearby
         if panel.ignoresMouseEvents == takesEvents { panel.ignoresMouseEvents = !takesEvents }
         model.setHovering(inside)
+        menuRetreat.pointerMoved()
         if takesEvents, pointerTimer == nil {
             // Over our own window the global monitor stays silent, so look for ourselves until the pointer leaves.
             let timer = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in
@@ -295,6 +300,16 @@ final class IslandController: NSObject, NSMenuDelegate {
         // Just opened by pressing beside the notch: give the pointer time to come down to the island.
         if model.page != nil, let from = model.openedFrom, from.contains(point.x), (-2...m.barHeight).contains(point.y) { return true }
         return model.bubble(at: point) != nil
+    }
+
+    /// Where the pointer is, as far as it matters to a closed island that shows something.
+    private var placeInMenuBar: Retreat.Place {
+        guard model.stack.primary != nil, model.page == nil, model.alert == nil, !model.menuOpen else { return .elsewhere }
+        let point = islandPoint
+        guard (-2...model.metrics.barHeight).contains(point.y), abs(point.x) <= (Self.screen?.frame.width ?? 0) / 2 else { return .elsewhere }
+        if pointerIsOnIsland { return .island }
+        let left = model.bubbles.indices.map { model.bubbleRect($0).minX }.reduce(model.geometry.minX, min)
+        return .menuBar(near: (left - Retreat.reach...left).contains(point.x), x: point.x)
     }
 
     private func scrolled(_ event: NSEvent) {
@@ -394,6 +409,9 @@ final class IslandController: NSObject, NSMenuDelegate {
                 self?.updateShortcut()
             })
         }
+        menu.addItem(ActionItem(tr("Icons Make Room", "Icoontjes maken ruimte"), on: model.preferences.makesRoom) { [model] in
+            model.preferences.makesRoom.toggle()
+        })
         menu.addItem(ActionItem(tr("Open at Login", "Start bij inloggen"), on: SMAppService.mainApp.status == .enabled) { Self.toggleLogin() })
         menu.addItem(ActionItem(tr("Show Demo", "Demo tonen")) { [model] in model.collapse(); model.demo() })
         menu.addItem(.separator())

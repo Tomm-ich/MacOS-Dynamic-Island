@@ -55,6 +55,7 @@ final class SelfTest {
             if part == nil || part == 6 { outline(); await besideTheIcons() }
             if part == nil || part == 7 { await inTheRoomOfARealMac(); await clearSwaps() }
             if part == nil || part == 8 { await callsAndStates(); await yourOwn() }
+            if part == nil || part == 9 { await besideTheMenus() }
             print(failures == 0 ? "SELF TEST PASSED" : "SELF TEST: \(failures) FAILED")
             exit(failures == 0 ? 0 : 1)
         }

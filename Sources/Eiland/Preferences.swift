@@ -42,11 +42,14 @@ final class Preferences {
     var expandMode: ExpandMode { didSet { defaults.set(expandMode.rawValue, forKey: "expandMode") } }
     /// The keyboard shortcut for the notepad.
     var shortcut: Bool { didSet { defaults.set(!shortcut, forKey: "shortcutOff") } }
+    /// Menu bar icons make room when the island needs it.
+    var makesRoom: Bool { didSet { defaults.set(!makesRoom, forKey: "iconsStay") } }
     @ObservationIgnored private let defaults = UserDefaults.standard
 
     init() {
         disabled = Set((defaults.stringArray(forKey: "disabledFeatures") ?? []).compactMap(Feature.init))
         shortcut = !defaults.bool(forKey: "shortcutOff")
+        makesRoom = !defaults.bool(forKey: "iconsStay")
         expandMode = defaults.string(forKey: "expandMode").flatMap(ExpandMode.init) ?? .hold
     }
 

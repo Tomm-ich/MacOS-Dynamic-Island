@@ -18,6 +18,8 @@ final class IslandModel {
     /// From the middle of the notch to the first menu bar icon. Careful until it has been measured.
     var firstIcon: CGFloat = 140
     var room: CGFloat { max(0, firstIcon - metrics.width / 2) }
+    /// The closed island makes way for a menu beside the notch.
+    var retreated = false
     private(set) var stack = ActivityStack()
     private(set) var tasks: [String: TaskInfo] = [:]
     private(set) var alerts: [IslandAlert] = []
@@ -90,7 +92,7 @@ final class IslandModel {
         if dragNearby { return .drop }
         if let page { return .expanded(page) }
         if let alert { return .alert(alert.id) }
-        if let primary = stack.primary { return .compact(primary) }
+        if let primary = stack.primary, !retreated { return .compact(primary) }
         return .idle
     }
 
@@ -127,6 +129,23 @@ final class IslandModel {
                     bubbleSize: IslandGeometry.bubbleSize(metrics), dot: showsPrivacyDot, room: room,
                     // Without a notch to go around, the pill is then only as wide as what it shows.
                     minimalRoom: metrics.floating && sides.minimal > 0 ? max(0, firstIcon - sides.minimal / 2) : nil)
+    }
+
+    /// The room that the menu bar icons should make to show everything in full, or nil when nothing shows. Does not
+    /// follow the pointer or a retreat, because then the icons would go back and forth.
+    var iconNeed: IconNeed? {
+        guard preferences.makesRoom else { return nil }
+        let notch = metrics.width / 2, unlocked = alert?.kind == .unlocked
+        if page != nil || (alert != nil && !unlocked) {
+            let side = restingGeometry.width / 2 + 4
+            return IconNeed(right: side, left: metrics.floating ? side : -notch, coversButton: true)
+        }
+        var sides: (leading: CGFloat, trailing: CGFloat) = unlocked ? (38, 38) : (0, 0)
+        if !unlocked, let primary = stack.primary { let its = compactSides(primary); sides = (its.leading, its.trailing) }
+        let right = StripLayout.wanted(trailing: sides.trailing, bubbles: unlocked ? 0 : stack.bubbles.count,
+                                       bubbleSize: IslandGeometry.bubbleSize(metrics), dot: showsPrivacyDot)
+        guard right > 0 else { return nil }
+        return IconNeed(right: notch + right, left: metrics.floating ? notch + max(sides.leading, sides.trailing) + 8 : -notch)
     }
 
     var pages: [Page] { stack.visible.map(Page.activity) + [.home] + (preferences.isOn(.notes) ? [.notes] : []) }
