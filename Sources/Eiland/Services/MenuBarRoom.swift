@@ -26,6 +26,7 @@ final class MenuBarRoom {
     private var asked: IconNeed?
     /// Making room did not work, and will not until the icons change.
     private var hopeless: IconNeed?
+    private var failures = 0
     private var observers: [Any] = []
     private var waiting: Task<Void, Never>?
     private var busy = false
@@ -87,7 +88,8 @@ final class MenuBarRoom {
         // More room comes at once. Less can wait: the island often needs it back a moment later, and icons that go
         // back and forth are worse than icons that stay away a little longer.
         if spacer.position == nil { return update(after: 0.05) }
-        update(after: new.map { isEnough($0) ? 10 : 0.05 } ?? 1.5)
+        guard let new, !fitsAtRest(new) else { return update(after: 1.5) }
+        update(after: isEnough(new) ? 10 : 0.05)
     }
 
     /// Looks again. If the screen is another one or has another size, nothing of before counts.
@@ -118,7 +120,7 @@ final class MenuBarRoom {
             guard spacer.position != nil else { if stale { await lookAgain() }; return }
             return await release()
         }
-        if atRest == nil, spacer.position != nil { await release() }
+        if spacer.position != nil, atRest == nil || fitsAtRest(need) { await release() }
         if spacer.position == nil {
             // When it is short anyway, the spacer itself tells how much room there is.
             if stale, atRest == nil || isEnough(need) || hopeless == need { await lookAgain() }
@@ -131,7 +133,7 @@ final class MenuBarRoom {
     private func lookAgain() async {
         guard let room = await look() else { return }
         stale = false
-        if room != atRest { known = [:]; hopeless = nil }
+        if room != atRest { known = [:]; hopeless = nil; failures = 0 }
         atRest = room
         measured = screen()?.frame
         tell(room)
@@ -149,6 +151,9 @@ final class MenuBarRoom {
 
     /// Only a notch makes macOS hide icons. Beside a loose pill they just move over to the other side of it.
     private func button(_ need: IconNeed) -> CGFloat { Self.hasButton && need.left < 0 ? SpacerSearch.button : 0 }
+
+    /// All icons may be back in their own place.
+    private func fitsAtRest(_ need: IconNeed) -> Bool { (atRest ?? 0) >= need.right }
 
     private func isEnough(_ need: IconNeed) -> Bool {
         last + (need.coversButton && spacer.position != nil ? button(need) : 0) >= need.right
@@ -173,8 +178,11 @@ final class MenuBarRoom {
         repeat {
             if spacer.position != search.position { spacer.place(at: search.position, width: far - target + button + 60) }
             guard let found = await settled(far: far, button: button, on: screen) else {
+                // Other icons moved at the same time. That passes, so it is worth another try.
                 await release()
-                return hopeless = need
+                failures += 1
+                if failures < 3 { update(after: 2) } else { hopeless = need }
+                return
             }
             reach = found
         } while search.moves(after: reach)
@@ -183,6 +191,7 @@ final class MenuBarRoom {
             await release()
             return hopeless = need
         }
+        failures = 0
         known[target] = search.position
         tell(half - reach)
     }
