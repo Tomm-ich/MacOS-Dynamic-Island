@@ -34,6 +34,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             NSLog("Eiland: the 'eiland' command does not work now: \(error.localizedDescription)")
         }
+        // Someone else takes a turn on this Mac, with the same keyboard.
+        for (name, selector) in [(NSWorkspace.sessionDidResignActiveNotification, #selector(locked)), (NSWorkspace.sessionDidBecomeActiveNotification, #selector(back))] {
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector: selector, name: name, object: nil)
+        }
         DistributedNotificationCenter.default().addObserver(
             self, selector: #selector(locked), name: Notification.Name("com.apple.screenIsLocked"), object: nil)
         DistributedNotificationCenter.default().addObserver(
@@ -50,6 +54,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func locked() { model.screenLocked() }
     @objc private func unlocked() { model.screenUnlocked() }
+    /// The lock screen usually comes first. Without one, this is all there is.
+    @objc private func back() { model.sessionReturned() }
 
     /// An eiland:// link, from Shortcuts for example.
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -75,7 +81,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    func applicationWillTerminate(_ notification: Notification) { server?.stop() }
+    func applicationWillTerminate(_ notification: Notification) {
+        model.levels.stop()
+        server?.stop()
+    }
 }
 
 MainActor.assumeIsolated {

@@ -7,6 +7,8 @@ import IOKit.hid
 @MainActor
 final class AccessoryMonitor {
     var onConnected: (_ name: String, _ symbol: String) -> Void = { _, _ in }
+    /// Any input device at all, also what is no news.
+    var onAnything: () -> Void = {}
     private var port: IONotificationPortRef?
     private var iterator: io_iterator_t = 0
     /// After waking, everything connects again by itself. Nobody needs to hear that.
@@ -32,6 +34,7 @@ final class AccessoryMonitor {
     }
 
     private func arrived(_ iterator: io_iterator_t, tell: Bool) {
+        if tell { onAnything() }
         while case let device = IOIteratorNext(iterator), device != 0 {
             defer { IOObjectRelease(device) }
             func read(_ key: String) -> Any? { IORegistryEntryCreateCFProperty(device, key as CFString, nil, 0)?.takeRetainedValue() }

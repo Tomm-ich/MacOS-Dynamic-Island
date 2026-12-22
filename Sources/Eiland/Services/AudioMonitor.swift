@@ -1,4 +1,6 @@
+import AudioToolbox
 import CoreAudio
+import EilandCore
 import Foundation
 import Observation
 
@@ -12,7 +14,11 @@ final class AudioMonitor {
     @ObservationIgnored private var current: AudioObjectID = 0
     @ObservationIgnored private var muted: Bool?
     @ObservationIgnored var output: () -> AudioObjectID? = { AudioProperty.system(kAudioHardwarePropertyDefaultOutputDevice).uint32() }
+    /// The volume went up or down, whoever did it.
+    @ObservationIgnored var onVolume: () -> Void = {}
     @ObservationIgnored private var watchedForMute: Set<AudioObjectID> = []
+    /// What to go back to on a device without a mute of its own.
+    @ObservationIgnored private var beforeMute: Double?
     /// Replaceable, because a test must not turn off the sound of the Mac it runs on. nil: cannot be muted.
     @ObservationIgnored var isMuted: (AudioObjectID) -> Bool? = {
         AudioProperty($0, kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeOutput).uint32().map { $0 == 1 }
@@ -50,12 +56,14 @@ final class AudioMonitor {
     func outputChanged(announce tell: Bool) {
         guard let device = output(), device != current else { return }
         current = device
+        beforeMute = nil
         outputName = Self.name(device)
         outputSymbol = symbol(device)
         // Another device has its own mute. That is no news about the sound.
         muted = isMuted(device)
         if watchedForMute.insert(device).inserted {
             AudioProperty(device, kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeOutput).listen { [weak self] in self?.muteChanged() }
+            Self.volume(device).listen { [weak self] in self?.onVolume() }
         }
         if tell, isWireless(device) || Self.isAirPlay(device) { announce(device) }
     }
@@ -65,6 +73,64 @@ final class AudioMonitor {
         let before = muted
         muted = now
         if before != nil { onMute(now) }
+    }
+
+    // MARK: Changing the volume
+
+    /// Left and right together, as the menu bar has it.
+    private static func volume(_ device: AudioObjectID) -> AudioProperty {
+        AudioProperty(device, kAudioHardwareServiceDeviceProperty_VirtualMainVolume, scope: kAudioObjectPropertyScopeOutput)
+    }
+
+    /// Replaceable, because a test must not change the sound of the Mac it runs on.
+    @ObservationIgnored var readVolume: (AudioObjectID) -> Double? = { device in
+        AudioMonitor.volume(device).isSettable ? AudioMonitor.volume(device).float().map(Double.init) : nil
+    }
+    @ObservationIgnored var writeVolume: (AudioObjectID, Double) -> Bool = { AudioMonitor.volume($0).set(Float($1)) }
+    @ObservationIgnored var writeMute: (AudioObjectID, Bool) -> Bool = {
+        AudioProperty($0, kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeOutput).set(UInt32($1 ? 1 : 0))
+    }
+
+    /// Does what the key says, and tells how it is after that. Without a level the device cannot be changed from here.
+    func press(_ key: LevelKey, fine: Bool) -> Level {
+        // Sound can move to another device at any moment.
+        if output() != current { outputChanged(announce: false) }
+        let device = current, silent = isMuted(device) ?? (beforeMute != nil)
+        // Speakers say how loud with their waves. Headphones are easier to recognize as themselves.
+        func result(_ level: Double?, muted: Bool) -> Level {
+            Level(symbol: muted ? "speaker.slash.fill" : isWireless(device) ? outputSymbol : "speaker.wave.3.fill", value: level, off: muted)
+        }
+        guard let level = readVolume(device) else {
+            guard key == .mute, isMuted(device) != nil else { return result(nil, muted: silent) }
+            return result(nil, muted: mute(device, !silent) ? !silent : silent)
+        }
+        // Someone turned it up in another way in the meantime.
+        if level > 0 { beforeMute = nil }
+        if key == .mute {
+            guard isMuted(device) != nil, mute(device, !silent) else {
+                // No mute of its own, so all the way down and back.
+                let back = beforeMute
+                beforeMute = back == nil ? level : nil
+                _ = writeVolume(device, back ?? 0)
+                return result(back ?? level, muted: back == nil)
+            }
+            return result(level, muted: !silent)
+        }
+        let start = beforeMute ?? level, next = LevelStep.next(start, up: key == .volumeUp, fine: fine)
+        beforeMute = nil
+        _ = writeVolume(device, next)
+        // Louder means that you want to hear it.
+        if key == .volumeUp, silent, isMuted(device) != nil { _ = mute(device, false) }
+        return result(next, muted: next == 0 || (silent && key == .volumeDown && isMuted(device) != nil))
+    }
+
+    private func mute(_ device: AudioObjectID, _ on: Bool) -> Bool {
+        let before = muted
+        // Told already, by the key itself.
+        muted = on
+        if writeMute(device, on) { return true }
+        muted = before
+        return false
     }
 
     private static func isAirPlay(_ device: AudioObjectID) -> Bool {

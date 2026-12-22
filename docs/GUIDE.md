@@ -9,6 +9,7 @@
 - [Timer](#timer)
 - [Downloads](#downloads)
 - [Alerts and the privacy dot](#alerts-and-the-privacy-dot)
+- [Only in the island](#only-in-the-island)
 - [Terminal](#terminal)
 - [Deliveries, matches and flights](#deliveries-matches-and-flights)
 - [Shortcuts and Siri](#shortcuts-and-siri)
@@ -134,6 +135,30 @@ You can switch each kind off in the menu, under **Live Activities**.
 
 Alerts wait while the island is open. When it closes, you see only what is still news: a finished download is kept for two minutes, a charger or headphones for a few seconds.
 
+## Only in the island
+
+macOS has pop-ups of its own for some of what the island shows. Eiland asks once whether you want to do something about that. Later you find it in the menu, under **Only in the Island**.
+
+![The volume in the island](images/volume.png)
+
+| What | How to see it only in the island |
+|---|---|
+| **Volume and brightness** | Choose **Turn On**. Eiland does the rest |
+| **The song in the menu bar** (macOS 27.3 and later) | Turn off **Now Playing** in **System Settings** > **Menu Bar** > **Live Activities**. Only you can do that. Eiland opens the page, and tells you when it is done |
+| **The AirPods pop-up** (macOS 27 and later) | In **System Settings** > **Bluetooth**, click ⓘ next to your AirPods and set **Connect to This Mac** to **When Last Connected to This Mac**. Your AirPods then no longer switch to this Mac by themselves, so you may want to leave this as it is |
+
+These stay, because macOS has no switch for them that an app or you can use: the low battery warning of macOS, the AirPods battery warning, and the pop-up for a Focus. Questions from macOS, such as whether an app may use your camera, always come from macOS itself.
+
+**How volume and brightness work.** While this is on, Eiland turns the keys for volume and brightness into F16 to F20 and sets the volume and the brightness itself. This needs no permission, and Eiland does not see what you type.
+
+- Hold **Option** and **Shift** for small steps. **Option** alone opens the settings for sound or displays, as you are used to. Not every version of macOS lets an app use these two combinations.
+- Behind the lock screen macOS has its keys again.
+- When Eiland quits or crashes, a small helper gives the keys back at once. Should a key ever stay silent, restart your Mac or run `/Applications/Eiland.app/Contents/Helpers/eiland give-back-keys`.
+- If you swipe on your AirPods to change the volume, macOS may still show its own pop-up.
+- If your keyboard has real F16 to F20 keys, those also change the volume and brightness while this is on.
+- Without a notch, the island is not there while an app fills the whole screen. The volume and the brightness do change, but you do not see a bar.
+- If a display does not let your Mac change its volume, the island says so.
+
 ## Terminal
 
 Put the `eiland` command in your path once. Run this, then open a new Terminal window:
@@ -252,6 +277,7 @@ Everything is in the menu: right-click the island, or point at the open island a
 - **Expand By**: click, press and hold, or hover.
 - **Hide**: hide the activity under the pointer, for whoever has a mouse.
 - **Live Activities**: switch each kind of activity or alert on or off.
+- **Only in the Island**: see things once instead of twice. See [Only in the island](#only-in-the-island).
 - **Icons Make Room**: let icons close to the notch step aside. See [Menu bar icons](#menu-bar-icons).
 - **Open at Login**: start Eiland with your Mac.
 
@@ -264,6 +290,8 @@ Eiland follows **Reduce motion** and **Increase contrast** in System Settings > 
 **I do not see anything.** On a Mac with a notch, the island at rest is as large as the notch. Right-click the notch: if a menu opens, Eiland is running.
 
 **The music buttons do nothing, or there is no artwork.** Allow Eiland in **System Settings** > **Privacy & Security** > **Automation**.
+
+**A volume or brightness key does nothing.** Turn off **Only in the Island** > **Volume and Brightness** in the menu. See [Only in the island](#only-in-the-island).
 
 **An icon is missing from the menu bar, or the island covers a menu.** See [Menu bar icons](#menu-bar-icons).
 
@@ -308,7 +336,7 @@ To uninstall, turn off **Open at Login**, choose **Quit Eiland**, and move the a
 |---|---|
 | `Sources/EilandCore` | Logic without a user interface: activities, geometry, commands and links, plans, calls, network news, languages |
 | `Sources/Eiland` | The app. `IslandModel` decides what shows, `IslandWindow` handles the window, the pointer and the menu |
-| `Sources/Eiland/Services` | Music, audio, power, network, accessories, downloads, privacy, the room in the menu bar and the command server |
+| `Sources/Eiland/Services` | Music, audio, power, network, accessories, downloads, privacy, the keys for volume and brightness, the room in the menu bar and the command server |
 | `Sources/Eiland/Views` | SwiftUI views |
 | `Sources/EilandCLI` | The `eiland` command |
 | `scripts` | Builds the app bundle, its icon and the downloads |
@@ -319,7 +347,7 @@ Run the unit tests:
 swift test
 ```
 
-The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. The number at the end picks a part: 1, 2, 3, or 6 to 12. Without a number they all run. Only part 1, which opens a menu, asks you to leave the Mac alone. Part 6 checks that the closed island is never drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links. Part 9 checks that icons make room and that the island steps back for a menu, so your own menu bar icons may move for a moment. Part 10 takes a picture of every page and every alert. Part 11 follows the outline in every frame while the island moves, and part 12 checks sizes, buttons and clicks.
+The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. The number at the end picks a part: 1, 2, 3, or 6 to 13. Without a number they all run. Only part 1, which opens a menu, asks you to leave the Mac alone. Part 6 checks that the closed island is never drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links. Part 9 checks that icons make room and that the island steps back for a menu, so your own menu bar icons may move for a moment. Part 10 takes a picture of every page and every alert. Part 11 follows the outline in every frame while the island moves, part 12 checks sizes, buttons and clicks, and part 13 tests what shows only in the island, with a keyboard and speakers that do not exist.
 
 ```bash
 swift build && mkdir -p .build/pictures/downloads && EILAND_DOWNLOADS=.build/pictures/downloads .build/debug/Eiland --selftest .build/pictures 2
@@ -335,12 +363,14 @@ swift build && mkdir -p .build/pictures/downloads && EILAND_DOWNLOADS=.build/pic
 | `EILAND_FILM=1` | Saves every frame that part 7 and 8 look at |
 | `EILAND_IDENTITY=-` | Makes the build script sign without a certificate |
 
+Eiland uses public APIs, with one exception: the brightness of the screen goes through `DisplayServices`, because macOS has no public way to change it. If that ever disappears, the brightness keys simply stay with macOS.
+
 macOS treats an app by the SDK it was built with, and a local build can carry another SDK version than the download. A right click once worked in every local build and not in the download. So before a release, also run the self test on a copy that is marked the same way:
 
 ```bash
 vtool -set-build-version macos 14.4 26.5 -replace -output .build/marked .build/debug/Eiland && codesign --force --sign - .build/marked
 ```
 
-To make a release, raise `VERSION` and `BUILD` in `scripts/build-app.sh`, update `.github/release-notes.md`, and push to `main`. GitHub tests the code and builds the app for Apple Silicon and Intel, often with an older compiler than yours. When that went well, push a tag such as `v3.1` to publish it.
+To make a release, raise `VERSION` and `BUILD` in `scripts/build-app.sh`, update `.github/release-notes.md`, and push to `main`. GitHub tests the code and builds the app for Apple Silicon and Intel, often with an older compiler than yours. When that went well, push a tag such as `v3.2` to publish it.
 
 Texts in the app are written as `tr("English", "Nederlands")`, so both languages stay together.

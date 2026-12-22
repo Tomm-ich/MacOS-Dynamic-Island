@@ -8,7 +8,8 @@ Music, calls, timers, downloads, your own activities and system alerts live in t
 
 *Drawn by the app itself during its self test, on a made-up background.*
 
-- **Native.** Swift and SwiftUI, no dependencies, no private APIs. Close to no CPU use at rest.
+- **Native.** Swift and SwiftUI, no dependencies. Close to no CPU use at rest.
+- **Not twice.** If you like, volume and brightness show in the island instead of in the pop-up of macOS. For music and AirPods, Eiland shows you which switch to turn.
 - **Private.** No account, no tracking. What you put in the island stays on your Mac.
 - **Out of the way.** Closed, the island stays beside your menu bar icons. Icons close to the notch step aside when it needs the space.
 - **Yours to fill.** `eiland run make` shows your build in the notch, and a Shortcut or Siri can put a delivery, a match or a timer there.
@@ -67,6 +68,7 @@ Did you use the notepad of version 2? It is gone, but [your notes are still ther
 ## What it cannot do
 
 - Show Live Activities of other apps, or navigation. macOS does not give apps access to those.
+- Take over every pop-up of macOS. The [guide](docs/GUIDE.md#only-in-the-island) tells which ones can go.
 - Answer or end a call, or tell who is calling. It shows that you are in a call and for how long. For the rest, a button takes you to the app.
 - Recognize a call in a browser. macOS only says that the browser uses the microphone.
 - Show downloads outside your Downloads folder.

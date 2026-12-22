@@ -53,10 +53,19 @@ struct TaskInfo: Equatable, Identifiable {
     }
 }
 
+/// How loud or how bright, right after pressing a key for it.
+struct Level: Equatable {
+    var symbol: String
+    /// nil: this device cannot be changed from here.
+    var value: Double?
+    var off = false
+    var isBrightness = false
+}
+
 struct IslandAlert: Equatable, Identifiable {
     /// The state of the Mac itself. Like on iPhone: short, and nothing to press.
     enum Status: Equatable {
-        case muted, unmuted, wifiOff, offline, online, hotspot
+        case muted, unmuted, wifiOff, offline, online, hotspot, levelsFailed
         var isSound: Bool { self == .muted || self == .unmuted }
     }
 
@@ -71,28 +80,38 @@ struct IslandAlert: Equatable, Identifiable {
         case taskDone(TaskInfo, success: Bool, elapsed: TimeInterval)
         case taskNews(TaskInfo)
         case downloaded(name: String?, file: URL?)
+        /// macOS shows this too. A click tells how to change that.
+        case duplicate(Duplicate)
+        case solved(Duplicate)
+        case level(Level)
     }
 
     let id = UUID()
-    let created = Date()
+    var created = Date()
     var kind: Kind
 
     /// Old news is no news: a charger from a minute ago needs no announcement.
     var isStale: Bool {
         switch kind {
-        case .power, .status, .connected, .unlocked, .taskNews: Date().timeIntervalSince(created) > 8
+        case .power, .status, .connected, .unlocked, .taskNews, .solved: Date().timeIntervalSince(created) > 8
         // Still worth knowing when the island was open for a while.
         case .downloaded: Date().timeIntervalSince(created) > 120
+        case .level: Date().timeIntervalSince(created) > 2
         default: false
         }
     }
     var isTimer: Bool { if case .timerDone = kind { true } else { false } }
+    var isLevel: Bool { if case .level = kind { true } else { false } }
+    /// Short and small. No reason to move the icons in the menu bar.
+    var sparesIcons: Bool { kind == .unlocked || isLevel }
 
     var seconds: Double {
         switch kind {
         case .welcome: 7
         case .power, .status, .unlocked: 2.5
-        case .connected: 3.5
+        case .connected, .solved: 3.5
+        case .duplicate: 8
+        case .level: 1.4
         case .lowBattery, .taskDone, .taskNews, .downloaded: 5
         case .timerDone: 60
         }
@@ -106,6 +125,7 @@ struct IslandAlert: Equatable, Identifiable {
         case (.status(let new), .status(let old)): new.isSound == old.isSound
         case (.taskNews(let new), .taskNews(let old)): new.id == old.id
         case (.taskDone(let new, _, _), .taskNews(let old)): new.id == old.id
+        case (.duplicate(let new), .duplicate(let old)), (.solved(let new), .duplicate(let old)): new == old
         default: false
         }
     }
@@ -145,7 +165,7 @@ struct AlertFace {
 extension IslandAlert {
     var face: AlertFace? {
         switch kind {
-        case .unlocked: return nil
+        case .unlocked, .level: return nil
         case .welcome:
             return AlertFace(symbol: "hand.tap.fill", color: .cyan, title: tr("Click the island to open it", "Klik op het eiland om te openen"),
                              detail: tr("Welcome to Eiland", "Welkom bij Eiland"))
@@ -173,6 +193,10 @@ extension IslandAlert {
         case .downloaded(let name, _):
             return AlertFace(symbol: "arrow.down.circle.fill", color: .blue, title: name ?? tr("Your download", "Je download"),
                              detail: tr("Downloaded", "Gedownload"), state: AlertFace.good)
+        case .duplicate(let duplicate):
+            return AlertFace(symbol: duplicate.symbol, title: duplicate.question, detail: tr("Click to see how to change that", "Klik om dat aan te passen"))
+        case .solved(let duplicate):
+            return AlertFace(symbol: duplicate.symbol, title: tr("Only in the island now", "Nu alleen in het eiland"), detail: duplicate.name, state: AlertFace.good)
         }
     }
 
@@ -181,6 +205,45 @@ extension IslandAlert {
         let time = clockText(elapsed)
         return success ? tr("Done after \(time)", "Klaar na \(time)") : tr("Failed after \(time)", "Mislukt na \(time)")
     }
+}
+
+extension Duplicate {
+    var symbol: String {
+        switch self {
+        case .music: "music.note"
+        case .headphones: "airpods.pro"
+        case .levels: "speaker.wave.2.fill"
+        }
+    }
+    var name: String {
+        switch self {
+        case .music: tr("Music", "Muziek")
+        case .headphones: tr("AirPods", "AirPods")
+        case .levels: tr("Volume and Brightness", "Volume en helderheid")
+        }
+    }
+    var question: String {
+        switch self {
+        case .music: tr("Music shows twice", "Muziek staat er dubbel")
+        case .headphones: tr("AirPods show twice", "AirPods staan er dubbel")
+        case .levels: tr("Volume in the island?", "Volume in het eiland?")
+        }
+    }
+    /// What to do about it, and honestly what that costs.
+    var advice: String {
+        switch self {
+        case .music:
+            tr("macOS shows it in the menu bar as well. Turn off “Now Playing” there, at the bottom under Live Activities.",
+               "macOS toont het ook in de menubalk. Zet daar “Huidig onderdeel” uit, onderaan bij Live activiteiten.")
+        case .headphones:
+            tr("To stop the one of macOS, click ⓘ and choose “When Last Connected”. They then no longer switch to this Mac by themselves.",
+               "Die van macOS stopt als je bij ⓘ kiest voor “Bij laatste keer verbonden”. Ze wisselen dan niet meer vanzelf naar deze Mac.")
+        case .levels:
+            tr("Eiland then handles the keys for volume and brightness, so macOS no longer shows its own pop-up.",
+               "Eiland regelt dan de toetsen voor volume en helderheid, zodat macOS geen eigen venster meer toont.")
+        }
+    }
+    var action: String { self == .levels ? tr("Turn On", "Zet aan") : tr("Open Settings", "Open instellingen") }
 }
 
 extension IslandAlert.Status {
@@ -192,6 +255,7 @@ extension IslandAlert.Status {
         case .offline: tr("No Internet", "Geen internet")
         case .online: tr("Back Online", "Weer online")
         case .hotspot: tr("Personal Hotspot", "Persoonlijke hotspot")
+        case .levelsFailed: tr("Volume stays with macOS", "Volume blijft bij macOS")
         }
     }
     var symbol: String {
@@ -202,12 +266,14 @@ extension IslandAlert.Status {
         case .offline: "wifi.exclamationmark"
         case .online: "wifi"
         case .hotspot: "personalhotspot"
+        case .levelsFailed: "speaker.wave.2.fill"
         }
     }
     /// The small line and the bold line of its alert. The title says both at once, for VoiceOver.
     var subject: String {
         switch self {
         case .muted, .unmuted: tr("Sound", "Geluid")
+        case .levelsFailed: tr("The keys are not available", "De toetsen zijn niet beschikbaar")
         case .wifiOff: tr("Wi-Fi", "Wifi")
         case .offline, .online, .hotspot: "Internet"
         }
@@ -219,13 +285,14 @@ extension IslandAlert.Status {
         case .offline: tr("No Connection", "Geen verbinding")
         case .online: tr("Back Online", "Weer online")
         case .hotspot: tr("Personal Hotspot", "Persoonlijke hotspot")
+        case .levelsFailed: tr("Stays with macOS", "Blijft bij macOS")
         }
     }
     var state: AlertFace.State {
         switch self {
         case .muted: AlertFace.bad()
         case .wifiOff: AlertFace.bad(.orange)
-        case .offline: AlertFace.careful(.orange)
+        case .offline, .levelsFailed: AlertFace.careful(.orange)
         case .unmuted, .online, .hotspot: AlertFace.good
         }
     }

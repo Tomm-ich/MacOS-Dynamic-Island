@@ -41,12 +41,21 @@ final class Preferences {
     var expandMode: ExpandMode { didSet { defaults.set(expandMode.rawValue, forKey: "expandMode") } }
     /// Menu bar icons make room when the island needs it.
     var makesRoom: Bool { didSet { defaults.set(!makesRoom, forKey: "iconsStay") } }
+    /// The island takes care of the keys for volume and brightness.
+    var takesLevels: Bool { didSet { defaults.set(takesLevels, forKey: "levelKeys") } }
+    /// The keys are out right now. Still true at the start means that the last time was cut short.
+    @ObservationIgnored var keysAreOut: Bool { didSet { if keysAreOut != oldValue { defaults.set(keysAreOut, forKey: "keysAreOut") } } }
+    /// What the user was already asked about. Once is enough: after that it is in the menu.
+    @ObservationIgnored private(set) var asked: Set<Duplicate>
     @ObservationIgnored private let defaults = UserDefaults.standard
 
     init() {
         // Skips what an older version could switch off and this one no longer has.
         disabled = Set((defaults.stringArray(forKey: "disabledFeatures") ?? []).compactMap(Feature.init))
         makesRoom = !defaults.bool(forKey: "iconsStay")
+        takesLevels = defaults.bool(forKey: "levelKeys")
+        keysAreOut = defaults.bool(forKey: "keysAreOut")
+        asked = Set((defaults.stringArray(forKey: "askedAbout") ?? []).compactMap(Duplicate.init))
         expandMode = defaults.string(forKey: "expandMode").flatMap(ExpandMode.init) ?? .click
     }
 
@@ -56,6 +65,15 @@ final class Preferences {
         disabled.formSymmetricDifference([feature])
         defaults.set(disabled.map(\.rawValue).sorted(), forKey: "disabledFeatures")
     }
+
+    func setAsked(_ duplicate: Duplicate) {
+        guard asked.insert(duplicate).inserted else { return }
+        defaults.set(asked.map(\.rawValue).sorted(), forKey: "askedAbout")
+    }
+
+    #if DEBUG
+    func forgetAsked() { asked = [] }
+    #endif
 
     /// True exactly once, on the very first launch.
     func consumeFirstLaunch() -> Bool {

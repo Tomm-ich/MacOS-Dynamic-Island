@@ -22,6 +22,27 @@ struct AudioProperty {
         return AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value) == noErr ? value : nil
     }
 
+    func set(_ value: UInt32) -> Bool {
+        var address = address, value = value
+        return AudioObjectSetPropertyData(object, &address, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value) == noErr
+    }
+
+    func float() -> Float? {
+        var address = address, value: Float = 0, size = UInt32(MemoryLayout<Float>.size)
+        return AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value) == noErr ? value : nil
+    }
+
+    func set(_ value: Float) -> Bool {
+        var address = address, value = value
+        return AudioObjectSetPropertyData(object, &address, 0, nil, UInt32(MemoryLayout<Float>.size), &value) == noErr
+    }
+
+    /// Whether it can be changed at all. The sound of a television often cannot.
+    var isSettable: Bool {
+        var address = address, answer: DarwinBoolean = false
+        return AudioObjectIsPropertySettable(object, &address, &answer) == noErr && answer.boolValue
+    }
+
     func string() -> String? {
         var address = address, value: Unmanaged<CFString>?
         var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)

@@ -9,6 +9,10 @@ struct AlertView: View {
     var body: some View {
         if let face = alert.face {
             panel(face)
+        } else if case .level(let level) = alert.kind {
+            LevelView(level: level).padding(.top, model.metrics.floating ? 0 : model.metrics.height - 2)
+                .padding(.bottom, model.metrics.floating ? 0 : 4)
+                .frame(width: geometry.width, height: geometry.height)
         } else {
             HStack(spacing: 0) {
                 // Without a notch and with little room there are no sides, only the lock.
@@ -90,6 +94,39 @@ struct AlertView: View {
             }
         default: EmptyView()
         }
+    }
+}
+
+/// How loud or how bright: the only thing that matters while a key is down.
+private struct LevelView: View {
+    var level: Level
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: level.symbol, variableValue: level.value ?? 1)
+                .font(.system(size: 17, weight: .medium)).foregroundStyle(.white)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 28)
+            if let value = level.value {
+                GeometryReader { space in
+                    ZStack(alignment: .leading) {
+                        Rectangle().fill(.white.opacity(0.28))
+                        Rectangle().fill(.white.opacity(level.off ? 0.45 : 1)).frame(width: space.size.width * value)
+                    }
+                    .clipShape(Capsule())
+                }
+                .frame(height: 7)
+                .animation(.easeOut(duration: 0.12), value: level)
+            } else {
+                Text(tr("Not adjustable from here", "Hier niet te regelen")).font(.system(size: 13, weight: .medium)).dimmed(0.63)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.leading, 22)
+        .padding(.trailing, 28)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(level.isBrightness ? tr("Brightness", "Helderheid") : tr("Volume", "Volume"))
+        .accessibilityValue(level.off ? tr("Silent", "Geluid uit") : level.value.map { "\(Int(($0 * 100).rounded()))%" } ?? "")
     }
 }
 

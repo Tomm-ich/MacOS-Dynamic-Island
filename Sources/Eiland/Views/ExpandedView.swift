@@ -15,6 +15,7 @@ struct ExpandedView: View {
             Group {
                 switch page {
                 case .home: HomePage(model: model).padding(.top, row + 4)
+                case .duplicate(let duplicate): AdvicePage(model: model, duplicate: duplicate).padding(.top, row)
                 case .activity(IslandModel.musicID): MusicPage(music: model.music) { model.openFromPage(IslandModel.musicID) }
                 case .activity(IslandModel.timerID): TimerPage(timer: model.timer).padding(.top, row)
                 case .activity(let id):
@@ -296,6 +297,40 @@ struct TaskPage: View {
                 Text(clockText(context.date.timeIntervalSince(task.started))).foregroundStyle(task.color)
             }
         }
+    }
+}
+
+/// What macOS shows as well, and where to switch that off.
+private struct AdvicePage: View {
+    var model: IslandModel
+    var duplicate: Duplicate
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack(alignment: .top, spacing: 14) {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.pink)
+                    .overlay { Symbol(name: duplicate.symbol, size: 23, weight: .semibold, widest: 32).foregroundStyle(.white) }
+                    .frame(width: 48, height: 48)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(duplicate.question).font(.system(size: 17, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+                    Text(duplicate.advice).font(.system(size: 13)).dimmed(0.63).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
+            .frame(height: 74, alignment: .top)
+            HStack(spacing: 10) {
+                button(tr("Leave It", "Zo laten"), Color(white: 0.23)) { model.collapse() }
+                button(duplicate.action, .blue) { model.settle(duplicate) }
+            }
+        }
+        .padding(.horizontal, 22)
+    }
+
+    private func button(_ title: String, _ color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white) }
+            .buttonStyle(RoundButton(background: color, size: 36, width: (PanelLayout.advice.width - 44 - 10) / 2))
     }
 }
 

@@ -5,7 +5,7 @@ import SwiftUI
 
 @MainActor @Observable
 final class IslandModel {
-    enum Page: Hashable { case activity(String), home }
+    enum Page: Hashable { case activity(String), home, duplicate(Duplicate) }
     enum Presentation: Equatable { case idle, compact(String), alert(UUID), expanded(Page) }
 
     static let musicID = "music"
@@ -37,6 +37,11 @@ final class IslandModel {
     let network = NetworkMonitor()
     let accessories = AccessoryMonitor()
     let playerInFront = PlayerInFront()
+    let duplicates = DuplicateWatch()
+    let levels = LevelKeyboard()
+    let backlight = Backlight()
+    @ObservationIgnored private var offers: [Duplicate: Task<Void, Never>] = [:]
+    @ObservationIgnored private var keyboardTask: Task<Void, Never>?
     /// What starts by itself later on.
     @ObservationIgnored private(set) var schedule: Schedule
     @ObservationIgnored private var planTimer: Timer?
@@ -139,7 +144,7 @@ final class IslandModel {
         guard preferences.makesRoom else { return nil }
         let notch = metrics.width / 2
         // The lock stands on the left of the notch, and is no reason to move an icon.
-        if page != nil || (alert != nil && alert?.kind != .unlocked) {
+        if page != nil || alert.map({ !$0.sparesIcons }) == true {
             let side = restingGeometry.width / 2 + 4
             return IconNeed(right: side, left: metrics.floating ? side : -notch, coversButton: true)
         }
@@ -243,6 +248,11 @@ final class IslandModel {
 
     private var alertGeometry: IslandGeometry {
         guard let alert, alert.kind != .unlocked else { return stripGeometry }
+        if alert.isLevel {
+            let size = metrics.floating ? PanelLayout.levelFloating : PanelLayout.level
+            // Always sticks out beside the notch, also when that is wider.
+            return .panel(metrics, width: max(size.width, metrics.width + 80), height: size.height)
+        }
         let size = alert.face?.size(floating: metrics.floating) ?? PanelLayout.alert
         return .panel(metrics, width: size.width, height: size.height)
     }
@@ -252,6 +262,7 @@ final class IslandModel {
         var size = floating ? PanelLayout.taskFloating : PanelLayout.task
         switch page {
         case .home: size = floating ? PanelLayout.homeFloating : PanelLayout.home
+        case .duplicate: size = floating ? PanelLayout.adviceFloating : PanelLayout.advice
         case .activity(Self.musicID):
             size = floating ? PanelLayout.musicFloating : PanelLayout.music
             if music.controlDenied { size.height += 24 }
@@ -282,6 +293,17 @@ final class IslandModel {
         network.onNews = { [weak self] in self?.networkChanged($0) }
         privacy.onSound = { [weak self] in self?.heard($0) }
         playerInFront.onChange = { [weak self] in self?.playerMoved() }
+        duplicates.levelsAreOurs = { [weak self] in self?.preferences.takesLevels == true }
+        levels.onKey = { [weak self] in self?.changeLevel($0, fine: $1, shift: $2) }
+        levels.onSettings = { [weak self] key in
+            let page = LevelKey.brightness.contains(key) ? "com.apple.Displays-Settings.extension" : "com.apple.Sound-Settings.extension"
+            URL(string: "x-apple.systempreferences:" + page).map { self?.duplicates.openSettings($0) }
+        }
+        audio.onVolume = { [weak self] in self?.offer(.levels, after: 2) }
+        levels.onTurn = { [weak self] in self?.preferences.keysAreOut = $0 }
+        // Perhaps the first keyboard there is, so then it can begin after all.
+        accessories.onAnything = { [weak self] in self?.keyboardsChanged() }
+        duplicates.onSolved = { [weak self] in self?.show(.solved($0)) }
     }
 
     func start() {
@@ -295,13 +317,22 @@ final class IslandModel {
         privacy.start()
         network.start()
         accessories.start()
+        // Opened behind the lock screen, or for someone who is not at the keyboard right now.
+        locked = Self.isAway
+        // Left behind when both the app and its helper were cut short.
+        if preferences.keysAreOut { _ = levels.turn([]); preferences.keysAreOut = false }
+        takeLevels()
         // What should have started while the Mac was asleep or off, or before the clock was changed.
         clockObservers = [
             NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.startPlanned() }
+                MainActor.assumeIsolated { self?.startPlanned(); self?.keyboardsChanged() }
             },
             NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.startPlanned(); self?.watchDeadlines() }
+            },
+            // Another screen may have a brightness that can be changed, or not.
+            NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.takeLevels() }
             },
         ]
         startPlanned()
@@ -316,6 +347,7 @@ final class IslandModel {
         guard preferences.isOn(.music), music.track != nil else { return remove(Self.musicID) }
         if music.isPlaying {
             stack.add(Self.musicID)
+            offer(.music, after: 5)
         } else {
             // Like on iPhone, paused music stays in view for a while.
             pauseTask = Task { [weak self] in
@@ -400,6 +432,7 @@ final class IslandModel {
     private func connected(_ name: String, _ symbol: String, airPlay: Bool) {
         let how = airPlay ? "AirPlay" : tr("Connected", "Verbonden")
         guard let id = show(.connected(name: name, symbol: symbol, how: how, battery: nil), feature: .audio), !airPlay else { return }
+        if Duplicate.popsUp(for: name) { offer(.headphones, after: 1) }
         Task {
             // Right after connecting, the battery is often not known yet.
             for _ in 0..<4 {
@@ -409,6 +442,81 @@ final class IslandModel {
                 try? await Task.sleep(for: .seconds(0.7))
             }
         }
+    }
+
+    /// Tells once, in a quiet moment, that macOS shows the same thing.
+    func offer(_ duplicate: Duplicate, after seconds: Double) {
+        guard !preferences.asked.contains(duplicate), duplicates.isShown(duplicate) != false else { return }
+        offers[duplicate]?.cancel()
+        offers[duplicate] = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self, !self.preferences.asked.contains(duplicate) else { return }
+            // Only music can be read. Without an answer there is nothing to say about it yet.
+            let shown = self.duplicates.isShown(duplicate)
+            guard shown == true || (shown == nil && duplicate == .headphones) else { return }
+            self.show(.duplicate(duplicate))
+        }
+    }
+
+    /// To the switch of macOS, which only the user can turn.
+    func settle(_ duplicate: Duplicate) {
+        collapse()
+        preferences.setAsked(duplicate)
+        if duplicate == .levels { setLevels(true) } else { duplicates.open(duplicate) }
+    }
+
+    // MARK: Volume and brightness
+
+    func setLevels(_ on: Bool) {
+        preferences.takesLevels = on
+        preferences.setAsked(.levels)
+        if on { takeLevels(tell: true) } else { levels.stop() }
+    }
+
+    /// Only the keys that do something here. A screen that cannot be changed keeps its keys.
+    private func takeLevels(tell: Bool = false) {
+        guard preferences.takesLevels, !locked else { return }
+        let done = levels.start(backlight.isAdjustable ? LevelKey.volume.union(LevelKey.brightness) : LevelKey.volume)
+        guard tell else { return }
+        // Without a keyboard at login the choice stays, and it begins when there is one.
+        if !done { preferences.takesLevels = false }
+        show(done ? .solved(.levels) : .status(.levelsFailed))
+    }
+
+    /// A keyboard needs a moment before its keys can be changed.
+    private func keyboardsChanged() {
+        guard preferences.takesLevels else { return }
+        keyboardTask?.cancel()
+        keyboardTask = Task { [weak self] in
+            for pause in [0.3, 1.5, 4] {
+                try? await Task.sleep(for: .seconds(pause))
+                guard !Task.isCancelled, let self else { return }
+                if self.levels.keys.isEmpty { self.takeLevels() } else { self.levels.refresh() }
+            }
+        }
+    }
+
+    func changeLevel(_ key: LevelKey, fine: Bool, shift: Bool) {
+        if LevelKey.brightness.contains(key) {
+            guard let now = backlight.level else { return }
+            let next = LevelStep.next(now, up: key == .brightnessUp, fine: fine)
+            showLevel(Level(symbol: "sun.max.fill", value: backlight.change(to: next) ? next : now, isBrightness: true))
+        } else {
+            showLevel(audio.press(key, fine: fine))
+        }
+    }
+
+    /// The same bar moves on for as long as someone keeps pressing.
+    private func showLevel(_ level: Level) {
+        // What is open or ringing stays in view. You hear or see the difference anyway.
+        guard page == nil, ringing == nil, !locked else { return }
+        if let index = alerts.firstIndex(where: \.isLevel) {
+            alerts[index].kind = .level(level)
+            alerts[index].created = Date()
+        } else {
+            alerts.insert(IslandAlert(kind: .level(level)), at: 0)
+        }
+        runAlerts()
     }
 
     /// Goes from "Plugged In" to "Charging" while it is on screen, but is no news by itself.
@@ -448,10 +556,26 @@ final class IslandModel {
         locked = true
         alertTask?.cancel()
         collapse()
+        // The lock screen is not ours, and there the keys have to work as well.
+        levels.stop()
+    }
+
+    private static var isAway: Bool {
+        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return false }
+        return session["CGSSessionScreenIsLocked"] as? Bool == true || session[kCGSessionOnConsoleKey as String] as? Bool == false
+    }
+
+    /// Another user was at work. When the screen was locked too, unlocking it does the rest.
+    func sessionReturned() {
+        guard !Self.isAway else { return }
+        locked = false
+        takeLevels()
+        runAlerts()
     }
 
     func screenUnlocked() {
         locked = false
+        takeLevels()
         show(.unlocked, feature: .unlock)
         runAlerts()
     }
@@ -710,6 +834,7 @@ final class IslandModel {
         guard page == nil, !locked else { return }
         alerts.removeAll(where: \.isStale)
         guard let alert else { return }
+        if case .duplicate(let duplicate) = alert.kind { preferences.setAsked(duplicate) }
         announce(alert)
         alertTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(alert.seconds))
@@ -818,6 +943,7 @@ final class IslandModel {
         guard let alert else { return }
         switch alert.kind {
         case .welcome: return expandPrimary()
+        case .duplicate(let duplicate): return expand(.duplicate(duplicate))
         // Nothing to go to, so show the activity itself.
         case .taskNews(let task) where task.source == nil && stack.contains(task.id): return expand(.activity(task.id))
         case .taskDone(let task, _, _), .taskNews(let task): task.source.map(openApp)
@@ -943,6 +1069,9 @@ final class IslandModel {
         case .timerDone: tr("Timer is done", "Timer is klaar")
         case .downloaded(let name?, _): tr("\(name) downloaded", "\(name) gedownload")
         case .downloaded: tr("Your download is done", "Je download is klaar")
+        case .duplicate(let duplicate): duplicate.question
+        case .level: ""
+        case .solved(let duplicate): duplicate.name + ": " + tr("only in the island now", "nu alleen in het eiland")
         case .taskNews(let task): [task.title, task.value, task.detail].compactMap { $0 }.joined(separator: ", ")
         case .taskDone(let task, let success, _): task.title + " " + (success ? tr("done", "klaar") : tr("failed", "mislukt"))
         }

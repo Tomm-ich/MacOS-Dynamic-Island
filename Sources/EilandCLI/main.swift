@@ -240,6 +240,10 @@ case "timer":
     deliver(command)
 case "demo":
     deliver(Command(.demo))
+case "give-back-keys":
+    // The app starts this itself, with its own number. Without one it helps at once, for whoever is in trouble.
+    if let process = rest.first.flatMap({ pid_t($0) }) { Keyboards.giveBack(after: process) }
+    Keyboards.turn([])
 case "help", "--help", "-h":
     print(usage)
 default:

@@ -25,8 +25,9 @@ final class SelfTest {
     /// The parts do not depend on each other, so `--selftest <folder> 1`, `2` and so on can run side by side. Only
     /// part 1 opens a menu, and macOS shows one menu at a time, so do not run that part twice at once.
     /// 6 is about the menu bar icons and downloads, 7 and 8 about what 2.2 added. 4 and 5 were about the notepad.
-    /// 9 is about the menus, 10 pictures every page, 11 and 12 measure the shape, the dots and the round buttons of 3.0.
-    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12]
+    /// 9 is about the menus, 10 pictures every page, 11 and 12 measure the shape, the dots and the round buttons of 3.0,
+    /// 13 is about what macOS shows as well.
+    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13]
     /// Without a number they all run, one after another.
     let part = CommandLine.arguments.compactMap(Int.init).first
     var count = 0
@@ -49,6 +50,11 @@ final class SelfTest {
         controller.mouseIsDown = { self.down }
         controller.ignoresOthers = true
         model.muted = true
+        // The keyboard belongs to whoever is working on this Mac.
+        model.levels.turn = { _ in 1 }
+        model.levels.register = { _ in true }
+        // No questions about how this Mac is set up.
+        model.duplicates.system = .init(majorVersion: 14, minorVersion: 4, patchVersion: 0)
         // Whoever has Spotify in front must not change the outcome.
         model.playerInFront.frontApp = { nil }
         // Far below the screen, so nobody who works on this Mac is bothered. Only the menu of part 1 shows.
@@ -75,6 +81,7 @@ final class SelfTest {
             if part == nil || part == 10 { await pages() }
             if part == nil || part == 11 { await shapeOnTheWay() }
             if part == nil || part == 12 { await asDrawn(); await dots(); await roundButtons(); await clicks() }
+            if part == nil || part == 13 { await duplicates(); await levels() }
             print(failures == 0 ? "SELF TEST PASSED" : "SELF TEST: \(failures) FAILED")
             exit(failures == 0 ? 0 : 1)
         }

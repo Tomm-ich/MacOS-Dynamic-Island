@@ -7,6 +7,8 @@ enum PanelLayout {
     static let timer = CGSize(width: 344, height: 98), timerFloating = CGSize(width: 344, height: 76)
     static let task = CGSize(width: 356, height: 98), taskFloating = CGSize(width: 356, height: 76)
     static let home = CGSize(width: 360, height: 136), homeFloating = CGSize(width: 360, height: 116)
+    static let advice = CGSize(width: 372, height: 184), adviceFloating = CGSize(width: 372, height: 160)
+    static let level = CGSize(width: 268, height: 68), levelFloating = CGSize(width: 268, height: 46)
     static let alert = CGSize(width: 330, height: 92), alertFloating = CGSize(width: 310, height: 68)
     /// Where the one row of a low panel starts: below the notch, or in the middle of the loose island.
     static func rowTop(floating: Bool) -> CGFloat { floating ? 14 : 38 }

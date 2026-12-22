@@ -287,6 +287,19 @@ final class IslandController: NSObject, NSMenuDelegate {
             })
         }
         menu.addItem(submenu("Live Activities", features))
+        let twice = Duplicate.allCases.filter { $0.exists(on: model.duplicates.system) }
+        if !twice.isEmpty {
+            let only = NSMenu()
+            for duplicate in twice {
+                // A check mark says that macOS no longer shows it.
+                guard duplicate != .levels else {
+                    only.addItem(ActionItem(duplicate.name, on: model.preferences.takesLevels) { [model] in model.setLevels(!model.preferences.takesLevels) })
+                    continue
+                }
+                only.addItem(ActionItem(duplicate.name + "…", on: model.duplicates.isShown(duplicate) == false) { [model] in model.expand(.duplicate(duplicate)) })
+            }
+            menu.addItem(submenu(tr("Only in the Island", "Alleen in het eiland"), only))
+        }
         menu.addItem(ActionItem(tr("Icons Make Room", "Icoontjes maken ruimte"), on: model.preferences.makesRoom) { [model] in
             model.preferences.makesRoom.toggle()
         })
