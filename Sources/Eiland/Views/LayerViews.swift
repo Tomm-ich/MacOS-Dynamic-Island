@@ -5,26 +5,30 @@ import SwiftUI
 struct Visualizer: NSViewRepresentable {
     var color: Color
     var playing: Bool
+    /// For the open player.
+    var large = false
 
-    func makeNSView(context: Context) -> BarsView { BarsView() }
+    func makeNSView(context: Context) -> BarsView { BarsView(large: large) }
     func updateNSView(_ view: BarsView, context: Context) {
         view.update(color: NSColor(color), playing: playing, still: context.environment.accessibilityReduceMotion)
     }
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: BarsView, context: Context) -> CGSize? {
-        CGSize(width: 18, height: 16)
-    }
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: BarsView, context: Context) -> CGSize? { nsView.size }
 
     final class BarsView: NSView {
-        private let bars = (0..<5).map { _ in CALayer() }
+        let size: CGSize
+        private let bars = (0..<6).map { _ in CALayer() }
         private var state: [Bool] = []
 
-        init() {
-            super.init(frame: CGRect(x: 0, y: 0, width: 18, height: 16))
+        init(large: Bool) {
+            let width: CGFloat = large ? 2.8 : 2.2, step: CGFloat = large ? 5.4 : 4.2
+            size = CGSize(width: step * 5 + width, height: large ? 26 : 16)
+            super.init(frame: CGRect(origin: .zero, size: size))
             wantsLayer = true
             for (i, bar) in bars.enumerated() {
-                bar.frame = CGRect(x: CGFloat(i) * 3.8, y: 0, width: 2.4, height: 16)
-                bar.cornerRadius = 1.2
+                bar.bounds = CGRect(x: 0, y: 0, width: width, height: width)
+                bar.cornerRadius = width / 2
                 layer?.addSublayer(bar)
+                bar.position = CGPoint(x: CGFloat(i) * step + width / 2, y: size.height / 2)
             }
         }
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -37,23 +41,28 @@ struct Visualizer: NSViewRepresentable {
             CATransaction.commit()
             guard state != [playing, still] else { return }
             state = [playing, still]
+            // The height itself and not a scale, which would flatten the round ends.
+            let key = "bounds.size.height", dot = bars[0].bounds.width
             for (i, bar) in bars.enumerated() {
-                let height = bar.presentation()?.value(forKeyPath: "transform.scale.y")
+                let height = bar.presentation()?.bounds.height
+                let peak = [0.4, 0.7, 1, 0.62, 0.86, 0.42][i] * size.height
                 bar.removeAllAnimations()
-                let rest = playing && still ? [0.4, 0.8, 0.55, 0.9, 0.45][i] : 0.18
-                bar.setValue(rest, forKeyPath: "transform.scale.y")
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                // Paused, a row of dots.
+                bar.bounds.size.height = playing && still ? peak : dot
+                CATransaction.commit()
                 guard playing, !still else {
                     // Sink to rest from wherever the bar is.
-                    let settle = CABasicAnimation(keyPath: "transform.scale.y")
+                    let settle = CABasicAnimation(keyPath: key)
                     settle.fromValue = height
                     settle.duration = 0.25
                     settle.timingFunction = CAMediaTimingFunction(name: .easeOut)
                     bar.add(settle, forKey: "settle")
                     continue
                 }
-                let dance = CAKeyframeAnimation(keyPath: "transform.scale.y")
-                let peak = [0.6, 0.95, 0.75, 1.0, 0.55][i]
-                var values = (0..<9).map { _ in Double.random(in: 0.2...1) * peak }
+                let dance = CAKeyframeAnimation(keyPath: key)
+                var values = (0..<9).map { _ in max(dot, Double.random(in: 0.25...1) * peak) }
                 values.append(values[0])
                 dance.values = values
                 dance.calculationMode = .cubic

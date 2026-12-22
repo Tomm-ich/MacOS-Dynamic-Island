@@ -201,8 +201,8 @@ final class IslandModel {
 
     private var alertGeometry: IslandGeometry {
         guard let alert, alert.kind != .unlocked else { return stripGeometry }
-        guard let face = alert.face(notes: notes) else { return .panel(metrics, width: 250, body: 44) }
-        return .panel(metrics, width: face.width, body: face.body)
+        let size = alert.face(notes: notes)?.size(floating: true) ?? PanelLayout.alertFloating
+        return .panel(metrics, width: size.width, body: size.height)
     }
 
     private func bodyHeight(_ page: Page) -> CGFloat {
@@ -211,7 +211,7 @@ final class IslandModel {
         case .notes: NotesPage.height(count: notes.notes.count)
         case .activity(Self.musicID): music.controlDenied ? 180 : 156
         case .activity(Self.timerID): 78
-        case .activity(let id): tasks[id].map(TaskPage.height) ?? 92
+        case .activity(let id): 62 + (tasks[id].map(TaskPage.extraHeight) ?? 0)
         }
     }
 

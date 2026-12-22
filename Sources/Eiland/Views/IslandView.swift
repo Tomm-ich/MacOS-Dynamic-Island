@@ -190,7 +190,7 @@ struct IslandView: View {
         case .drop:
             DropZone(targeted: model.dragOnIsland, geometry: g).id("drop").transition(swap)
         case .expanded(let page):
-            ExpandedView(model: model, page: page, geometry: g, swap: swap, openMenu: openMenu).id("expanded").transition(swap)
+            ExpandedView(model: model, page: page, geometry: g, swap: swap).id("expanded").transition(swap)
         }
     }
 }

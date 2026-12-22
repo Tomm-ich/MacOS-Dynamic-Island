@@ -1,96 +1,32 @@
 import EilandCore
 import SwiftUI
 
+/// The page of an open island. With a notch the strip beside the camera housing is part of it, so every page
+/// starts its words below that. Only the artwork reaches up beside the notch.
 struct ExpandedView: View {
     var model: IslandModel
     var page: IslandModel.Page
     var geometry: IslandGeometry
-    /// Only the page changes; the row of buttons above it stays.
     var swap: AnyTransition
-    var openMenu: () -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            Color.clear.frame(height: geometry.shoulder)
-            HStack(spacing: 2) {
-                ForEach(model.pages.filter { if case .activity = $0 { true } else { false } }, id: \.self, content: tab)
-                Spacer()
-                ForEach(model.pages.filter { if case .activity = $0 { false } else { true } }, id: \.self, content: tab)
-                Button(action: openMenu) {
-                    Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold)).dimmed(0.5)
-                }
-                .buttonStyle(RoundButton(size: 24))
-                .help(tr("Options", "Opties"))
-                .accessibilityLabel(tr("Options", "Opties"))
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 8)
-            .frame(height: IslandModel.tabsHeight)
-
-            ZStack {
-                Group {
+        let row = PanelLayout.rowTop(floating: model.metrics.floating)
+        ZStack(alignment: .top) {
+            Group {
                 switch page {
-                case .home: HomePage(model: model)
+                case .home: HomePage(model: model).padding(.top, row + 4)
                 case .notes: NotesPage(model: model, store: model.notes)
                 case .activity(IslandModel.musicID): MusicPage(music: model.music) { model.openFromPage(IslandModel.musicID) }
-                case .activity(IslandModel.timerID): TimerPage(timer: model.timer)
+                case .activity(IslandModel.timerID): TimerPage(timer: model.timer).padding(.top, row)
                 case .activity(let id):
-                    if let task = model.tasks[id] { TaskPage(task: task) { model.openFromPage(id) } end: { model.end(id) } }
-                }
-                }
-                .id(page).transition(swap)
-            }
-            .padding(.horizontal, 22)
-            .frame(maxHeight: .infinity)
-        }
-        .frame(width: geometry.width, height: geometry.height)
-        .background { if page == .activity(IslandModel.musicID) { glow.transition(.opacity) } }
-    }
-
-    /// The colour of the artwork shines softly through. It fades out towards the neck, where only pure black blends in.
-    private var glow: some View {
-        RadialGradient(colors: [model.music.tint.opacity(0.34), model.music.tint.opacity(0.1), .clear],
-                       center: UnitPoint(x: 0.13, y: 0.45), startRadius: 0, endRadius: 230)
-            .mask {
-                VStack(spacing: 0) {
-                    Color.clear.frame(height: geometry.shoulder)
-                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 24)
-                    Rectangle()
+                    if let task = model.tasks[id] {
+                        TaskPage(task: task) { model.openFromPage(id) } end: { model.end(id) }.padding(.top, row)
+                    }
                 }
             }
-            .opacity(model.music.artwork == nil ? 0 : 1)
-            .animation(.easeInOut(duration: 0.6), value: model.music.tint)
-            .animation(.easeInOut(duration: 0.6), value: model.music.artwork == nil)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-
-    private func tab(_ tab: IslandModel.Page) -> some View {
-        Button { model.expand(tab) } label: {
-            Image(systemName: symbol(tab)).font(.system(size: 11, weight: .semibold)).dimmed(tab == page ? 1 : 0.45)
+            .id(page).transition(swap)
         }
-        .buttonStyle(RoundButton(background: .white.opacity(tab == page ? 0.14 : 0), size: 24))
-        .help(label(tab))
-        .accessibilityLabel(label(tab))
-        .accessibilityAddTraits(tab == page ? .isSelected : [])
-    }
-
-    private func symbol(_ tab: IslandModel.Page) -> String {
-        switch tab {
-        case .home: "house.fill"
-        case .notes: "note.text"
-        case .activity(IslandModel.musicID): "music.note"
-        case .activity(IslandModel.timerID): "timer"
-        case .activity(let id): model.tasks[id]?.symbol ?? "terminal.fill"
-        }
-    }
-
-    private func label(_ tab: IslandModel.Page) -> String {
-        switch tab {
-        case .home: tr("Overview", "Overzicht")
-        case .notes: tr("Notepad", "Kladblok")
-        case .activity(let id): model.name(of: id)
-        }
+        .frame(width: geometry.width, height: geometry.height, alignment: .top)
     }
 }
 
@@ -99,34 +35,38 @@ private struct MusicPage: View {
     var openPlayer: () -> Void
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 12) {
-                Artwork(music: music, size: 56, radius: 12)
-                    .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
+        VStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 14) {
+                Artwork(music: music, size: 62, radius: 15)
                 VStack(alignment: .leading, spacing: 2) {
-                    Marquee(text: music.track?.title ?? "", font: .systemFont(ofSize: 15, weight: .semibold))
-                    Marquee(text: music.track?.artist ?? "", font: .systemFont(ofSize: 13), opacity: 0.6)
+                    Marquee(text: music.track?.title ?? "", font: .systemFont(ofSize: 17, weight: .bold))
+                    Marquee(text: music.track?.artist ?? "", font: .systemFont(ofSize: 15), opacity: 0.63)
                 }
-                .padding(.trailing, 4)
+                // Below the notch, which a long title would otherwise run into.
+                .padding(.top, 15)
                 .accessibilityElement(children: .combine)
-                Visualizer(color: music.tint, playing: music.isPlaying)
+                Visualizer(color: music.tint, playing: music.isPlaying, large: true).frame(height: 62).padding(.trailing, 2)
             }
+            .frame(height: 62)
             .contentShape(Rectangle())
             .onTapGesture(perform: openPlayer)
             .help("Open \(music.track?.player.name ?? tr("the player", "de speler"))")
             TimelineView(.periodic(from: .now, by: 0.5)) { context in
                 Scrubber(position: music.position(at: context.date), duration: music.track?.duration ?? 0) { music.seek(to: $0) }
             }
-            HStack(spacing: 22) {
-                button("backward.fill", size: 18, label: tr("Previous", "Vorige")) { music.previous() }
-                button(music.isPlaying ? "pause.fill" : "play.fill", size: 26, label: music.isPlaying ? tr("Pause", "Pauze") : tr("Play", "Speel af")) {
-                    music.playPause()
-                }
-                button("forward.fill", size: 18, label: tr("Next", "Volgende")) { music.next() }
+            .padding(.top, 16)
+            HStack(spacing: 32) {
+                button("backward.fill", size: 26, label: tr("Previous", "Vorige")) { music.previous() }
+                button(music.isPlaying ? "pause.fill" : "play.fill", size: music.isPlaying ? 42 : 38,
+                       label: music.isPlaying ? tr("Pause", "Pauze") : tr("Play", "Speel af")) { music.playPause() }
+                button("forward.fill", size: 26, label: tr("Next", "Volgende")) { music.next() }
             }
-            .frame(height: 36)
-            if music.controlDenied { PermissionHint(player: music.track?.player.name ?? tr("the player", "de speler")) }
+            .frame(height: 34)
+            .padding(.top, 9)
+            if music.controlDenied { PermissionHint(player: music.track?.player.name ?? tr("the player", "de speler")).padding(.top, 10) }
         }
+        .padding(.horizontal, 24)
+        .padding(.top, 24)
         .task {
             // Keeps the bar right when someone jumps ahead in the player itself.
             while !Task.isCancelled {
@@ -140,7 +80,7 @@ private struct MusicPage: View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: size)).foregroundStyle(.white).contentTransition(.symbolEffect(.replace))
         }
-        .buttonStyle(RoundButton(size: 40))
+        .buttonStyle(RoundButton(size: 48))
         .disabled(music.controlDenied)
         .opacity(music.controlDenied ? 0.35 : 1)
         .accessibilityLabel(label)
@@ -156,7 +96,7 @@ private struct PermissionHint: View {
                 NSWorkspace.shared.open(url)
             }
         } label: {
-            Text(tr("Allow Eiland to control \(player)…", "Sta Eiland toe \(player) te bedienen…")).font(.system(size: 11, weight: .medium)).foregroundStyle(.cyan)
+            Text(tr("Allow Eiland to control \(player)…", "Sta Eiland toe \(player) te bedienen…")).font(.system(size: 12, weight: .medium)).foregroundStyle(.cyan)
         }
         .buttonStyle(.plain)
     }
@@ -169,25 +109,29 @@ private struct Scrubber: View {
     @State private var dragged: Double?
     @State private var hovering = false
 
+    private static let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+
     var body: some View {
         if duration > 0 { bar } else {
             // Live radio has no length to jump around in.
-            Text("Live").font(.system(size: 11, weight: .semibold)).dimmed(0.6).frame(maxWidth: .infinity).frame(height: 14)
+            Text("Live").font(.system(size: 12, weight: .semibold)).dimmed(0.63).frame(maxWidth: .infinity).frame(height: 15)
         }
     }
 
     private var bar: some View {
         let fraction = min(1, dragged ?? position / duration)
         let shown = dragged.map { $0 * duration } ?? position
-        let long = duration >= 3600
-        return HStack(spacing: 8) {
-            Text(clockText(shown)).frame(width: long ? 48 : 38, alignment: .leading)
+        // As wide as they will ever be, so that the bar keeps its length.
+        let widest = clockText(duration)
+        return HStack(spacing: 10) {
+            Text(clockText(shown)).fixedSize().frame(width: textWidth(widest, Self.font), alignment: .leading)
             GeometryReader { space in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.22))
-                    Capsule().fill(.white.opacity(0.9)).frame(width: space.size.width * fraction)
+                    Rectangle().fill(.white.opacity(0.28))
+                    Rectangle().fill(.white).frame(width: space.size.width * fraction)
                 }
-                .frame(height: dragged == nil && !hovering ? 5 : 8)
+                .clipShape(Capsule())
+                .frame(height: dragged == nil && !hovering ? 6 : 9)
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0)
@@ -199,13 +143,13 @@ private struct Scrubber: View {
                 .onHover { hovering = $0 }
                 .animation(.spring(response: 0.25, dampingFraction: 0.75), value: dragged == nil && !hovering)
             }
-            Text("-" + clockText(max(0, duration - shown))).frame(width: long ? 54 : 42, alignment: .trailing)
+            Text("-" + clockText(max(0, duration - shown))).fixedSize().frame(width: textWidth("-" + widest, Self.font), alignment: .trailing)
         }
-        .font(.system(size: 11, weight: .medium)).monospacedDigit()
-        .dimmed(0.55)
-        // Twice as tall to the pointer as it looks.
-        .frame(height: 28)
-        .padding(.vertical, -7)
+        .font(Font(Self.font as CTFont))
+        .dimmed(0.63)
+        // Taller to the pointer than it looks.
+        .frame(height: 27)
+        .padding(.vertical, -6)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tr("Position", "Positie"))
         .accessibilityValue(tr("\(clockText(shown)) of \(clockText(duration))", "\(clockText(shown)) van \(clockText(duration))"))
@@ -219,94 +163,136 @@ private struct TimerPage: View {
     var timer: Countdown
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 0) {
             Button { timer.togglePause() } label: {
-                Image(systemName: timer.isPaused ? "play.fill" : "pause.fill").font(.system(size: 18)).foregroundStyle(.orange)
+                Image(systemName: timer.isPaused ? "play.fill" : "pause.fill").font(.system(size: 22)).foregroundStyle(.orange)
                     .contentTransition(.symbolEffect(.replace))
             }
-            .buttonStyle(RoundButton(background: .orange.opacity(0.25), size: 46))
+            .buttonStyle(RoundButton(background: .orange.opacity(0.29), size: 48))
             .accessibilityLabel(timer.isPaused ? tr("Resume", "Ga verder") : tr("Pause", "Pauze"))
+            .padding(.trailing, 10)
             Button { timer.cancel() } label: {
-                Image(systemName: "xmark").font(.system(size: 18, weight: .medium)).foregroundStyle(.white)
+                Image(systemName: "xmark").font(.system(size: 19, weight: .medium)).foregroundStyle(.white)
             }
-            .buttonStyle(RoundButton(background: Color(white: 0.25), size: 46))
+            .buttonStyle(RoundButton(background: Color(white: 0.23), size: 48))
             .accessibilityLabel(tr("Cancel timer", "Annuleer timer"))
-            Button { timer.addMinute() } label: {
-                Text("+1").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+            Spacer(minLength: 0)
+            HStack(alignment: .lastTextBaseline, spacing: 10) {
+                // A third round button would push the time off the island, so this one sits on top of the word.
+                VStack(alignment: .trailing, spacing: 2) {
+                    Button { timer.addMinute() } label: {
+                        Text("+1 min").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                    }
+                    .buttonStyle(RoundButton(background: Color(white: 0.23), size: 20, width: 51))
+                    .accessibilityLabel(tr("Add a minute", "Minuut erbij"))
+                    Text("Timer").font(.system(size: 15, weight: .medium)).foregroundStyle(.orange)
+                }
+                .fixedSize()
+                TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                    TimerText(timer: timer).font(.system(size: size, weight: .light))
+                }
             }
-            .buttonStyle(RoundButton(background: Color(white: 0.25), size: 46))
-            .accessibilityLabel(tr("Add a minute", "Minuut erbij"))
-            Spacer()
-            TimerText(timer: timer).font(.system(size: 40, weight: .light))
         }
-        .padding(.bottom, 8)
+        .frame(height: 48)
+        .padding(.leading, 20)
+        .padding(.trailing, 24)
+    }
+
+    /// An hour or more needs smaller digits.
+    private var size: CGFloat {
+        let left = timer.remaining(at: .now).rounded(.up)
+        return left >= 36_000 ? 28 : left >= 3600 ? 34 : 42
     }
 }
 
+/// The page of a call, a recording, a download, or something of your own.
 struct TaskPage: View {
     var task: TaskInfo
     var openSource: () -> Void
     var end: () -> Void
 
-    private static let detailFont = NSFont.systemFont(ofSize: 12), valueFont = NSFont.monospacedDigitSystemFont(ofSize: 22, weight: .light)
+    private static let detailFont = NSFont.systemFont(ofSize: 13), valueFont = NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .medium)
 
-    /// Two lines of explanation need more room than one, and no bar needs less.
-    static func height(_ task: TaskInfo) -> CGFloat {
-        let taken = rightWidth(task) + (task.attached ? 0 : 42) + 34 + 12 + 44
-        let twoLines = textWidth(task.detail ?? "", detailFont) > 390 - taken - 10
-        return 74 + (task.progress == nil ? 0 : 18) + (twoLines ? 15 : 0) + (task.value != nil && task.until != nil ? 6 : 0)
+    /// What it needs on top of `PanelLayout.task`: for a second line of explanation, and for a bar.
+    static func extraHeight(_ task: TaskInfo) -> CGFloat { (wraps(task) ? 8 : 0) + (task.progress == nil ? 0 : 20) }
+
+    private static func wraps(_ task: TaskInfo) -> Bool {
+        let right = rightWidth(task)
+        var taken: CGFloat = 22 + 48 + 12
+        if right > 0 { taken += 12 + right }
+        taken += hasButton(task) ? 12 + 46 + 20 : 26
+        return textWidth(task.detail ?? "", detailFont) > PanelLayout.task.width - taken
     }
 
     private static func rightWidth(_ task: TaskInfo) -> CGFloat {
         let text = task.widestLabel ?? (task.progress != nil ? "100%" : task.attached ? "00:00" : "")
-        return textWidth(text, valueFont)
+        return max(textWidth(text, valueFont), task.value != nil && task.until != nil ? 48 : 0)
     }
+
+    /// Your own activity can be ended here. A call or a command ends by itself, so there the button opens the app.
+    private static func hasButton(_ task: TaskInfo) -> Bool { !task.attached || task.source != nil || task.file != nil }
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 HStack(spacing: 12) {
-                    Image(systemName: task.symbol).font(.system(size: 22, weight: .medium)).foregroundStyle(task.color).frame(width: 34)
+                    ActivityIcon(task: task)
                     VStack(alignment: .leading, spacing: 1) {
-                        Marquee(text: task.title, font: .systemFont(ofSize: 14, weight: .semibold))
                         if let detail = task.detail {
-                            Text(detail).font(.system(size: 12)).dimmed(0.6).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                            Text(detail).font(.system(size: 13)).dimmed(0.63).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                         }
+                        Marquee(text: task.title, font: .systemFont(ofSize: 17, weight: .bold))
                     }
-                    right.font(.system(size: 22, weight: .light)).monospacedDigit().lineLimit(1).fixedSize()
+                    right.font(.system(size: 17, weight: .medium)).monospacedDigit().lineLimit(1).fixedSize()
                 }
                 .contentShape(Rectangle())
                 .onTapGesture(perform: openSource)
-                if !task.attached {
-                    Button(action: end) {
-                        Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
-                    }
-                    .buttonStyle(RoundButton(background: Color(white: 0.25), size: 32))
-                    .help(tr("End", "Beëindig"))
-                    .accessibilityLabel(tr("End \(task.title)", "Beëindig \(task.title)"))
-                }
+                if Self.hasButton(task) { button }
             }
+            .frame(height: Self.wraps(task) ? 56 : 48)
             if let progress = task.progress {
                 GeometryReader { space in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.18))
-                        Capsule().fill(task.color).frame(width: max(5, space.size.width * progress))
+                        Rectangle().fill(.white.opacity(0.28))
+                        Rectangle().fill(task.color).frame(width: max(6, space.size.width * progress))
                     }
+                    .clipShape(Capsule())
                 }
-                .frame(height: 5)
+                .frame(height: 6)
+                .padding(.horizontal, 6)
                 .animation(.easeOut(duration: 0.3), value: progress)
+                .accessibilityHidden(true)
             }
         }
-        .padding(.bottom, 10)
+        .padding(.leading, 22)
+        .padding(.trailing, Self.hasButton(task) ? 20 : 26)
+    }
+
+    @ViewBuilder private var button: some View {
+        if task.attached {
+            Button(action: openSource) {
+                Image(systemName: "arrow.up.right").font(.system(size: 19, weight: .bold)).foregroundStyle(task.color.onTop)
+            }
+            .buttonStyle(RoundButton(background: task.color, size: 46))
+            .help("Open \(task.title)")
+            .accessibilityLabel("Open \(task.title)")
+        } else {
+            Button(action: end) {
+                Image(systemName: "xmark").font(.system(size: 18, weight: .medium)).foregroundStyle(.white)
+            }
+            .buttonStyle(RoundButton(background: Color(white: 0.23), size: 46))
+            .help(tr("End", "Beëindig"))
+            .accessibilityLabel(tr("End \(task.title)", "Beëindig \(task.title)"))
+        }
     }
 
     /// What it says beside the notch, else how far it is. How long it has been running says something only of a
     /// command that is really running.
     @ViewBuilder private var right: some View {
         if let value = task.value, let until = task.until {
-            VStack(alignment: .trailing, spacing: 0) {
+            VStack(alignment: .trailing, spacing: 1) {
                 Text(value).foregroundStyle(task.color)
-                TaskLabel(task: { var t = task; t.value = nil; t.until = until; t.color = .white; return t }()).font(.system(size: 11, weight: .medium)).opacity(0.6)
+                TaskLabel(task: { var t = task; t.value = nil; t.until = until; t.color = .white; return t }()).font(.system(size: 13)).opacity(0.63)
             }
         } else if task.label != nil {
             TaskLabel(task: task)
@@ -324,51 +310,42 @@ private struct HomePage: View {
     var model: IslandModel
 
     var body: some View {
-        VStack(spacing: 12) {
-            if let track = model.music.track, !model.stack.visible.contains(IslandModel.musicID) {
-                HStack(spacing: 10) {
-                    Artwork(music: model.music, size: 34, radius: 8)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(track.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-                        Text(track.artist).font(.system(size: 11)).dimmed(0.6)
-                    }
-                    .lineLimit(1)
-                    Spacer(minLength: 8)
-                    Button { model.music.playPause() } label: {
-                        Image(systemName: model.music.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 17)).foregroundStyle(.white)
-                    }
-                    .buttonStyle(RoundButton(size: 34))
-                    .disabled(model.music.controlDenied)
-                    .opacity(model.music.controlDenied ? 0.35 : 1)
-                    .accessibilityLabel(model.music.isPlaying ? tr("Pause", "Pauze") : tr("Play", "Speel af"))
-                }
-            }
-            HStack {
-                Text("Timer").font(.system(size: 14, weight: .semibold)).foregroundStyle(.orange)
-                Spacer()
-                HStack(spacing: 8) {
-                    ForEach([1, 5, 10, 25, 60], id: \.self) { minutes in
-                        Button {
-                            model.timer.start(Double(minutes) * 60)
-                            model.expand(.activity(IslandModel.timerID))
-                        } label: {
-                            Text("\(minutes)").font(.system(size: 16, weight: .medium)).monospacedDigit().foregroundStyle(.orange)
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach([1, 5, 10, 25, 60], id: \.self) { minutes in
+                    if minutes > 1 { Spacer(minLength: 0) }
+                    Button {
+                        model.timer.start(Double(minutes) * 60)
+                        model.expand(.activity(IslandModel.timerID))
+                    } label: {
+                        VStack(spacing: -1) {
+                            Text("\(minutes)").font(.system(size: 20, weight: .semibold)).monospacedDigit().foregroundStyle(.orange)
+                            Text("min").font(.system(size: 10)).dimmed(0.63)
                         }
-                        .buttonStyle(RoundButton(background: .orange.opacity(0.22), size: 42))
-                        .accessibilityLabel(tr("\(minutes) minute timer", "Timer van \(minutes) \(minutes == 1 ? "minuut" : "minuten")"))
                     }
+                    .buttonStyle(RoundButton(background: Color(white: 0.175), size: 52))
+                    .accessibilityLabel(tr("\(minutes) minute timer", "Timer van \(minutes) \(minutes == 1 ? "minuut" : "minuten")"))
                 }
-                Text("min").font(.system(size: 12)).dimmed(0.5)
             }
-            HStack(spacing: 14) {
-                if let reading = model.power.reading {
-                    HStack(spacing: 5) {
-                        BatteryGlyph(reading: reading)
-                        Text("\(reading.level)%").monospacedDigit()
-                    }
-                }
-                Label(model.audio.outputName, systemImage: model.audio.outputSymbol)
+            .padding(.horizontal, 22)
+            HStack(spacing: 16) {
+                left.layoutPriority(1)
                 Spacer(minLength: 0)
+                right
+            }
+            .font(.system(size: 12, weight: .medium))
+            .dimmed(0.63)
+            .lineLimit(1)
+            .frame(height: 15)
+            .padding(.horizontal, 26)
+            .padding(.top, model.metrics.floating ? 17 : 13)
+        }
+    }
+
+    /// Who is listening or watching matters more than the battery.
+    @ViewBuilder private var left: some View {
+        if model.privacy.cameraInUse || !model.privacy.microphoneUsers.isEmpty {
+            HStack(spacing: 12) {
                 if model.privacy.cameraInUse {
                     Label(tr("Camera on", "Camera aan"), systemImage: "video.fill").foregroundStyle(.green)
                 }
@@ -376,10 +353,33 @@ private struct HomePage: View {
                     Label(model.privacy.microphoneUsers.joined(separator: ", "), systemImage: "mic.fill").foregroundStyle(.orange)
                 }
             }
-            .font(.system(size: 12, weight: .medium))
-            .dimmed(0.65)
-            .lineLimit(1)
+            .labelStyle(Tight())
+        } else if let reading = model.power.reading {
+            Text(tr("Battery \(reading.level)%", "Batterij \(reading.level)%")).monospacedDigit()
         }
-        .padding(.bottom, 10)
+    }
+
+    /// Music that went out of sight can go on from here.
+    @ViewBuilder private var right: some View {
+        if let track = model.music.track, !model.stack.visible.contains(IslandModel.musicID), !model.music.controlDenied {
+            Button { model.music.playPause() } label: {
+                Label(track.title, systemImage: model.music.isPlaying ? "pause.fill" : "play.fill").labelStyle(Tight())
+                    .foregroundStyle(.white)
+                    .frame(height: 27).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.vertical, -6)
+            .accessibilityLabel((model.music.isPlaying ? tr("Pause", "Pauze") : tr("Play", "Speel af")) + " " + track.title)
+        } else if !model.audio.outputName.isEmpty {
+            // "MacBook Pro Speakers" is a long name for the Mac itself.
+            let name = [" Speakers", " luidsprekers", "-luidsprekers"].reduce(model.audio.outputName) { $0.replacingOccurrences(of: $1, with: "") }
+            Text(tr("Sound via \(name)", "Geluid via \(name)"))
+        }
+    }
+
+    private struct Tight: LabelStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            HStack(spacing: 4) { configuration.icon; configuration.title }
+        }
     }
 }
