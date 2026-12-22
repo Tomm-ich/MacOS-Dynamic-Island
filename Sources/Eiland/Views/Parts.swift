@@ -97,7 +97,10 @@ struct ActivityIcon: View {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: app.path)).resizable().padding(-size * 0.122)
             } else {
                 RoundedRectangle(cornerRadius: 12, style: .continuous).fill(task.color)
-                    .overlay { Symbol(name: task.symbol, size: 23, weight: .semibold, widest: 32).foregroundStyle(task.color.onTop) }
+                    .overlay {
+                        // Beside the green button one camera is enough.
+                        Symbol(name: task.call == nil ? task.symbol : "calendar", size: 23, weight: .semibold, widest: 32).foregroundStyle(task.color.onTop)
+                    }
             }
         }
         .frame(width: size, height: size)
@@ -128,7 +131,12 @@ extension View {
 
 extension Color {
     /// For a symbol on this colour: white disappears on the light ones.
-    var onTop: Color { [.white, .yellow, .cyan].contains(self) ? .black : .white }
+    var onTop: Color { [.white, .yellow, .cyan].contains(self) || isLight ? .black : .white }
+    /// The colour of a calendar can be anything.
+    private var isLight: Bool {
+        guard let rgb = NSColor(self).usingColorSpace(.sRGB) else { return false }
+        return EventColor(red: rgb.redComponent, green: rgb.greenComponent, blue: rgb.blueComponent).luminance > 0.6
+    }
 }
 
 struct BatteryGlyph: View {

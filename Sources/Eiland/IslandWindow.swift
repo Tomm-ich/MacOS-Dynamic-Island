@@ -311,6 +311,7 @@ final class IslandController: NSObject, NSMenuDelegate {
             })
         }
         menu.addItem(submenu("Live Activities", features))
+        menu.addItem(ActionItem(tr("Calendar", "Agenda"), on: model.agenda.isOn) { [model] in model.toggleCalendar() })
         let twice = Duplicate.allCases.filter { $0.exists(on: model.duplicates.system) }
         if !twice.isEmpty {
             let only = NSMenu()

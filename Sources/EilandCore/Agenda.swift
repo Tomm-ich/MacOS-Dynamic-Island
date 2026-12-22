@@ -104,6 +104,11 @@ public enum HeadsUp {
         AgendaEvent.counted(events).filter { !$0.isAllDay && $0.start.addingTimeInterval(-ahead) <= now && now < over($0) }
     }
 
+    /// From a little before it starts until it ends.
+    public static func canJoin(_ event: AgendaEvent, now: Date) -> Bool {
+        event.call != nil && !event.isAllDay && event.start.addingTimeInterval(-ahead) <= now && now < event.end
+    }
+
     /// From then on there is no reason to show it.
     public static func over(_ event: AgendaEvent) -> Date {
         event.call == nil ? event.start : max(event.start, min(event.end, event.start.addingTimeInterval(late)))

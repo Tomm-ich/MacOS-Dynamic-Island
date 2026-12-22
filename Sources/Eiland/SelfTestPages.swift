@@ -126,6 +126,7 @@ extension SelfTest {
         await news("failed") { _ = startBuild(); _ = command(.stop, "build") { $0.outcome = .failure } }
         await news("update") { _ = command(.start, "match") { $0.title = "Ajax – PSV"; $0.detail = "Goal, 67th minute"; $0.symbol = "soccerball"; $0.color = "red"; $0.value = "3-1"; $0.alert = true } }
         _ = command(.stop, "match")
+        await calendarPages()
         await news("update-long") { _ = command(.start, "match") { $0.title = long; $0.detail = long; $0.symbol = "soccerball"; $0.color = "red"; $0.value = "3-1"; $0.alert = true } }
         _ = command(.stop, "match")
     }
@@ -140,7 +141,7 @@ extension SelfTest {
     }
 
     /// Saves the picture and looks for anything that is where nothing should be.
-    private func look(_ name: String) async {
+    func look(_ name: String) async {
         await wait(0.8)
         let g = model.geometry, m = model.metrics
         guard g.isPanel, let shot = shot() else { return check(false, "\(name) is open") }
