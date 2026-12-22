@@ -1,16 +1,16 @@
 # Eiland
 
-A Dynamic Island for your MacBook, with a notepad inside.
+A Dynamic Island for your Mac.
 
-Music, calls, timers, downloads, your own activities and system alerts live around the notch, beside your menu bar icons and never over them. Drag anything onto it, or press ⌃⌥K and type, and it lands on your notepad. On a Mac without a notch, Eiland floats as a pill at the top of the screen.
+Music, calls, timers, downloads, your own activities and system alerts live in the notch. The notch itself grows: a little wider when something is going on, and into one large shape when you open it. On a Mac without a notch, such as an iMac or a MacBook Neo, you get a real, loose Dynamic Island at the top of the screen.
 
-![Eiland showing music, the notepad, a download, a drop, three activities and a timer, with the menu bar icons in view](docs/preview.png)
+![Eiland closed beside the menu bar icons, and opened with music, a timer and a download](docs/preview.png)
 
 *Drawn by the app itself during its self test, on a made-up background.*
 
 - **Native.** Swift and SwiftUI, no dependencies, no private APIs. Close to no CPU use at rest.
-- **Private.** No account, no tracking. Your notes stay on your Mac.
-- **Out of the way.** Eiland finds out where your menu bar icons begin and stays off them.
+- **Private.** No account, no tracking. What you put in the island stays on your Mac.
+- **Out of the way.** Closed, the island stays beside your menu bar icons. Icons close to the notch step aside when it needs the space.
 - **Yours to fill.** `eiland run make` shows your build in the notch, and a Shortcut or Siri can put a delivery, a match or a timer there.
 - **Two languages.** Dutch on a Mac set to Dutch, English everywhere else.
 
@@ -35,7 +35,7 @@ Eiland has no Dock icon. Right-click the island for all options.
 curl -fL https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest/download/Eiland.zip -o "$TMPDIR/Eiland.zip" && { pkill -x Eiland; rm -rf /Applications/Eiland.app; ditto -xk "$TMPDIR/Eiland.zip" /Applications; } && open /Applications/Eiland.app
 ```
 
-This also replaces an older version. Your notes and settings stay.
+This also replaces an older version. Your settings stay.
 
 macOS does not show that warning for files downloaded this way, so you skip steps 2 and 3. Only do this if you trust this project.
 </details>
@@ -55,13 +55,14 @@ git clone https://github.com/Tomm-ich/MacOS-Dynamic-Island.git && cd MacOS-Dynam
 | Do this | To get this |
 |---|---|
 | Press and hold the island | Open it, with controls |
-| Click the island | Go to the app behind the activity |
+| Click the island | Go to the app behind the activity, such as your music player |
+| Point at the open island | See buttons for your other activities, the overview and the options |
 | Swipe sideways with two fingers | Hide the activity under the pointer |
-| Drag something onto the notch | Add it to your notepad |
-| Press ⌃⌥K | Open the notepad and start typing |
 | Right-click | See all options |
 
-**The [guide](docs/GUIDE.md) covers everything else**: the notepad, calls, the terminal command, Shortcuts and Siri, settings and troubleshooting.
+**The [guide](docs/GUIDE.md) covers everything else**: calls, your menu bar icons, the terminal command, Shortcuts and Siri, settings and troubleshooting.
+
+Did you use the notepad of version 2? It is gone, but [your notes are still there](docs/GUIDE.md#coming-from-version-2).
 
 ## What it cannot do
 
