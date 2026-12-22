@@ -1,0 +1,17 @@
+name: Suggestion
+description: Something that Eiland should do, or do better
+body:
+  - type: markdown
+    attributes:
+      value: Everyone can read this, so leave out anything personal.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What would you see in the island, and when?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would it help you with?

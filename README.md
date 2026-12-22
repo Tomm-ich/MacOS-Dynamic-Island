@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/images/icon.webp" width="104" alt=""></p>
 <h1 align="center">Eiland</h1>
 <p align="center"><b>A Dynamic Island for your Mac.</b><br>Music, calls, timers, downloads and your own builds live in the notch.<br>No notch? Then you get a real island.</p>
-<p align="center"><a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest/download/Eiland.dmg"><b>Download for macOS</b></a> &nbsp;·&nbsp; <a href="docs/GUIDE.md">Read the guide</a></p>
+<p align="center"><a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest/download/Eiland.dmg"><b>Download for macOS</b></a> &nbsp;·&nbsp; <a href="https://tomm-ich.github.io/MacOS-Dynamic-Island/">Try it in your browser</a> &nbsp;·&nbsp; <a href="docs/GUIDE.md">Read the guide</a></p>
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/film-still.webp"><img src="docs/film.webp" width="100%" alt="A film of 37 seconds. The notch of a MacBook grows into a music player, shows a timer and a download, announces AirPods, shows the volume and follows a build in Terminal. On a Mac without a notch, a loose island opens."></picture>
 
@@ -98,13 +98,15 @@ Did you use the notepad of version 2? It is gone, but [your notes are still ther
 - Show music from a browser. Only Spotify and Apple Music offer this officially.
 - Ring a timer while your Mac sleeps. When you open it again, Eiland tells you that the timer ended.
 
+Is there something it should do? [Make a suggestion](https://tomm-ich.github.io/MacOS-Dynamic-Island/suggestions.html).
+
 ## Development
 
 ```bash
 swift test
 ```
 
-The self test and the layout of the code are described in the [guide](docs/GUIDE.md#for-developers).
+The self test and the layout of the code are described in the [guide](docs/GUIDE.md#for-developers). The website is in `site/`, and `scripts/publish-site.sh` puts it online.
 
 ## License
 
