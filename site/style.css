@@ -81,7 +81,9 @@ section { padding-block: clamp(88px, 10.5vw, 152px); }
 .js .hero.moves { height: 230svh; }
 .stage { position: sticky; top: var(--bar); height: calc(100svh - var(--bar)); min-height: 520px; overflow: hidden; background: var(--gray); }
 .stage .mac { position: absolute; left: 50%; top: calc(6 * var(--u)); margin-left: calc(-756 * var(--u)); transform-origin: 50% 0; }
-.stage::before { content: ""; position: absolute; inset: 0; background: #0c0c12; opacity: var(--near, 1); }
+.stage::before { content: ""; position: absolute; inset: 0; background: #000; opacity: var(--near, 1); }
+/* Close by, the metal edge would be a stray line under the menu bar of this page. */
+.stage .lid { --far: calc(1 - var(--near, 1)); box-shadow: 0 0 0 calc(1.6 * var(--u)) rgb(58 58 64 / var(--far)), 0 0 0 calc(2.5 * var(--u)) rgb(142 143 152 / var(--far)); }
 .hero-text { position: absolute; inset: auto 0 0; padding: 0 var(--side) clamp(36px, 8svh, 92px); text-align: center; color: #fff; }
 .hero-text::before { content: ""; position: absolute; inset: -110px 0 0; background: linear-gradient(transparent, rgb(30 16 84 / .5) 45%, rgb(30 16 84 / .62)); z-index: -1; }
 .hero-text { z-index: 1; }
