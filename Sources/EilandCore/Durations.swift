@@ -2,7 +2,8 @@ import Foundation
 
 /// "4:32" or "1:02:10".
 public func clockText(_ seconds: TimeInterval) -> String {
-    let total = max(0, Int(seconds.rounded(.down)))
+    // More than fits, for example from damaged settings, must not stop the app.
+    let total = Int(min(max(0, seconds), 359_999).rounded(.down))
     let (h, m, s) = (total / 3600, total / 60 % 60, total % 60)
     return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
 }

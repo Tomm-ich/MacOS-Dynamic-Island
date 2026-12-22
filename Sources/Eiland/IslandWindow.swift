@@ -143,7 +143,7 @@ final class IslandController: NSObject, NSMenuDelegate {
     func trackPointer() {
         let inside = pointerIsOnIsland
         if panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
-        model.setHovering(inside)
+        model.setHovering(inside, on: inside ? model.bubble(at: islandPoint) : nil)
         menuRetreat.pointerMoved()
         if inside, pointerTimer == nil {
             // Over our own window the global monitor stays silent, so look for ourselves until the pointer leaves.

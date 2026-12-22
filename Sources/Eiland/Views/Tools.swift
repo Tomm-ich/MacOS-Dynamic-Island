@@ -45,6 +45,7 @@ struct Tools: View {
         .overlay { if loose { ContrastLine(shape: Circle()) } }
         .help(label)
         .accessibilityLabel(label)
+        .accessibilityAction(named: tr("Close", "Sluit")) { model.collapse() }
     }
 
     private func symbol(_ page: IslandModel.Page) -> String {

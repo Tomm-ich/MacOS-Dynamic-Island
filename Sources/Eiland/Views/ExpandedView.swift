@@ -44,6 +44,8 @@ private struct MusicPage: View {
                 // Below the notch, which a long title would otherwise run into.
                 .padding(.top, 15)
                 .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, openPlayer)
                 Visualizer(color: music.tint, playing: music.isPlaying, large: true).frame(height: 62).padding(.trailing, 2)
             }
             .frame(height: 62)
@@ -53,6 +55,7 @@ private struct MusicPage: View {
             TimelineView(.periodic(from: .now, by: 0.5)) { context in
                 Scrubber(position: music.position(at: context.date), duration: music.track?.duration ?? 0) { music.seek(to: $0) }
             }
+            .allowsHitTesting(!music.controlDenied)
             .padding(.top, 16)
             HStack(spacing: 32) {
                 button("backward.fill", size: 26, label: tr("Previous", "Vorige")) { music.previous() }
@@ -233,7 +236,7 @@ struct TaskPage: View {
                         }
                         Marquee(text: task.title, font: .systemFont(ofSize: 17, weight: .bold))
                     }
-                    right.font(.system(size: 17, weight: .medium)).monospacedDigit().lineLimit(1).fixedSize()
+                    right.font(.system(size: 17, weight: .medium)).monospacedDigit().oneLine(Self.rightWidth(task))
                 }
                 .contentShape(Rectangle())
                 .onTapGesture(perform: openSource)

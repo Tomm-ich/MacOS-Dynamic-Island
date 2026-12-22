@@ -23,7 +23,7 @@ struct AlertView: View {
     private func panel(_ face: AlertFace) -> some View {
         let floating = model.metrics.floating, top = PanelLayout.rowTop(floating: floating) - (floating ? 2 : 1)
         return HStack(spacing: 12) {
-            Symbol(name: face.symbol, size: 29, weight: .medium, widest: 38).foregroundStyle(face.color).frame(width: 38)
+            Symbol(name: face.symbol, size: 29, weight: .medium, widest: 38).foregroundStyle(face.color).frame(width: 38).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 if !face.detail.isEmpty {
                     Text(face.detail).font(.system(size: 13)).dimmed(0.63).monospacedDigit()
@@ -33,6 +33,8 @@ struct AlertView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { model.clickAlert() }
             accessory
             if let state = face.state {
                 Image(systemName: state.symbol).font(.system(size: 27, weight: .semibold)).foregroundStyle(state.color)
@@ -72,7 +74,7 @@ struct AlertView: View {
                 if task.label != nil { TaskLabel(task: task) }
                 else if let progress = task.progress { Text("\(Int((progress * 100).rounded()))%").foregroundStyle(task.color) }
             }
-            .font(.system(size: 20, weight: .medium)).monospacedDigit().lineLimit(1).fixedSize()
+            .font(.system(size: 20, weight: .medium)).monospacedDigit().oneLine((alert.face?.accessory ?? 0) - 4)
         case .timerDone(let total):
             HStack(spacing: 8) {
                 Button { model.timer.start(total) } label: {

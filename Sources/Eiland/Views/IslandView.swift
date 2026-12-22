@@ -32,11 +32,19 @@ struct IslandView: View {
                     // Not before the island itself is down there.
                     .transition(Swap.fade(after: 0.3))
             }
-            ForEach(Array(model.bubbles.enumerated()), id: \.element) { index, id in
+            ForEach(circles, id: \.name) { _, index, id in
                 let r = model.bubbleRect(index)
                 BubbleView(model: model, id: id, size: r.width)
-                    // Splits off from the island like a drop, and melts back into it.
-                    .transition(reduceMotion ? AnyTransition(Fade()) : AnyTransition(Drop(away: r.midX > g.centerOffset ? -r.width - 14 : r.width + 14, down: m.floating ? 3 : 0)))
+                    .transition(drop(r, from: g))
+                    .offset(x: r.midX, y: r.minY)
+            }
+            // Apart from the circles, because these come later and go sooner.
+            ForEach(circles, id: \.name) { _, index, id in
+                let r = model.bubbleRect(index)
+                BubblePicture(model: model, id: id, size: r.width)
+                    .transition(reduceMotion ? AnyTransition(.opacity) : .asymmetric(
+                        insertion: drop(r, from: g).combined(with: .opacity.animation(.easeOut(duration: 0.2).delay(0.17))),
+                        removal: drop(r, from: g).combined(with: .opacity.animation(.easeOut(duration: 0.045)))))
                     .offset(x: r.midX, y: r.minY)
             }
             island(g)
@@ -52,6 +60,11 @@ struct IslandView: View {
         .ignoresSafeArea()
     }
 
+    /// On the other side of the island a circle is a new one, so that it does not pass underneath with its picture on.
+    private var circles: [(name: String, index: Int, id: String)] {
+        model.bubbles.enumerated().map { ($1 + ($0 < model.strip.bubbles ? "" : " left"), $0, $1) }
+    }
+
     /// Everything except the menu bar icons. The edge moves along with the island, and always lies outside it.
     private struct FreeArea: Shape {
         var edge: CGFloat
@@ -65,34 +78,21 @@ struct IslandView: View {
         }
     }
 
-    /// The black circle slides out from under the island, and back under it.
-    private struct Drop: Transition {
-        var away: CGFloat
-        /// A loose island opens a little lower than its strip, and must still cover the circle.
-        var down: CGFloat
-        func body(content: Content, phase: TransitionPhase) -> some View {
-            content.modifier(Sliding(out: phase.isIdentity ? 1 : 0, away: away, down: down))
-        }
-
-        /// Black as long as it touches the island. What is on it shows only when it is as good as in its place, so
-        /// that nothing is ever cut in half, or in view twice while it moves from the island to the circle or back.
-        private struct Sliding: ViewModifier, Animatable {
-            var out: CGFloat
-            var away: CGFloat
-            var down: CGFloat
-            nonisolated var animatableData: CGFloat { get { out } set { out = newValue } }
-
-            func body(content: Content) -> some View {
-                content
-                    .overlay { Circle().fill(.black).opacity(1 - min(1, max(0, (out - 0.86) / 0.12))).allowsHitTesting(false) }
-                    .scaleEffect(0.7 + 0.3 * out)
-                    .offset(x: (1 - out) * away, y: (1 - out) * down)
-            }
-        }
+    /// A black circle splits off from the island like a drop, and melts back into it. Its picture shows only when it
+    /// is clear of the island, so that nothing is ever cut in half, or in view twice while it moves from one to the other.
+    private func drop(_ circle: CGRect, from g: IslandGeometry) -> AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        // A loose island opens a little lower than its strip, and must still cover the circle.
+        return AnyTransition(Drop(away: circle.midX > g.centerOffset ? -circle.width - 14 : circle.width + 14, down: g.floating ? 3 : 0))
     }
 
-    private struct Fade: Transition {
-        func body(content: Content, phase: TransitionPhase) -> some View { content.opacity(phase.isIdentity ? 1 : 0) }
+    private struct Drop: Transition {
+        var away: CGFloat
+        var down: CGFloat
+        func body(content: Content, phase: TransitionPhase) -> some View {
+            content.scaleEffect(phase.isIdentity ? 1 : 0.7)
+                .offset(x: phase.isIdentity ? 0 : away, y: phase.isIdentity ? 0 : down)
+        }
     }
 
     private func island(_ g: IslandGeometry) -> some View {
@@ -158,7 +158,7 @@ struct IslandView: View {
     private var closing: AnyTransition { swap(out: 0.045) }
 
     private func swap(out: Double) -> AnyTransition {
-        reduceMotion ? .opacity : .asymmetric(
+        reduceMotion ? Swap.fade() : .asymmetric(
             insertion: AnyTransition(.blurReplace).combined(with: .scale(scale: 0.92, anchor: .top))
                 .animation(.easeOut(duration: 0.24).delay(Swap.pause)),
             removal: .opacity.animation(.easeOut(duration: out)))
@@ -170,6 +170,9 @@ struct IslandView: View {
         switch model.presentation {
         case .idle:
             Color.clear.id("idle")
+                // Without a pointer this is the way to the overview.
+                .accessibilityElement().accessibilityLabel("Eiland").accessibilityAddTraits(.isButton)
+                .accessibilityAction { model.expand(.home) }
         case .compact(let id):
             let strip = model.strip, waves = model.tasks[id]?.records == true && strip.trailing <= model.side
             CompactView(model: model, id: id, geometry: g, minimal: strip.minimal)
@@ -184,6 +187,7 @@ struct IslandView: View {
         case .expanded(let page):
             ExpandedView(model: model, page: page, geometry: g, swap: swap)
                 .allowsHitTesting(model.takesClicks)
+                .accessibilityAction(.escape) { model.collapse() }
                 .padding(.top, top).id("expanded").transition(closing)
         }
     }
@@ -243,6 +247,10 @@ struct CompactView: View {
     private var picture: CGFloat { model.metrics.symbolSize }
 
     var body: some View {
+        Spoken(changes: hasWords) { strip.activityAccessibility(model, id) }
+    }
+
+    private var strip: some View {
         HStack(spacing: 0) {
             if minimal, geometry.floating || (hasWords && task?.app == nil) {
                 leading.frame(width: geometry.floating ? geometry.width : geometry.leading)
@@ -255,11 +263,10 @@ struct CompactView: View {
                 leading.frame(width: picture).padding(.leading, 10)
                 Spacer(minLength: 0)
                 // Words get smaller before they come under the notch.
-                if !minimal { trailing.frame(maxWidth: geometry.trailing - 14, alignment: .trailing).padding(.trailing, 12) }
+                if !minimal { trailing.frame(maxWidth: geometry.trailing - 11, alignment: .trailing).padding(.trailing, hasWords ? 10 : 12) }
             }
         }
         .frame(width: geometry.width, height: model.metrics.height)
-        .activityAccessibility(model, id)
     }
 
     private var hasWords: Bool { id == IslandModel.timerID || (task?.label != nil && !onlyWaves) }
@@ -337,13 +344,24 @@ extension View {
     }
 }
 
+/// VoiceOver reads the time as it is now, not as it was when the island was last drawn. For everyone else that costs nothing.
+struct Spoken<Content: View>: View {
+    var changes: Bool
+    @ViewBuilder var content: () -> Content
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    var body: some View {
+        if changes, voiceOver { TimelineView(.periodic(from: .now, by: 1)) { _ in content() } } else { content() }
+    }
+}
+
 struct TimerText: View {
     var timer: Countdown
 
     var body: some View {
         TimelineView(.periodic(from: phase, by: timer.isPaused ? 3600 : 1)) { context in
             Text(timer.text(at: context.date))
-                .monospacedDigit()
+                .monospacedDigit().contentTransition(.identity)
                 .foregroundStyle(.orange)
                 .lineLimit(1)
                 .fixedSize()
@@ -367,7 +385,6 @@ struct BubbleView: View {
         ZStack {
             Circle().fill(.black)
             ContrastLine(shape: Circle())
-            content
         }
         .frame(width: size, height: size)
         .scaleEffect(model.pressed == id ? 0.92 : 1)
@@ -378,6 +395,21 @@ struct BubbleView: View {
                 model.pressEnded(id, inside: CGRect(x: -4, y: -4, width: size + 8, height: size + 8).contains(value.location))
             })
         .activityAccessibility(model, id)
+    }
+}
+
+/// What is on that circle.
+struct BubblePicture: View {
+    var model: IslandModel
+    var id: String
+    var size: CGFloat
+
+    var body: some View {
+        content
+            .frame(width: size, height: size)
+            .scaleEffect(model.pressed == id ? 0.92 : 1)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     /// Time that is left, around the edge and in the middle. More use than a picture of a clock.
@@ -410,7 +442,7 @@ struct BubbleView: View {
                 if let task = model.tasks[id] {
                     switch task.label {
                     // A score fits; a longer text does not, and then the picture says more.
-                    case .text(let text) where text.count <= 3: small(text, task.color)
+                    case .text(let text) where text.count <= 3 && textWidth(text, .systemFont(ofSize: size * 0.33, weight: .bold)) <= size - 6: small(text, task.color)
                     case .countdown(let end):
                         countdown(task.color, paused: false, left: { end.timeIntervalSince($0) },
                                   fraction: { end.timeIntervalSince($0) / max(1, end.timeIntervalSince(task.started)) })

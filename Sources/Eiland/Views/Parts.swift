@@ -53,7 +53,7 @@ struct TaskLabel: View {
     }
 
     private func line(_ text: String) -> some View {
-        Text(text).monospacedDigit().foregroundStyle(task.color).lineLimit(1)
+        Text(text).monospacedDigit().contentTransition(.identity).foregroundStyle(task.color).lineLimit(1)
     }
 }
 
@@ -64,8 +64,13 @@ struct Artwork: View {
 
     var body: some View {
         ZStack {
-            Rectangle().fill(Color(white: 0.2))
-            Image(systemName: "music.note").font(.system(size: size * 0.45, weight: .medium)).foregroundStyle(.white.opacity(0.7))
+            ZStack {
+                Rectangle().fill(Color(white: 0.2))
+                Image(systemName: "music.note").font(.system(size: size * 0.45, weight: .medium)).foregroundStyle(.white.opacity(0.7))
+            }
+            // Gone as soon as a cover lies on top of it, or it would shine through when the two fade together.
+            .opacity(music.artwork == nil ? 1 : 0)
+            .animation(music.artwork == nil ? nil : .linear(duration: 0.01).delay(0.25), value: music.artwork == nil)
             if let image = music.artwork {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fill).transition(.opacity)
             }
@@ -75,6 +80,7 @@ struct Artwork: View {
         // Fades as one picture. Otherwise the note underneath shines through.
         .compositingGroup()
         .animation(.easeOut(duration: 0.25), value: music.artwork)
+        .accessibilityHidden(true)
     }
 }
 
@@ -110,6 +116,13 @@ struct Symbol: View {
         let natural = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: size, weight: .medium))?.size.width ?? 0
         Image(systemName: name).font(.system(size: size * min(1, widest / max(1, natural)), weight: weight))
+    }
+}
+
+extension View {
+    /// On one line as wide as it is, and only smaller when it would push everything else aside.
+    @ViewBuilder func oneLine(_ natural: CGFloat, atMost most: CGFloat = 150) -> some View {
+        if natural > most { lineLimit(1).minimumScaleFactor(0.5).frame(width: most, alignment: .trailing) } else { lineLimit(1).fixedSize() }
     }
 }
 
