@@ -62,6 +62,7 @@ final class IslandModel {
     @ObservationIgnored private var pressTask: Task<Void, Never>?
     /// Not right after opening: the second half of a double click must not press a button that just got there.
     private(set) var takesClicks = true
+    @ObservationIgnored private var hoveredCircle: String?
     @ObservationIgnored private var clickTask: Task<Void, Never>?
     @ObservationIgnored private var hoverTask: Task<Void, Never>?
     @ObservationIgnored private var hapticTask: Task<Void, Never>?
@@ -149,7 +150,11 @@ final class IslandModel {
         return IconNeed(right: notch + max(right, StripLayout.margin), left: metrics.floating ? notch + max(sides.leading, sides.trailing) + 8 : -notch)
     }
 
-    var pages: [Page] { stack.visible.map(Page.activity) + [.home] }
+    /// Music that is hidden, but was opened anyway, belongs to them as long as it is open.
+    var pages: [Page] {
+        let all = stack.visible.map(Page.activity) + [.home]
+        return page.map { all.contains($0) ? all : [$0] + all } ?? all
+    }
 
     /// Beside a notch the camera of the Mac has a light of its own, so there only the microphone needs a dot.
     var showsPrivacyDot: Bool {
@@ -248,6 +253,8 @@ final class IslandModel {
         case .activity(Self.musicID):
             size = floating ? PanelLayout.musicFloating : PanelLayout.music
             if music.controlDenied { size.height += 24 }
+            // The artwork reaches up beside the notch.
+            if !floating { size.width = max(size.width, metrics.width + 2 * 86) }
         case .activity(Self.timerID): size = floating ? PanelLayout.timerFloating : PanelLayout.timer
         case .activity(let id): size.height += tasks[id].map(TaskPage.extraHeight) ?? 0
         }
@@ -726,7 +733,9 @@ final class IslandModel {
 
     static let mainTarget = "eiland"
 
-    func setHovering(_ inside: Bool) {
+    /// - Parameter circle: the loose circle under the pointer, if there is one.
+    func setHovering(_ inside: Bool, on circle: String? = nil) {
+        hoveredCircle = circle
         if inside { collapseTask?.cancel(); collapseTask = nil }
         guard inside != hovering else { return }
         hovering = inside
@@ -744,7 +753,7 @@ final class IslandModel {
             hoverTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(0.25))
                 guard !Task.isCancelled, let self, self.hovering, self.page == nil else { return }
-                self.expandPrimary()
+                if let id = self.hoveredCircle { self.expand(.activity(id)) } else { self.expandPrimary() }
             }
         } else {
             releasePress()
@@ -798,6 +807,9 @@ final class IslandModel {
         guard page == nil else { return }
         if target == Self.mainTarget, let alert {
             switch alert.kind {
+            case .welcome: return expandPrimary()
+            // Nothing to go to, so show the activity itself.
+            case .taskNews(let task) where task.source == nil && stack.contains(task.id): return expand(.activity(task.id))
             case .taskDone(let task, _, _), .taskNews(let task): task.source.map(openApp)
             default: break
             }
@@ -853,7 +865,7 @@ final class IslandModel {
             takesClicks = false
             clickTask?.cancel()
             clickTask = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(0.35))
+                try? await Task.sleep(for: .seconds(0.4))
                 if !Task.isCancelled { self?.takesClicks = true }
             }
         }

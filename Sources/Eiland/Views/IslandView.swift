@@ -35,8 +35,16 @@ struct IslandView: View {
             ForEach(Array(model.bubbles.enumerated()), id: \.element) { index, id in
                 let r = model.bubbleRect(index)
                 BubbleView(model: model, id: id, size: r.width)
-                    // Splits off from the island like a drop, and melts back into it.
-                    .transition(reduceMotion ? AnyTransition(Fade()) : AnyTransition(Drop(away: r.midX > g.centerOffset ? -r.width - 14 : r.width + 14, down: m.floating ? 3 : 0)))
+                    .transition(drop(r, from: g))
+                    .offset(x: r.midX, y: r.minY)
+            }
+            // Apart from the circles, because these come later and go sooner.
+            ForEach(Array(model.bubbles.enumerated()), id: \.element) { index, id in
+                let r = model.bubbleRect(index)
+                BubblePicture(model: model, id: id, size: r.width)
+                    .transition(reduceMotion ? AnyTransition(.opacity) : .asymmetric(
+                        insertion: drop(r, from: g).combined(with: .opacity.animation(.easeOut(duration: 0.2).delay(0.17))),
+                        removal: drop(r, from: g).combined(with: .opacity.animation(.easeOut(duration: 0.045)))))
                     .offset(x: r.midX, y: r.minY)
             }
             island(g)
@@ -65,34 +73,21 @@ struct IslandView: View {
         }
     }
 
-    /// The black circle slides out from under the island, and back under it.
-    private struct Drop: Transition {
-        var away: CGFloat
-        /// A loose island opens a little lower than its strip, and must still cover the circle.
-        var down: CGFloat
-        func body(content: Content, phase: TransitionPhase) -> some View {
-            content.modifier(Sliding(out: phase.isIdentity ? 1 : 0, away: away, down: down))
-        }
-
-        /// Black as long as it touches the island. What is on it shows only when it is as good as in its place, so
-        /// that nothing is ever cut in half, or in view twice while it moves from the island to the circle or back.
-        private struct Sliding: ViewModifier, Animatable {
-            var out: CGFloat
-            var away: CGFloat
-            var down: CGFloat
-            nonisolated var animatableData: CGFloat { get { out } set { out = newValue } }
-
-            func body(content: Content) -> some View {
-                content
-                    .overlay { Circle().fill(.black).opacity(1 - min(1, max(0, (out - 0.86) / 0.12))).allowsHitTesting(false) }
-                    .scaleEffect(0.7 + 0.3 * out)
-                    .offset(x: (1 - out) * away, y: (1 - out) * down)
-            }
-        }
+    /// A black circle splits off from the island like a drop, and melts back into it. Its picture shows only when it
+    /// is clear of the island, so that nothing is ever cut in half, or in view twice while it moves from one to the other.
+    private func drop(_ circle: CGRect, from g: IslandGeometry) -> AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        // A loose island opens a little lower than its strip, and must still cover the circle.
+        return AnyTransition(Drop(away: circle.midX > g.centerOffset ? -circle.width - 14 : circle.width + 14, down: g.floating ? 3 : 0))
     }
 
-    private struct Fade: Transition {
-        func body(content: Content, phase: TransitionPhase) -> some View { content.opacity(phase.isIdentity ? 1 : 0) }
+    private struct Drop: Transition {
+        var away: CGFloat
+        var down: CGFloat
+        func body(content: Content, phase: TransitionPhase) -> some View {
+            content.scaleEffect(phase.isIdentity ? 1 : 0.7)
+                .offset(x: phase.isIdentity ? 0 : away, y: phase.isIdentity ? 0 : down)
+        }
     }
 
     private func island(_ g: IslandGeometry) -> some View {
@@ -367,7 +362,6 @@ struct BubbleView: View {
         ZStack {
             Circle().fill(.black)
             ContrastLine(shape: Circle())
-            content
         }
         .frame(width: size, height: size)
         .scaleEffect(model.pressed == id ? 0.92 : 1)
@@ -378,6 +372,21 @@ struct BubbleView: View {
                 model.pressEnded(id, inside: CGRect(x: -4, y: -4, width: size + 8, height: size + 8).contains(value.location))
             })
         .activityAccessibility(model, id)
+    }
+}
+
+/// What is on that circle.
+struct BubblePicture: View {
+    var model: IslandModel
+    var id: String
+    var size: CGFloat
+
+    var body: some View {
+        content
+            .frame(width: size, height: size)
+            .scaleEffect(model.pressed == id ? 0.92 : 1)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     /// Time that is left, around the edge and in the middle. More use than a picture of a clock.
