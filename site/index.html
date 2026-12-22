@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eiland – A Dynamic Island for your Mac</title>
-<meta name="description" content="Music, calls, timers and downloads in the notch of your Mac. No notch? Then it floats. Free and open source, for macOS 14.4 or later.">
+<meta name="description" content="Music, calls, your calendar, timers and files in the notch of your Mac. No notch? Then it floats. Free and open source, for macOS 14.4 or later.">
 <meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://tomm-ich.github.io/MacOS-Dynamic-Island/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Eiland. Your Mac has an island.">
-<meta property="og:description" content="Music, calls, timers and downloads, in the notch. No notch? Then it floats. Free and open source.">
+<meta property="og:description" content="Music, calls, timers and files, in the notch. No notch? Then it floats. Free and open source.">
 <meta property="og:url" content="https://tomm-ich.github.io/MacOS-Dynamic-Island/">
 <meta property="og:image" content="https://tomm-ich.github.io/MacOS-Dynamic-Island/images/share.jpg">
 <meta property="og:image:width" content="1200">
@@ -20,6 +20,7 @@
 <link rel="apple-touch-icon" href="images/touch-icon.png">
 <link rel="preload" as="image" href="images/wall-dusk.webp" media="(min-width: 735px)">
 <link rel="stylesheet" href="style.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is it really free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Eiland is open source, under the MIT license. No trial, no paid version, no ads."}}, {"@type": "Question", "name": "Does it work without a notch?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. On an older MacBook, an iMac or a Mac mini it is a black pill in the middle of the menu bar, and you use it the same way. It makes way for an app that fills the whole screen, and only comes back when it matters, such as for a timer that rings."}}, {"@type": "Question", "name": "Which Mac do I need?", "acceptedAnswer": {"@type": "Answer", "text": "Any Mac with macOS 14.4 or later, with Apple Silicon or Intel. It has not been tested on a real Intel Mac yet."}}, {"@type": "Question", "name": "Why does macOS warn me when I open it?", "acceptedAnswer": {"@type": "Answer", "text": "Eiland is not notarized by Apple, which takes a paid developer account. So macOS says that it could not verify the app. Click Done, go to System Settings > Privacy & Security, scroll down and click Open Anyway. You do this once for each version."}}, {"@type": "Question", "name": "It is open, but I see nothing.", "acceptedAnswer": {"@type": "Answer", "text": "That is how it starts. At rest, the island is as large as the notch, and there is no icon in the Dock. Play a song, or right-click the notch for all options."}}, {"@type": "Question", "name": "Which music apps does it work with?", "acceptedAnswer": {"@type": "Answer", "text": "Spotify and Apple Music, as apps on your Mac. Music in a browser does not show, because only these two offer this officially."}}, {"@type": "Question", "name": "Does it replace the notifications of macOS?", "acceptedAnswer": {"@type": "Answer", "text": "No. The notifications of your apps stay as they are. Eiland has short alerts of its own, such as for a charger or a finished download, and you can switch each kind off."}}, {"@type": "Question", "name": "Does it slow down my Mac?", "acceptedAnswer": {"@type": "Answer", "text": "At rest it uses close to no processor time. It is a native app in Swift and SwiftUI, without any other libraries."}}, {"@type": "Question", "name": "Can I use it with the keyboard?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Right-click the island and choose Open With the Keyboard. Then go through the pages with the arrows, press Space to pause, and Escape to close."}}, {"@type": "Question", "name": "How do I update it?", "acceptedAnswer": {"@type": "Answer", "text": "Right-click the island and choose Latest Version. Quit Eiland, and replace the app in Applications. Your settings stay. Eiland does not look for updates by itself."}}, {"@type": "Question", "name": "How do I remove it?", "acceptedAnswer": {"@type": "Answer", "text": "Turn off Open at Login, quit Eiland and move it to the Trash. The guide lists what it leaves behind."}}, {"@type": "Question", "name": "Is this made by Apple?", "acceptedAnswer": {"@type": "Answer", "text": "No. Eiland is an independent project, not made or endorsed by Apple."}}]}</script>
 <script>document.documentElement.classList.add('js')</script>
 <script type="module" src="page.js"></script>
 </head>
@@ -31,8 +32,8 @@
     <a class="name" href="#top" aria-label="Eiland"><img src="images/icon.webp" width="26" height="26" alt=""><span>Eiland</span></a>
     <div class="bar-island away" id="bar-island"></div>
     <nav aria-label="Main">
+      <a class="wider" href="whats-new.html">What’s New</a>
       <a class="wide" href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/docs/GUIDE.md">Guide</a>
-      <a class="wide" href="https://github.com/Tomm-ich/MacOS-Dynamic-Island">GitHub</a>
       <a class="tab" href="suggestions.html">Suggestions</a>
       <a class="button small tinted" data-download href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest/download/Eiland.dmg">Download</a>
     </nav>
@@ -52,9 +53,9 @@
     </div>
     <div class="hero-text">
       <h1 id="hero-title">Your Mac has&nbsp;an&nbsp;island.</h1>
-      <p class="lead">Music, calls, timers and downloads, in the notch. No&nbsp;notch? Then it floats.</p>
+      <p class="lead">Music, calls, timers and files, in the notch. No&nbsp;notch? Then it floats.</p>
       <p class="actions"><a class="button light" data-download href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest/download/Eiland.dmg">Download for Mac</a><button type="button" class="button glass" id="look" hidden>See it on your Mac</button></p>
-      <p class="small">Free and open source. macOS 14.4 or later.</p>
+      <p class="small">Free and <a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island">open source</a>. macOS 14.4 or later.</p>
     </div>
     <div class="rest-text">
       <h2>Nothing&nbsp;to&nbsp;see. On&nbsp;purpose.</h2>
@@ -68,12 +69,35 @@
     <h2 id="glance">A glance is enough.</h2>
     <p class="lead works">Every island on this page works. Go&nbsp;ahead, try one.</p>
     <div class="grid">
-      <article class="card two"><div class="shot dusk" data-shot="music"></div><div class="words"><h3>Your music, one click away.</h3><p>See what Spotify or Apple Music is playing. Click to pause, skip or jump ahead.</p></div></article>
-      <article class="card high"><div class="shot sand" data-shot="charge"></div><div class="words"><h3>Plugged in. Noted.</h3><p>Charging, silent mode, Wi-Fi. For a moment, and then gone.</p></div></article>
+      <article class="card two"><div class="shot dusk" data-shot="music"></div><div class="words"><h3>Your music, one click away.</h3><p>See what Spotify or Apple Music is playing. Click to pause, skip, shuffle or jump ahead.</p></div></article>
+      <article class="card high"><div class="shot sand" data-shot="minutes"></div><div class="words"><h3>Slide to a time.</h3><p>Click 5, 10 or 25 minutes. Or press on the row, and slide to anything in between.</p></div></article>
       <article class="card"><div class="shot lagoon" data-shot="call"></div><div class="words"><h3>Still on that call.</h3><p>See how long you have been talking in FaceTime, WhatsApp, Zoom, Teams, Slack or Discord.</p></div></article>
       <article class="card"><div class="shot dusk" data-shot="download"></div><div class="words"><h3>Done? You’ll know.</h3><p>Follow a download. When it’s done, one click shows the file in Finder.</p></div></article>
-      <article class="card"><div class="shot sand" data-shot="buds"></div><div class="words"><h3>In your ears. With hours to go.</h3><p>Your headphones, with the battery that is left, as soon as they connect.</p></div></article>
+      <article class="card"><div class="shot sand" data-shot="news"></div><div class="words"><h3>Plugged in. Noted.</h3><p>Your charger, your headphones with the battery that is left, silent mode, Wi-Fi. For a moment, and then gone.</p></div></article>
       <article class="card all"><div class="shot lagoon" data-shot="three"></div><div class="words"><h3>Three things at once.</h3><p>One in the island, two in circles beside it. Click a circle to open it. More going on? The rest waits its turn, and you can reach all of it from the open island.</p></div></article>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="drop">
+  <div class="wrap center">
+    <h2 id="drop">Drop it. Done.</h2>
+    <p class="lead">Drag a file to the island. Send it with AirDrop, make it smaller, or convert it. All on your own Mac, also without internet.</p>
+    <div class="field lagoon files" id="files"><div class="edge" aria-hidden="true"></div><div id="files-island"></div>
+      <div class="window finder"><div class="title" aria-hidden="true"><i></i><i></i><i></i>Holiday</div>
+        <div class="shelf"><div class="old" role="group" aria-label="Files to try"></div><div class="new"><p>New files land here.</p></div></div></div>
+    </div>
+    <p class="small">The original stays as it is. <span class="works">Rather not drag? Choose a file.</span></p>
+  </div>
+</section>
+
+<section class="gray" aria-labelledby="calendar">
+  <div class="wrap">
+    <h2 id="calendar">Right on time.</h2>
+    <p class="lead">Your calendar, in the notch. Off until you turn it on.</p>
+    <div class="grid">
+      <article class="card two"><div class="shot lagoon" data-shot="calendar"></div><div class="words"><h3>Your month, and your day.</h3><p>A dot means that something is planned. Pick a day to see what.</p></div></article>
+      <article class="card high"><div class="shot dusk" data-shot="meeting"></div><div class="words"><h3>Five minutes to go.</h3><p>One click on the green button, and you are in. For Zoom, Meet, Teams, Webex and FaceTime.</p></div></article>
     </div>
   </div>
 </section>
@@ -112,7 +136,7 @@
     <h2 id="manners">Good manners included.</h2>
     <div class="pair">
       <article class="card tint"><div class="shot dusk tall" id="icons"><div id="icons-island"></div><div class="tray" aria-hidden="true"></div></div>
-        <div class="words"><h3>It makes room.</h3><p>The closed island never covers your menu bar icons. When it needs room, the nearest ones step aside. On macOS 27 you find them behind «.</p><button type="button" class="link" id="make-room">Play a song</button></div></article>
+        <div class="words"><h3>It makes room.</h3><p>The closed island never covers your menu bar icons. When it needs room, the nearest ones step aside. On macOS 27 you find them behind&nbsp;«. Or choose Keep It Small, and it takes as little as it can.</p><p class="row"><button type="button" class="link" id="make-room">Play a song</button><label class="toggle"><input type="checkbox" role="switch" id="small"><span></span>Keep it small</label></p></div></article>
       <article class="card tint"><div class="shot lagoon tall" id="volume"><div id="volume-island"></div><div class="popup" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 9.3v5.4c0 .6.4 1 1 1h3l4.5 3.9c.6.5 1.5.1 1.5-.7V5.1c0-.8-.9-1.2-1.5-.7L7 8.3H4c-.6 0-1 .4-1 1z"/><path d="M16 9.3a4 4 0 0 1 0 5.4M18.7 6.7a7.7 7.7 0 0 1 0 10.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><span><i></i></span></div></div>
         <div class="words"><h3>It says things once.</h3><p>If you like, volume and brightness show in the island instead of in the pop-up of macOS. You turn it on yourself.</p><p class="row"><button type="button" class="link" id="louder">Turn up the volume</button><label class="toggle"><input type="checkbox" role="switch" id="once"><span></span>Only in the island</label></p></div></article>
     </div>
@@ -124,7 +148,7 @@
     <h2 id="line">Yours in one&nbsp;line.</h2>
     <p class="lead">A build, a backup or a pizza: one command puts it in the notch. From Terminal, Shortcuts or a link.</p>
     <div class="field dusk desk" id="desk"><div class="edge" aria-hidden="true"></div><div id="desk-island"></div>
-      <div class="terminal"><div class="title" aria-hidden="true"><i></i><i></i><i></i>Terminal</div>
+      <div class="window terminal"><div class="title" aria-hidden="true"><i></i><i></i><i></i>Terminal</div>
         <div class="log" id="log" role="log" aria-label="Terminal"></div>
         <form id="prompt"><label for="command">%</label><input id="command" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type an eiland command" placeholder="eiland timer 1"></form></div>
       <div class="chips" role="group" aria-label="Commands to try">
@@ -146,11 +170,17 @@
 
 <section class="gray" aria-labelledby="private">
   <div class="wrap">
-    <h2 id="private">What’s in your island stays on your&nbsp;Mac.</h2>
+    <h2 id="private">What it asks for.</h2>
+    <p class="lead">Two things at most. macOS asks you first, and you can say no.</p>
+    <dl class="asks">
+      <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="7" cy="18" rx="3.4" ry="2.7"/><ellipse cx="17" cy="16" rx="3.4" ry="2.7"/><path d="M9.6 18V6.2l10-2.2v12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Automation</dt><dd>To show the artwork, and to pause, skip and jump ahead in Spotify or Apple&nbsp;Music.</dd><dd class="when">When you first play a song</dd></div>
+      <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7.5 2.2a1 1 0 0 1 1 1V4h7v-.8a1 1 0 1 1 2 0V4h.5a3.5 3.5 0 0 1 3.5 3.5v10A3.5 3.5 0 0 1 18 21H6a3.5 3.5 0 0 1-3.5-3.5v-10A3.5 3.5 0 0 1 6 4h.5v-.8a1 1 0 0 1 1-1zM4.5 10v7.5c0 .8.7 1.5 1.5 1.5h12c.8 0 1.5-.7 1.5-1.5V10z"/></svg>Calendars</dt><dd>To show your day, and to tell you when something is about to start.</dd><dd class="when">Only if you turn it on</dd></div>
+      <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.8 5.8l12.4 12.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>Anything else</dt><dd>It does not ask to record your screen, to control your Mac or to read your disk.</dd><dd class="when">Never</dd></div>
+    </dl>
     <div class="three">
-      <div><h3>No account. No tracking.</h3><p>Eiland sends nothing. Not to us, not to anyone.</p></div>
-      <div><h3>One download.</h3><p>It fetches album artwork, from the address that Spotify provides. That is all it uses the internet for.</p></div>
-      <div><h3>No keys to the house.</h3><p>It never asks to record your screen, to control your Mac or to read your disk. macOS asks one thing: whether Eiland may control your music player.</p></div>
+      <div><h3>Nothing is sent.</h3><p>What’s in your island stays on your Mac. No account, no tracking.</p></div>
+      <div><h3>One thing is fetched.</h3><p>The album artwork of Spotify, from the address that Spotify provides. That is all it uses the internet for.</p></div>
+      <div><h3>You can check.</h3><p>Eiland is open source. <a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island">Read the code</a>, or build it yourself.</p></div>
     </div>
   </div>
 </section>
@@ -184,13 +214,17 @@
 
 <section aria-labelledby="questions">
   <div class="wrap narrow">
-    <h2 id="questions">Good to know.</h2>
+    <h2 id="questions">Questions? Answers.</h2>
     <details><summary>Is it really free?</summary><p>Yes. Eiland is open source, under the MIT license. No trial, no paid version, no ads.</p></details>
+    <details><summary>Does it work without a notch?</summary><p>Yes. On an older MacBook, an iMac or a Mac mini it is a black pill in the middle of the menu bar, and you use it the same way. It makes way for an app that fills the whole screen, and only comes back when it matters, such as for a timer that rings.</p></details>
+    <details><summary>Which Mac do I need?</summary><p>Any Mac with macOS 14.4 or later, with Apple Silicon or Intel. It has not been tested on a real Intel Mac yet.</p></details>
+    <details><summary>Why does macOS warn me when I open it?</summary><p>Eiland is not notarized by Apple, which takes a paid developer account. So macOS says that it could not verify the app. Click Done, go to System Settings &gt; Privacy &amp; Security, scroll down and click Open Anyway. You do this once for each version.</p></details>
     <details><summary>It is open, but I see nothing.</summary><p>That is how it starts. At rest, the island is as large as the notch, and there is no icon in the Dock. Play a song, or right-click the notch for all options.</p></details>
+    <details><summary>Which music apps does it work with?</summary><p>Spotify and Apple Music, as apps on your Mac. Music in a browser does not show, because only these two offer this officially.</p></details>
+    <details><summary>Does it replace the notifications of macOS?</summary><p>No. The notifications of your apps stay as they are. Eiland has short alerts of its own, such as for a charger or a finished download, and you can switch each kind off.</p></details>
     <details><summary>Does it slow down my Mac?</summary><p>At rest it uses close to no processor time. It is a native app in Swift and SwiftUI, without any other libraries.</p></details>
     <details><summary>Can I use it with the keyboard?</summary><p>Yes. Right-click the island and choose Open With the Keyboard. Then go through the pages with the arrows, press Space to pause, and Escape to close.</p></details>
-    <details><summary>What about full screen?</summary><p>With a notch it stays beside the notch, unless you choose Hide in Full Screen. Without a notch it only comes back when it matters, such as for a timer that rings.</p></details>
-    <details><summary>How do I get updates?</summary><p>Eiland does not look for them by itself. Right-click the island and choose Latest Version. Your settings stay when you replace the app.</p></details>
+    <details><summary>How do I update it?</summary><p>Right-click the island and choose Latest Version. Quit Eiland, and replace the app in Applications. Your settings stay. Eiland does not look for updates by itself.</p></details>
     <details><summary>How do I remove it?</summary><p>Turn off Open at Login, quit Eiland and move it to the Trash. <a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/docs/GUIDE.md#your-files-and-uninstalling">The guide</a> lists what it leaves behind.</p></details>
     <details><summary>Is this made by Apple?</summary><p>No. Eiland is an independent project, not made or endorsed by Apple.</p></details>
   </div>
@@ -201,7 +235,7 @@
     <img src="images/icon.webp" width="112" height="112" alt="" loading="lazy">
     <h2 id="end"><i lang="nl">Eiland</i> is Dutch for&nbsp;<i>island</i>.</h2>
     <p class="actions"><a class="button" data-download href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest/download/Eiland.dmg">Download for Mac</a></p>
-    <p class="small">Free and open source. macOS 14.4 or later.</p>
+    <p class="small">Free and open source. macOS 14.4 or later. <a href="whats-new.html">See what’s new.</a></p>
   </div>
 </section>
 
@@ -209,9 +243,9 @@
 
 <footer>
   <div class="wrap">
-    <p>The islands on this page are re-creations in your browser, with the shape, the sizes and the motion of the app. Songs, names and scores are made up.</p>
-    <p>Eiland is an independent project, not made or endorsed by Apple. Dynamic Island, Mac, MacBook, AirPods, FaceTime and Finder are trademarks of Apple Inc. Other names belong to their owners.</p>
-    <p class="last"><span>This page sets no cookies and does not track you.</span><a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/docs/GUIDE.md">Guide</a><a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island">Source code</a><a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/LICENSE">MIT License</a><a href="suggestions.html">Suggestions</a><a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/issues">Report a problem</a></p>
+    <p>The islands on this page are re-creations in your browser, with the shape, the sizes and the motion of the app. Songs, names, events and files are made up.</p>
+    <p>Eiland is an independent project, not made or endorsed by Apple. Dynamic Island, Mac, MacBook, AirPods, AirDrop, FaceTime and Finder are trademarks of Apple Inc. Other names belong to their owners.</p>
+    <p class="last"><span>This page sets no cookies and does not track you.</span><a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/docs/GUIDE.md">Guide</a><a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island">Source code</a><a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/LICENSE">MIT License</a><a href="whats-new.html">What’s New</a><a href="suggestions.html">Suggestions</a><a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/issues">Report a problem</a></p>
   </div>
 </footer>
 

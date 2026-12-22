@@ -22,6 +22,17 @@ const PICTURES = {
   next: solid('M2.5 6.5v11l9-5.5zM12.5 6.5v11l9-5.5z'),
   previous: solid('M21.5 6.5v11l-9-5.5zM11.5 6.5v11l-9-5.5z'),
   close: stroke('M5.5 5.5l13 13M18.5 5.5l-13 13', 2.3),
+  shuffle: stroke('M3 7.2h3.2c1.9 0 3 .8 4 2.3l3.6 5c1 1.5 2.1 2.3 4 2.3H20.5M3 16.8h3.2c1.9 0 3-.8 4-2.3M13.8 9.5c1-1.5 2.1-2.3 4-2.3h2.7M18 4.4l2.9 2.8L18 10M18 14l2.9 2.8-2.9 2.8', 2),
+  repeat: stroke('M4 11.5v-1a4 4 0 0 1 4-4h11.5M16.8 3.5l3 3-3 3M20 12.5v1a4 4 0 0 1-4 4H4.5M7.2 14.5l-3 3 3 3', 2),
+  once: stroke('M4 11.5v-1a4 4 0 0 1 4-4h5M20 13v.5a4 4 0 0 1-4 4H4.5M7.2 14.5l-3 3 3 3', 2) + stroke('M17.4 4.6l2.2-1.5v7', 2.1),
+  calendar: '<path fill-rule="evenodd" d="M7.5 2.2a1 1 0 0 1 1 1V4h7v-.8a1 1 0 1 1 2 0V4h.5a3.5 3.5 0 0 1 3.5 3.5v10A3.5 3.5 0 0 1 18 21H6a3.5 3.5 0 0 1-3.5-3.5v-10A3.5 3.5 0 0 1 6 4h.5v-.8a1 1 0 0 1 1-1zM4.5 10v7.5c0 .8.7 1.5 1.5 1.5h12c.8 0 1.5-.7 1.5-1.5V10z"/><path d="M7 12h3v2.8H7z"/>',
+  camera: '<rect x="2" y="6" width="13.5" height="12" rx="3.4"/><path d="M17 10.7l3.7-2.8c.6-.4 1.3 0 1.3.7v6.8c0 .7-.7 1.1-1.3.7L17 13.3z"/>',
+  send: '<path fill-rule="evenodd" d="M20.9 3.1c.5.2.8.7.6 1.3l-5.3 15.5c-.3.8-1.4.9-1.8.2l-3.7-6 5-6.1-6.1 5-6-3.7c-.7-.4-.6-1.5.2-1.8L19.6 2.5c.5-.2 1.1.1 1.3.6z"/>',
+  shrink: stroke('M20.5 3.5l-7 7M13.5 5.2v5.3h5.3M3.5 20.5l7-7M10.5 18.8v-5.3H5.2', 2.1),
+  convert: stroke('M13.5 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8.5zM13.5 3v3.5a2 2 0 0 0 2 2H19M8.8 14.5h6M12.6 11.8l2.7 2.7-2.7 2.7', 1.9),
+  photo: '<path fill-rule="evenodd" d="M5.5 4h13A3.5 3.5 0 0 1 22 7.5v9a3.5 3.5 0 0 1-3.5 3.5h-13A3.5 3.5 0 0 1 2 16.5v-9A3.5 3.5 0 0 1 5.5 4zM8 11.3a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4zM5 17.3h14.2l-4.7-6.2c-.4-.5-1.1-.5-1.5 0l-2.9 3.7-1.3-1.4c-.4-.4-1-.4-1.4 0z"/>',
+  film: '<path fill-rule="evenodd" d="M5.5 4h13A3.5 3.5 0 0 1 22 7.5v9a3.5 3.5 0 0 1-3.5 3.5h-13A3.5 3.5 0 0 1 2 16.5v-9A3.5 3.5 0 0 1 5.5 4zM10 8.6v6.8c0 .6.6.9 1.1.6l5-3.4c.5-.3.5-.9 0-1.2l-5-3.4c-.5-.3-1.1 0-1.1.6z"/>',
+  wave: stroke('M4 10.5v3M8 7v10M12 4v16M16 8v8M20 10.5v3', 2.3),
   house: stroke('M3.5 11.5L12 4l8.5 7.5M6 10v9.5h12V10M10 19.5v-5h4v5', 1.9),
   note: '<ellipse cx="7" cy="18" rx="3.4" ry="2.7"/><ellipse cx="17" cy="16" rx="3.4" ry="2.7"/>' + stroke('M9.6 18V6.2l10-2.2v12', 1.8),
   timer: stroke('M12 13V8.5M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM9.5 2h5M18.5 5.5l1.5 1.5', 2),
@@ -53,7 +64,37 @@ const SONGS = [
   { title: 'Night Tram', artist: 'Kite Season', length: 187, tint: '#3fc1c9' },
   { title: 'First Snow on the Fourth Floor', artist: 'Glass Orchard', length: 242, tint: '#9fd3ea' },
 ];
-const cover = index => `<svg class="cover" viewBox="0 0 200 200" aria-hidden="true">${COVERS[index]}</svg>`;
+export const cover = index => `<svg class="cover" viewBox="0 0 200 200" aria-hidden="true">${COVERS[index]}</svg>`;
+
+/// What someone could have planned, by day of the week. The first of today is a video call.
+const WEEK = [
+  [],
+  [['9:30', '9:45 AM', 'Stand-up', '#0a84ff'], ['4:00', '5:00 PM', 'Piano lesson', '#bf5af2']],
+  [['11:00', '11:45 AM', 'Interview', '#0a84ff']],
+  [['1:00', '2:00 PM', 'Lunch with the team', '#30d158'], ['7:30', '9:00 PM', 'Choir', '#bf5af2']],
+  [],
+  [['9:30', '9:45 AM', 'Stand-up', '#0a84ff'], ['6:15', '7:00 PM', 'Train to the coast', '#ff9f0a']],
+  [['10:00', '11:00 AM', 'Farmers’ market', '#30d158']],
+];
+const TODAY = [['10:00', '10:45 AM', 'Design Review', '#0a84ff'], ['12:30', '1:15 PM', 'Lunch in the park', '#30d158'], ['4:00', '4:30 PM', 'Dentist', '#ff9f0a']];
+/// Sunday or Monday, as the visitor is used to.
+const FIRST = (() => { try { const place = new Intl.Locale(navigator.language); return (place.getWeekInfo?.() ?? place.weekInfo).firstDay % 7; } catch { return 1; } })();
+const midnight = (date = new Date()) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+const dayAfter = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+const same = (a, b) => a.toDateString() === b.toDateString();
+/// A calendar without any gaps would not look like one of a person, so every now and then a day is empty.
+const planned = date => same(date, new Date()) ? TODAY : (date.getDate() * 7 + date.getMonth()) % 5 ? WEEK[date.getDay()] : [];
+const spell = (date, options) => date.toLocaleDateString('en-US', options);
+
+// MARK: Minutes
+
+/// The minutes in the overview. Between two of them lie all the others, so a slide begins where the finger is.
+const MINUTES = [1, 5, 10, 25, 60];
+const place = minutes => { const k = Math.min(3, MINUTES.findLastIndex(m => m <= minutes)); return (k + (minutes - MINUTES[k]) / (MINUTES[k + 1] - MINUTES[k])) / 4; };
+function minutesAt(x) {
+  const k = Math.min(3, Math.max(0, Math.floor(x * 4))), exact = MINUTES[k] + (Math.min(1, Math.max(0, x)) * 4 - k) * (MINUTES[k + 1] - MINUTES[k]);
+  return exact > 25 ? Math.round(exact / 5) * 5 : Math.round(exact);
+}
 
 // MARK: Text
 
@@ -125,10 +166,17 @@ export class Island {
     this.metrics = metrics;
     this.order = [];
     this.song = 0; this.playing = false; this.position = 81; this.since = now();
+    this.shuffle = false; this.repeat = 'off';
     this.timer = null;
     this.tasks = {};
     this.level = { volume: 0.5, brightness: 0.7 };
     this.awake = false;
+    /// Off until someone turns it on, as in the app.
+    this.calendar = false; this.day = midnight();
+    /// Keep It Small: closed, it only shows its essence, on the left of the notch.
+    this.small = false;
+    /// The file that waits for a choice.
+    this.file = null;
     this.page = null; this.alert = null;
     this.hovering = false; this.pressed = false;
     this.circles = new Map();
@@ -181,7 +229,33 @@ export class Island {
   }
   first(id) { this.order = [id, ...this.order.filter(other => other !== id)]; this.render(); }
   open(page = this.order[0] ?? 'home') { clearTimeout(this.leaving); this.dismiss(); this.page = page; this.render(); }
-  close() { this.page = null; this.render(); }
+  close() { this.page = null; this.file = null; this.render(); }
+  /// Someone holds a file above the island, or chose one. Now it asks what to do with it.
+  offer(file) { this.dismiss(); this.file = file; this.page = 'drop'; this.render(); }
+  /// - Parameter how: `send`, `smaller` or `convert`.
+  give(how) {
+    const file = this.file, made = file.ways[how];
+    this.file = null;
+    if (how === 'send') return this.show({ icon: 'send', color: '#0a84ff', title: 'AirDrop', detail: 'macOS asks who it is for' }, 4.5);
+    // One at a time. What it was still busy with is done at once.
+    this.finish?.();
+    let progress = 0.04;
+    this.finish = () => { clearInterval(this.working); this.finish = null; this.made?.(file, made); };
+    const step = () => this.task('file', { title: file.title, detail: how === 'smaller' ? 'Making it smaller' : `Converting ${made.label.replace('To', 'to')}`, icon: file.icon, color: '#0a84ff', progress });
+    this.page = 'file';
+    step();
+    this.first('file');
+    this.working = setInterval(() => {
+      if (!this.tasks.file) { this.finish = null; return clearInterval(this.working); }
+      progress = Math.min(1, progress + 0.03 + Math.random() * 0.05);
+      if (progress < 1) return step();
+      this.finish();
+      // Whoever is already busy with something else is not disturbed.
+      const free = !this.page || this.page === 'file';
+      this.end('file');
+      if (free) this.show({ icon: file.icon, color: '#0a84ff', title: made.title, detail: `${made.size}, was ${file.size}`, good: true }, 6);
+    }, 110);
+  }
   show(alert, seconds = 3.5) {
     clearTimeout(this.over);
     this.page = null;
@@ -201,6 +275,8 @@ export class Island {
   /// Back to rest, at once or with a spring.
   clear() { clearTimeout(this.over); Object.assign(this, { order: [], tasks: {}, timer: null, playing: false, page: null, alert: null, awake: false }); this.render(); }
 
+  setSmall(small) { this.small = small; this.key = null; this.render(); }
+
   setMetrics(metrics) {
     if (this.metrics === metrics) return;
     this.metrics = metrics;
@@ -219,13 +295,14 @@ export class Island {
     if (this.page) {
       if (this.page === 'music') return panel(372, low ? 190 : 184);
       if (this.page === 'timer') return panel(344, low ? 76 : 98);
-      if (this.page === 'home') return panel(360, low ? 116 : 136);
+      if (this.page === 'home' || this.page === 'drop') return panel(360, low ? 116 : 136);
+      if (this.page === 'calendar') return panel(372, (low ? 64 : 88) + 18 * Math.max(5, this.weeks()));
       return panel(356, (low ? 76 : 98) + (this.tasks[this.page]?.progress == null ? 0 : 20));
     }
     if (m.below) return { ...row(0, 0), top: 0, corner: 9 };
     if (!this.order.length) return { ...row(0, 0), ...(m.floating ? {} : { top: 0, corner: 9 }) };
-    const side = this.side(), words = this.words(this.order[0]);
-    if (!m.floating) return row(side, words ? Math.max(side, Math.min(100, wide(words.replace(/\d/g, '0'), 13, 600) + 12)) : side);
+    const side = this.side(), words = this.words(this.order[0]), slot = words ? Math.max(side, Math.min(100, wide(words.replace(/\d/g, '0'), 13, 600) + 12)) : side;
+    if (!m.floating) return this.small ? row(slot, 0) : row(side, slot);
     const circles = Math.min(2, this.order.length - 1) * (m.height + 8) / 2;
     return row(side + circles, side - circles);
   }
@@ -241,14 +318,24 @@ export class Island {
     return task.counts ? clock(now() - task.started) : null;
   }
   left() { const t = this.timer; return t ? t.left ?? Math.max(0, Math.ceil(t.end - now())) : 0; }
-  heard() { return this.playing ? (this.position + now() - this.since) % SONGS[this.song].length : this.position; }
+  heard() { return this.playing ? Math.min(SONGS[this.song].length, this.position + now() - this.since) : this.position; }
+  /// The next song, also when nobody asks for it.
+  skip(step) {
+    const others = SONGS.length - 1;
+    this.position = 0; this.since = now(); this.playing = true;
+    this.song = (this.song + (this.shuffle && step > 0 ? 1 + Math.floor(Math.random() * others) : step + SONGS.length)) % SONGS.length;
+  }
 
   // Pages
 
+  lost() { const held = document.activeElement; return !this.host.contains(held) || !!held.closest('.out') || held.hidden; }
+
   render() {
-    const key = this.alert ? `alert ${this.alert.key}` : this.page ? `page ${this.page}` : this.order.length ? `row ${this.order[0]}` : 'idle';
+    if (this.page !== 'drop') this.file = null;
+    const key = this.alert ? `alert ${this.alert.key}` : this.page ? `page ${this.page} ${this.file?.title ?? ''}` : this.order.length ? `row ${this.order[0]}` : 'idle';
     const g = this.geometry(), quick = !this.springs || still.matches;
     let fresh = false;
+    const held = !this.clicked && this.host.contains(document.activeElement);
     this.host.classList.toggle('floating', !!(this.metrics.floating || this.metrics.below));
     this.host.classList.toggle('open', !!g.open);
     if (key !== this.key || this.metrics !== this.drawn) {
@@ -274,19 +361,28 @@ export class Island {
     this.aim(g);
     this.placeCircles(g);
     this.tick();
+    // Something that changes by itself may not take the keyboard with it.
+    if (held && this.lost()) (this.page ? this.view.querySelector('button') ?? this.handle : this.handle).focus({ preventScroll: true });
     if (this.springs) quick ? this.jump() : (moving.add(this), ask());
   }
 
-  name(id) { return id === 'music' ? SONGS[this.song].title : id === 'timer' ? this.timer?.name ?? 'Timer' : id === 'home' ? 'Overview' : this.tasks[id]?.title ?? id; }
-  icon(id) { return id === 'music' ? 'note' : id === 'timer' ? (this.timer?.name === 'Focus' ? 'target' : 'timer') : id === 'home' ? 'house' : this.tasks[id]?.icon ?? 'terminal'; }
+  name(id) { return id === 'music' ? SONGS[this.song].title : id === 'timer' ? this.timer?.name ?? 'Timer' : id === 'home' ? 'Overview' : id === 'calendar' ? 'Calendar' : this.tasks[id]?.title ?? id; }
+  icon(id) { return id === 'music' ? 'note' : id === 'timer' ? (this.timer?.name === 'Focus' ? 'target' : 'timer') : id === 'home' ? 'house' : id === 'calendar' ? 'calendar' : this.tasks[id]?.icon ?? 'terminal'; }
 
+  pages() { return [...this.order, ...(this.calendar ? ['calendar'] : []), 'home']; }
   tools() {
-    const others = [...this.order, 'home'].filter(id => id !== this.page).slice(0, 2);
+    if (this.page === 'drop') return '';
+    const others = this.pages().filter(id => id !== this.page).slice(0, 2);
     return `<div class="tools">${others.map(id => `<button type="button" data-do="page" data-id="${id}" aria-label="${plain(this.name(id))}">${picture(this.icon(id))}</button>`).join('')}</div>`;
   }
 
   rowView() {
     const id = this.order[0], task = this.tasks[id];
+    if (this.small && !this.metrics.floating) {
+      if (id === 'music') return `<span class="start">${cover(this.song)}</span>`;
+      const color = id === 'timer' ? 'var(--orange)' : task.color;
+      return `<span class="start small only" style="color:${color}">${this.words(id) != null ? '<b data-live="words"></b>' : picture(task.icon)}</span>`;
+    }
     if (id === 'music') return `<span class="start">${cover(this.song)}</span><span class="stop">${this.bars()}</span>`;
     const color = id === 'timer' ? 'var(--orange)' : task.color;
     const end = this.words(id) != null ? '<b data-live="words"></b>' : '<i class="turn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle class="part" data-live="ring" cx="12" cy="12" r="9.5" pathLength="100"/></svg></i>';
@@ -299,15 +395,20 @@ export class Island {
       const song = SONGS[this.song];
       return `${strip}<div class="music"><div class="head">${cover(this.song)}<div class="titles"><strong class="roll"><span>${plain(song.title)}</span></strong><span class="soft">${plain(song.artist)}</span></div>${this.bars(true)}</div>
         <div class="line"><span class="soft" data-live="heard"></span><span class="seek" role="slider" tabindex="0" aria-label="Song position" aria-valuemin="0" aria-valuemax="${song.length}"><span class="track"><i data-live="track"></i></span></span><span class="soft" data-live="rest"></span></div>
-        <div class="keys"><button type="button" data-do="previous" aria-label="Previous">${picture('previous')}</button><button type="button" class="big" data-do="toggle" aria-label="${this.playing ? 'Pause' : 'Play'}">${picture(this.playing ? 'pause' : 'play')}</button><button type="button" data-do="next" aria-label="Next">${picture('next')}</button></div></div>`;
+        <div class="keys"><button type="button" class="way" data-do="shuffle" aria-label="Shuffle" aria-pressed="${this.shuffle}">${picture('shuffle')}</button><button type="button" data-do="previous" aria-label="Previous">${picture('previous')}</button><button type="button" class="big" data-do="toggle" aria-label="${this.playing ? 'Pause' : 'Play'}">${picture(this.playing ? 'pause' : 'play')}</button><button type="button" data-do="next" aria-label="Next">${picture('next')}</button><button type="button" class="way" data-do="repeat" aria-label="${{ off: 'Repeat', all: 'Repeat, all songs', one: 'Repeat, this song' }[this.repeat]}" aria-pressed="${this.repeat !== 'off'}">${picture(this.repeat === 'one' ? 'once' : 'repeat')}</button></div></div>`;
     }
     if (this.page === 'timer') {
       return `${strip}<div class="count"><button type="button" class="round amber" data-do="hold" aria-label="${this.timer.left == null ? 'Pause' : 'Resume'}">${picture(this.timer.left == null ? 'pause' : 'play')}</button><button type="button" class="round" data-do="cancel" aria-label="Cancel timer">${picture('close')}</button><span class="digits"><small>${plain(this.timer.name)}</small><span data-live="words"></span></span></div>`;
     }
     if (this.page === 'home') {
       const more = this.timer ? '+' : '';
-      return `${strip}<div class="home"><div class="minutes">${[1, 5, 10, 25, 60].map(m => `<button type="button" data-do="minutes" data-minutes="${m}" aria-label="${this.timer ? `${m} more minutes` : `${m} minute timer`}"><b>${more}${m}</b><small>min</small></button>`).join('')}</div>
+      return `${strip}<div class="home"><div class="minutes"><span class="slide" role="slider" tabindex="0" aria-label="Slide to a time" aria-valuemin="1" aria-valuemax="60"><i></i><span class="knob"><b></b><small>min</small></span></span>${MINUTES.map(m => `<button type="button" data-do="minutes" data-minutes="${m}" aria-label="${this.timer ? `${m} more minutes` : `${m} minute timer`}"><b>${more}${m}</b><small>min</small></button>`).join('')}</div>
         <div class="foot"><span>${this.awake ? `<span class="on">${picture('cup')}Awake for an hour</span>` : 'Battery 62%'}</span><span>${picture('buds')}84% AirPods Pro</span></div></div>`;
+    }
+    if (this.page === 'calendar') return `${strip}<div class="agenda">${this.monthView()}<div class="day">${this.dayView()}</div></div>`;
+    if (this.page === 'drop') {
+      const { ways, title } = this.file;
+      return `<div class="targets">${[['send', 'send', 'AirDrop'], ['smaller', 'shrink', 'Make Smaller'], ['convert', 'convert', ways.convert?.label]].filter(([how]) => ways[how]).map(([how, icon, label]) => `<button type="button" data-do="handle" data-how="${how}" aria-label="${plain(title)}: ${label}">${picture(icon)}<span>${label}</span></button>`).join('')}</div>`;
     }
     const task = this.tasks[this.page], bar = task.progress == null ? '' : '<div class="meter"><i data-live="bar"></i></div>';
     const button = task.attached
@@ -316,12 +417,79 @@ export class Island {
     return `${strip}<div class="task" style="--tint:${task.color}"><span class="badge" style="color:${task.dark ? '#000' : '#fff'}">${picture(task.icon)}</span><div class="titles">${task.detail ? `<span class="soft">${plain(task.detail)}</span>` : ''}<strong class="roll"><span>${plain(task.title)}</span></strong></div><b data-live="words"></b>${button}</div>${bar}`;
   }
 
+  // The calendar
+
+  weeks() { const { first, days } = this.month(); return Math.ceil((first + days) / 7); }
+  month() {
+    const { day } = this, start = new Date(day.getFullYear(), day.getMonth(), 1);
+    return { start, first: (start.getDay() + 7 - FIRST) % 7, days: new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate() };
+  }
+  monthView() {
+    const { start, first, days } = this.month(), cells = [];
+    for (let k = 0; k < days; k++) {
+      const date = dayAfter(start, k), kind = [same(date, new Date()) && 'today', same(date, this.day) && 'chosen', planned(date).length && 'busy'].filter(Boolean).join(' ');
+      cells.push(`<i class="${kind}"${k ? '' : ` style="grid-column:${first + 1}"`}>${k + 1}</i>`);
+    }
+    const letters = [...'SMTWTFS'].map((_, k, all) => `<em>${all[(k + FIRST) % 7]}</em>`).join('');
+    return `<span class="month" role="slider" tabindex="0" aria-label="Day" aria-valuemin="1" aria-valuemax="${days}" aria-valuenow="${this.day.getDate()}" aria-valuetext="${plain(this.dayWords())}"><strong>${spell(start, { month: 'long' })}</strong><span class="days">${letters}${cells.join('')}</span></span>`;
+  }
+  dayView() {
+    const today = same(this.day, new Date()), list = planned(this.day);
+    return `<strong>${today ? 'Today' : spell(this.day, { weekday: 'long', day: 'numeric' }).replace(/^(\d+) (\w+)$/, '$2 $1')}</strong>` + (list.length ? list.map(([from, to, title, color], k) =>
+      `<span class="event" style="--tint:${color}"><span><b>${plain(title)}</b><small>${from} – ${to}</small></span>${today && !k ? `<button type="button" class="round green" data-do="join" data-title="${plain(title)}" aria-label="Join ${plain(title)}">${picture('camera')}</button>` : ''}</span>`).join('') : '<span class="soft">Nothing planned</span>');
+  }
+  dayWords() {
+    const list = planned(this.day);
+    return `${spell(this.day, { weekday: 'long', month: 'long', day: 'numeric' })}. ${list.length ? list.map(([from, to, title]) => `${title}, ${from} to ${to}`).join('. ') : 'Nothing planned'}`;
+  }
+  /// Another day in the same month. The month stays where it is, only the day beside it changes.
+  pick(number) {
+    const { start, days } = this.month(), day = dayAfter(start, Math.min(days, Math.max(1, number)) - 1);
+    if (same(day, this.day)) return;
+    this.day = day;
+    const month = this.view.querySelector('.month'), side = this.view.querySelector('.day');
+    month.querySelectorAll('i').forEach((cell, k) => cell.classList.toggle('chosen', k + 1 === day.getDate()));
+    month.setAttribute('aria-valuenow', day.getDate()); month.setAttribute('aria-valuetext', this.dayWords());
+    side.innerHTML = this.dayView();
+  }
+  /// The day nearest to the pointer, so that a finger does not have to be as small as a date.
+  pickAt(event) {
+    const cells = [...this.view.querySelectorAll('.month i')], far = cells.map(cell => { const box = cell.getBoundingClientRect(); return Math.hypot(event.clientX - box.x - box.width / 2, event.clientY - box.y - box.height / 2); });
+    this.pick(far.indexOf(Math.min(...far)) + 1);
+  }
+
+  // The minutes
+
+  /// - Parameter x: from 0 at the first number to 1 at the last.
+  slideTo(x, minutes = minutesAt(x)) {
+    const row = this.view.querySelector('.minutes'), slide = row?.querySelector('.slide');
+    if (!slide) return;
+    this.aimed = minutes;
+    row.classList.add('sliding');
+    slide.style.setProperty('--x', Math.min(1, Math.max(0, x)));
+    slide.querySelector('b').textContent = `${this.timer ? '+' : ''}${minutes}`;
+    slide.setAttribute('aria-valuenow', minutes); slide.setAttribute('aria-valuetext', minutes === 1 ? '1 minute' : `${minutes} minutes`);
+  }
+  rest() { this.view.querySelector('.minutes')?.classList.remove('sliding'); }
+  /// Shows once by itself that there is more between the numbers.
+  glide(from, to) {
+    const begin = performance.now(), a = place(from), b = place(to);
+    const step = time => {
+      if (this.touched || this.page !== 'home') return this.touched || this.rest();
+      const t = Math.min(1, Math.max(0, (time - begin) / 1500)), x = a + (b - a) * t * t * (3 - 2 * t);
+      this.slideTo(x);
+      if (t < 1) requestAnimationFrame(step); else setTimeout(() => { if (!this.touched) this.rest(); }, 1100);
+    };
+    if (!still.matches) requestAnimationFrame(step);
+  }
+
   alertView() {
-    const { icon, color = '#fff', title, detail = '', battery, plug, value, good, buttons } = this.alert;
+    const { icon, color = '#fff', title, detail = '', battery, plug, value, good, buttons, join } = this.alert;
     const right = battery != null ? `<i class="turn green"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16.5"/><circle class="part" style="stroke-dasharray:${battery} 100" cx="18" cy="18" r="16.5" pathLength="100"/></svg><b>${battery}</b></i>`
       : plug != null ? `<i class="cell"><i style="width:${plug}%"></i></i>`
       : value ? `<b class="value" style="color:${color}">${plain(value)}</b>`
       : buttons ? `<button type="button" class="round amber small" data-do="go" aria-label="${plain(buttons)}">${picture('play')}</button><button type="button" class="round small" data-do="dismiss" aria-label="Stop">${picture('close')}</button>`
+      : join ? `<button type="button" class="round green" data-do="join" data-title="${plain(title)}" data-app="${plain(join)}" aria-label="Join ${plain(title)}">${picture('camera')}</button>`
       : good ? `<span class="good">${picture('check')}</span>` : '';
     return `<div class="news"><span class="sign" style="color:${color}">${picture(icon)}</span><div class="titles">${detail ? `<span class="soft">${plain(detail)}</span>` : ''}<strong class="roll"><span>${plain(title)}</span></strong></div>${right}</div>`;
   }
@@ -346,7 +514,13 @@ export class Island {
   /// Only what changes with the time.
   tick() {
     if (this.timer && this.timer.left == null && this.timer.end <= now()) return this.rang();
-    const id = this.page && this.page !== 'home' ? this.page : this.order[0];
+    if (this.playing && this.heard() >= SONGS[this.song].length) {
+      // At the end of the list the music only goes on when it was asked to.
+      if (this.repeat === 'one') { this.position = 0; this.since = now(); }
+      else { const ends = this.repeat === 'off' && !this.shuffle && this.song === SONGS.length - 1; this.skip(1); if (ends) { this.playing = false; this.position = 0; } }
+      if (/music/.test(this.key)) { this.key = null; return this.render(); }
+    }
+    const id = this.page && this.page in { ...this.tasks, music: 1, timer: 1 } ? this.page : this.order[0];
     for (const part of this.mask.querySelectorAll('.view:not(.out) [data-live]')) {
       const task = this.tasks[id], song = SONGS[this.song], heard = this.heard();
       const text = value => { if (part.textContent !== value) part.textContent = value; };
@@ -462,20 +636,70 @@ export class Island {
     addEventListener('pointerup', () => { if (this.pressed) { this.pressed = false; this.nudge(); } });
     host.addEventListener('click', event => {
       const button = event.target.closest('button');
-      if (!button) return;
-      const byKey = event.detail === 0;
+      if (!button || this.slid) return;
+      const byKey = event.detail === 0, file = this.file;
+      this.clicked = true;
       this.listeners.forEach(call => call());
       if (button === this.handle) this.alert ? this.dismiss() : this.open();
       else this.do(button.dataset.do, button.dataset);
+      this.clicked = false;
       // A page that changed took the button with it. The keyboard goes on where it was.
-      const lost = !host.contains(document.activeElement) || document.activeElement.closest('.out');
-      if (byKey && lost) (this.view.querySelector(`[data-do="${button.dataset.do}"]`) ?? this.view.querySelector('button') ?? this.handle).focus();
+      if (byKey && this.lost()) (file?.element ?? this.view.querySelector(`[data-do="${button.dataset.do}"]`) ?? this.view.querySelector('button') ?? this.handle).focus();
     });
     // The bar of the song: click or drag to jump, or use the arrows.
     const jump = event => {
       const box = this.dragging.getBoundingClientRect();
       this.seek((event.clientX - box.left) / box.width * SONGS[this.song].length);
     };
+    // The row of minutes: press and slide, or hold a number for a moment.
+    let from = null, hold;
+    const row = () => this.view.querySelector('.minutes');
+    const aim = x => {
+      const buttons = row()?.querySelectorAll('button');
+      if (!buttons) return;
+      const middle = one => { const box = one.getBoundingClientRect(); return box.x + box.width / 2; }, a = middle(buttons[0]), b = middle(buttons[4]);
+      this.slideTo((x - a) / (b - a));
+    };
+    const leave = () => { clearTimeout(hold); from = null; };
+    host.addEventListener('pointerdown', event => {
+      if (!event.target.closest('.minutes') || event.button) return;
+      from = event.clientX;
+      this.listeners.forEach(call => call());
+      this.touched = true;
+      row().classList.remove('sliding');
+      hold = setTimeout(() => { if (from != null) { aim(from); this.sliding = true; } }, 320);
+    });
+    host.addEventListener('pointermove', event => {
+      if (from == null || (!this.sliding && Math.abs(event.clientX - from) < 5)) return;
+      if (!host.hasPointerCapture(event.pointerId)) host.setPointerCapture(event.pointerId);
+      clearTimeout(hold);
+      this.sliding = true;
+      aim(event.clientX);
+    });
+    host.addEventListener('pointerup', () => {
+      leave();
+      if (!this.sliding) return;
+      this.sliding = false;
+      // The click that follows is not one on a number.
+      this.slid = true;
+      setTimeout(() => { this.slid = false; }, 0);
+      this.do('minutes', { minutes: this.aimed });
+    });
+    host.addEventListener('pointercancel', () => { leave(); if (this.sliding) { this.sliding = false; this.rest(); } });
+    host.addEventListener('focusin', event => { if (event.target.matches('.slide:focus-visible')) { this.touched = true; this.slideTo(place(5), 5); } });
+    host.addEventListener('focusout', event => { if (event.target.matches('.slide') && !this.sliding) event.target.closest('.minutes').classList.remove('sliding'); });
+    // The month: the nearest day counts.
+    let turning = false;
+    host.addEventListener('pointerdown', event => {
+      if (!event.target.closest('.month')) return;
+      turning = true;
+      this.listeners.forEach(call => call());
+      this.touched = true;
+      this.pickAt(event);
+    });
+    host.addEventListener('pointermove', event => { if (turning && event.target.closest('.month')) this.pickAt(event); });
+    addEventListener('pointerup', () => { turning = false; });
+    host.addEventListener('pointercancel', () => { turning = false; });
     host.addEventListener('pointerdown', event => {
       this.dragging = event.target.closest('.seek');
       if (!this.dragging) return;
@@ -489,11 +713,28 @@ export class Island {
     host.addEventListener('keydown', event => {
       const step = event.target.closest('.seek') && { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[event.key];
       if (step) { event.preventDefault(); event.stopPropagation(); this.touched = true; return this.seek(this.heard() + step); }
+      const other = this.arrows(event);
+      if (other) { event.preventDefault(); event.stopPropagation(); this.listeners.forEach(call => call()); this.touched = true; return other(); }
       if (event.key !== 'Escape' || (!this.page && !this.alert)) return;
       event.stopPropagation();
-      this.dismiss(); this.close(); this.handle.focus();
+      const back = this.file?.element;
+      this.dismiss(); this.close(); (back ?? this.handle).focus();
     });
     document.addEventListener('pointerdown', event => { if (this.page && this.touched && !host.contains(event.target)) this.close(); });
+  }
+  /// What a key does on the minutes and in the month.
+  arrows({ key, target }) {
+    if (target.closest('.slide')) {
+      const more = this.aimed >= 25 ? 5 : 1, less = this.aimed > 25 ? 5 : 1;
+      const to = { ArrowRight: this.aimed + more, ArrowUp: this.aimed + more, ArrowLeft: this.aimed - less, ArrowDown: this.aimed - less, Home: 1, End: 60 }[key];
+      if (to != null) return () => { const minutes = Math.min(60, Math.max(1, to)); this.slideTo(place(minutes), minutes); };
+      if (key === 'Enter' || key === ' ') return () => { this.do('minutes', { minutes: this.aimed }); this.view.querySelector('button')?.focus(); };
+    }
+    if (target.closest('.month')) {
+      const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 }[key], number = this.day.getDate() + step;
+      if (step) return () => { if (number >= 1 && number <= this.month().days) this.pick(number); };
+      if (key === 'Home' || key === 'End') return () => this.pick(key === 'Home' ? 1 : 31);
+    }
   }
   hover(inside) {
     this.hovering = inside;
@@ -510,7 +751,26 @@ export class Island {
     switch (what) {
       case 'page': return this.open(data.id);
       case 'toggle': this.position = this.heard(); this.since = now(); this.playing = !this.playing; return again();
-      case 'next': case 'previous': this.position = 0; this.song = (this.song + (what === 'next' ? 1 : SONGS.length - 1)) % SONGS.length; this.since = now(); this.playing = true; return again();
+      case 'next': case 'previous': this.skip(what === 'next' ? 1 : -1); return again();
+      // Only the button itself changes, so the rest of the page keeps still.
+      case 'shuffle': case 'repeat': {
+        if (what === 'shuffle') this.shuffle = !this.shuffle; else this.repeat = { off: 'all', all: 'one', one: 'off' }[this.repeat];
+        const button = this.view.querySelector(`[data-do=${what}]`), fresh = document.createElement('div');
+        fresh.innerHTML = this.pageView();
+        const next = fresh.querySelector(`[data-do=${what}]`);
+        button.innerHTML = next.innerHTML;
+        for (const name of ['aria-label', 'aria-pressed']) button.setAttribute(name, next.getAttribute(name));
+        return;
+      }
+      case 'handle': return this.give(data.how);
+      // In the app this opens the call in its own app. The call then shows by itself.
+      case 'join': {
+        this.dismiss();
+        this.close();
+        this.task('call', { title: data.title, detail: data.app ?? 'Zoom', icon: 'camera', color: '#30d158', counts: true, attached: true, started: now() });
+        this.first('call');
+        return this.open('call');
+      }
       case 'hold': { const t = this.timer; if (t.left == null) t.left = this.left(); else { t.end = now() + t.left; t.left = null; } return again(); }
       case 'cancel': return this.end('timer');
       case 'end': return this.end(this.page);
