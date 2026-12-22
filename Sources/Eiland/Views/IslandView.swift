@@ -5,7 +5,6 @@ struct IslandView: View {
     var model: IslandModel
     var openMenu: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorSchemeContrast) private var contrast
 
     private struct Look: Equatable {
         var presentation: IslandModel.Presentation
@@ -28,18 +27,23 @@ struct IslandView: View {
         let g = model.geometry
         let m = model.metrics
         ZStack(alignment: .top) {
+            if m.floating, case .expanded = model.presentation {
+                Tools(model: model, openMenu: openMenu).offset(x: g.centerOffset, y: g.looseToolsRect.minY)
+                    // Not before the island itself is down there.
+                    .transition(appear(after: 0.3))
+            }
             ForEach(Array(model.bubbles.enumerated()), id: \.element) { index, id in
                 let r = model.bubbleRect(index)
                 BubbleView(model: model, id: id, size: r.width)
                     // Splits off from the island like a drop, and melts back into it.
-                    .transition(reduceMotion ? AnyTransition(Fade()) : AnyTransition(Drop(away: r.midX > 0 ? -r.width - 14 : r.width + 14)))
+                    .transition(reduceMotion ? AnyTransition(Fade()) : AnyTransition(Drop(away: r.midX > g.centerOffset ? -r.width - 14 : r.width + 14, down: m.floating ? 3 : 0)))
                     .offset(x: r.midX, y: r.minY)
             }
             island(g)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        // Whatever moves, the icons stay in sight. The floating pill needs this while it comes down to open.
-        .mask(FreeArea(firstIcon: model.firstIcon, barHeight: m.barHeight))
+        // In the menu bar the icons stay in sight, whatever moves there. An open island lies over them.
+        .mask(FreeArea(edge: g.isPanel ? max(model.firstIcon, IslandPanel.size.width / 2) : model.firstIcon, barHeight: m.barHeight))
         .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.7), value: model.hovering)
         .animation(spring, value: Look(presentation: model.presentation, geometry: g, bubbles: model.bubbles,
                                        left: model.strip.leftBubbles, dot: model.showsPrivacyDot))
@@ -48,12 +52,14 @@ struct IslandView: View {
         .ignoresSafeArea()
     }
 
-    /// Everything except the menu bar icons.
+    /// Everything except the menu bar icons. The edge moves along with the island, and always lies outside it.
     private struct FreeArea: Shape {
-        var firstIcon: CGFloat
+        var edge: CGFloat
         var barHeight: CGFloat
+        var animatableData: CGFloat { get { edge } set { edge = newValue } }
+
         func path(in r: CGRect) -> Path {
-            var p = Path(CGRect(x: r.minX, y: r.minY, width: min(r.width, r.width / 2 + firstIcon), height: barHeight))
+            var p = Path(CGRect(x: r.minX, y: r.minY, width: min(r.width, r.width / 2 + edge), height: barHeight))
             p.addRect(CGRect(x: r.minX, y: r.minY + barHeight, width: r.width, height: r.height - barHeight))
             return p
         }
@@ -63,10 +69,12 @@ struct IslandView: View {
     /// sooner, so that nothing is ever in view twice while it moves from the island to the circle or back.
     private struct Drop: Transition {
         var away: CGFloat
+        /// A loose island opens a little lower than its strip, and must still cover the circle.
+        var down: CGFloat
         func body(content: Content, phase: TransitionPhase) -> some View {
             content.environment(\.showsContent, phase.isIdentity)
                 .scaleEffect(phase.isIdentity ? 1 : 0.7)
-                .offset(x: phase.isIdentity ? 0 : away)
+                .offset(x: phase.isIdentity ? 0 : away, y: phase.isIdentity ? 0 : down)
         }
     }
 
@@ -75,87 +83,61 @@ struct IslandView: View {
     }
 
     private func island(_ g: IslandGeometry) -> some View {
-        let shape = IslandShape(top: g.topRadius, bottom: g.bottomRadius, bodyCorner: g.isPanel ? g.bottomRadius : 0,
-                                neckLeading: g.isPanel ? g.leading : 0, neckTrailing: g.isPanel ? g.trailing : 0,
-                                bodyTop: g.isPanel ? g.shoulder : 0,
-                                bar: model.metrics.barHeight - g.y, free: min(4000, model.firstIcon - g.centerOffset),
-                                floating: model.metrics.floating)
-        let lifted = g.isPanel
+        let shape = IslandShape(top: g.topRadius, corner: g.bottomRadius, floating: g.floating)
         return ZStack(alignment: .top) {
             content
+            if !g.floating, case .expanded = model.presentation {
+                // In the strip beside the notch, on the right.
+                Tools(model: model, openMenu: openMenu)
+                    .padding(.top, (model.metrics.height - PanelLayout.toolSize) / 2 + 1)
+                    .padding(.trailing, 10)
+                    .frame(width: model.restingGeometry.width, alignment: .trailing)
+                    .transition(appear(after: Swap.pause))
+            }
             if model.showsPrivacyDot { privacyDot(g) }
         }
             .frame(width: g.width, height: g.height, alignment: .top)
             // One mask for the whole content. Without the group SwiftUI masks every layer apart and loses some.
             .compositingGroup()
             .clipShape(shape)
-            .background {
-                shape.fill(.black).shadow(color: .black.opacity(lifted ? 0.45 : 0), radius: lifted ? 14 : 0, y: 6)
-                    // On the menu bar a shadow would only look like dirt between the icons.
-                    .mask {
-                        VStack(spacing: 0) {
-                            Color.clear.frame(height: max(0, model.metrics.barHeight - g.y))
-                            // Fades in below the bar. Cut off right there, it would draw a line under the menu bar.
-                            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 22)
-                            Rectangle().padding(.bottom, -60)
-                        }
-                        .padding(.horizontal, -60)
-                    }
-                shape.fill(.black)
+            // On the menu bar a shadow would only look like dirt between the icons, so only an open island has one.
+            .background { shape.fill(.black).shadow(color: .black.opacity(g.isPanel ? 0.35 : 0), radius: g.isPanel ? 12 : 0, y: g.isPanel ? 8 : 0) }
+            .overlay { rim(shape, lifted: g.isPanel) }
+            .overlay {
+                ContrastLine(shape: shape)
+                    // Not along the top of the screen, and not around the notch itself.
+                    .mask { Rectangle().padding(.horizontal, -20).padding(.top, g.floating ? 0 : 1) }
+                    .opacity(g.floating || g.topRadius > 0 ? 1 : 0)
             }
-            .overlay { edge(shape, lifted: lifted) }
-            .overlay { hairline(shape, shown: !lifted) }
             .contentShape(Rectangle())
             .gesture(press(IslandModel.mainTarget, size: CGSize(width: g.width, height: g.height)))
             .offset(x: g.centerOffset, y: g.y)
     }
 
-    /// A hint of light along the rim, so the open island stands out on a dark desktop. The neck has none: up
-    /// there only pure black disappears against the hardware.
-    private func edge(_ shape: IslandShape, lifted: Bool) -> some View {
-        let strong = contrast == .increased
-        return shape.stroke(.white.opacity(strong ? 0.4 : 0.13), lineWidth: strong ? 1 : 0.5)
-            .mask {
-                VStack(spacing: 0) {
-                    Color.clear.frame(height: max(0, model.restingGeometry.shoulder - IslandGeometry.gap))
-                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: IslandGeometry.gap)
-                    Rectangle().padding(-2)
-                }
-            }
+    /// A hint of light along the bottom, so the open island stands out on a dark desktop. The top has none: up there
+    /// only pure black disappears against the hardware.
+    private func rim(_ shape: IslandShape, lifted: Bool) -> some View {
+        shape.stroke(.white.opacity(0.1), lineWidth: 1).clipShape(shape)
+            .mask(LinearGradient(colors: [.clear, .black], startPoint: .center, endPoint: .bottom))
             .opacity(lifted ? 1 : 0)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 
-    /// Around the strip, so that it does not dissolve in a dark menu bar. Lightly in the colour of what it shows.
-    /// On a light bar the black itself is the outline, and this line disappears in its edge. None at rest.
-    private func hairline(_ shape: IslandShape, shown: Bool) -> some View {
-        let color: Color? = switch model.presentation {
-        case .compact(let id): model.color(of: id)
-        case .alert: .white
-        case .idle where model.showsPrivacyDot: model.privacy.cameraInUse ? .green : .orange
-        default: nil
-        }
-        return Hairline(color: color ?? .white) { shape.stroke($0, lineWidth: $1) }
-            .clipShape(shape)
-            // Not along the top of the screen.
-            .mask { Rectangle().padding(.horizontal, -20).padding(.top, model.metrics.floating ? 0 : 1) }
-            .opacity(shown && color != nil ? 1 : 0)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-
-    /// On the strip it has a place of its own at the end. On an open island it sits right under the notch, where
-    /// the camera of the Mac has its light too.
+    /// In the strip it stands at the end, on the right if it fits there. On an open island it is out of the way of
+    /// the page: beside the notch, or right under the top edge.
     private func privacyDot(_ g: IslandGeometry) -> some View {
-        let color: Color = model.privacy.cameraInUse ? .green : .orange, rest = model.restingGeometry
-        let side: CGFloat = model.strip.dot == .leading ? -1 : 1
-        return Circle().fill(color)
-            .frame(width: g.isPanel ? 6 : 7, height: g.isPanel ? 6 : 7)
-            .offset(x: g.isPanel ? 0 : side * (rest.width / 2 - 1), y: g.isPanel ? g.shoulder + 3 : (g.height - 7) / 2)
+        let camera = g.floating && model.privacy.cameraInUse, rest = model.restingGeometry
+        let size: CGFloat = g.isPanel ? 6 : 7
+        let x: CGFloat = if g.isPanel { g.floating ? 0 : -g.notchWidth / 2 - 10 }
+            else if g.floating { rest.width / 2 - (model.presentation == .idle ? 12.5 : 6.5) }
+            else { (model.strip.dot == .leading ? -1 : 1) * (rest.width / 2 - 1) }
+        return Circle().fill(camera ? .green : .orange)
+            .frame(width: size, height: size)
+            .offset(x: x, y: g.isPanel ? (g.floating ? 4 : (model.metrics.height - size) / 2) : (g.height - size) / 2)
             .transition(.scale.combined(with: .opacity))
             .allowsHitTesting(false)
-            .accessibilityLabel(model.privacy.cameraInUse ? tr("Camera in use", "Camera in gebruik") : tr("Microphone in use", "Microfoon in gebruik"))
+            .accessibilityLabel(camera ? tr("Camera in use", "Camera in gebruik") : tr("Microphone in use", "Microfoon in gebruik"))
     }
 
     private func press(_ target: String, size: CGSize) -> some Gesture {
@@ -166,29 +148,38 @@ struct IslandView: View {
             }
     }
 
-    @ViewBuilder private var content: some View {
-        let g = model.restingGeometry
-        // The old content is gone before the new one comes in: never two things on top of each other.
-        let swap: AnyTransition = reduceMotion ? .opacity : .asymmetric(
+    /// The old content is gone before the new one comes in: never two things on top of each other.
+    private var swap: AnyTransition {
+        reduceMotion ? .opacity : .asymmetric(
             insertion: AnyTransition(.blurReplace).combined(with: .scale(scale: 0.92, anchor: .top))
                 .animation(.easeOut(duration: 0.24).delay(Swap.pause)),
             removal: .opacity.animation(.easeOut(duration: Swap.out)))
+    }
+
+    private func appear(after delay: Double) -> AnyTransition {
+        .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.24).delay(delay)), removal: .opacity.animation(.easeOut(duration: Swap.out)))
+    }
+
+    @ViewBuilder private var content: some View {
+        let g = model.restingGeometry
+        let top = g.isPanel ? model.extraTop : 0
         switch model.presentation {
         case .idle:
             Color.clear.id("idle")
         case .compact(let id):
-            let strip = model.strip
+            let strip = model.strip, waves = model.tasks[id]?.records == true && strip.trailing <= model.side
             CompactView(model: model, id: id, geometry: g, minimal: strip.minimal)
                 // Beside the dot, not underneath it.
                 .padding(strip.dot == .leading ? .leading : .trailing, strip.dot == .none ? 0 : StripLayout.dotWidth)
-                // Full and minimal are two pictures too: the time moves from one side of the notch to the other.
-                .id(id + (strip.minimal ? " minimal" : "")).transition(swap)
+                // Other pictures for less room: the time moves to the other side of the notch, or makes way for a waveform.
+                .id(id + (strip.minimal ? " minimal" : waves ? " waves" : "")).transition(swap)
         case .alert:
             if let alert = model.alert {
-                AlertView(model: model, alert: alert, geometry: g).id(alert.id).transition(swap)
+                AlertView(model: model, alert: alert, geometry: g).padding(.top, top).id(alert.id).transition(swap)
             }
         case .expanded(let page):
-            ExpandedView(model: model, page: page, geometry: g, swap: swap, openMenu: openMenu).id("expanded").transition(swap)
+            ExpandedView(model: model, page: page, geometry: g, swap: swap)
+                .padding(.top, top).id("expanded").transition(swap)
         }
     }
 }
@@ -209,20 +200,33 @@ extension EnvironmentValues {
     }
 }
 
-/// A thin line in a hint of colour, just visible on a dark menu bar.
-struct Hairline<Line: View>: View {
-    var color: Color
-    @ViewBuilder var line: (Color, CGFloat) -> Line
+/// Black on black has no outline. Whoever asks macOS for more contrast gets one.
+struct ContrastLine<Outline: Shape>: View {
+    var shape: Outline
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.displayScale) private var scale
 
     var body: some View {
-        // One pixel. Half of the line falls outside the shape and is cut off.
-        let strong = contrast == .increased, width = 2 / max(1, scale)
-        ZStack {
-            line(.white.opacity(strong ? 0.6 : 0.2), width)
-            line(color.opacity(strong ? 0.6 : 0.42), width)
-        }
+        // Half of the line falls outside the shape and is cut off.
+        shape.stroke(.white.opacity(contrast == .increased ? 0.6 : 0), lineWidth: 2).clipShape(shape)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The icon of another app, as Finder shows it.
+struct AppIcon<Other: View>: View {
+    var app: String
+    var size: CGFloat
+    /// For an app that is not here.
+    @ViewBuilder var other: Other
+
+    var body: some View {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) {
+            // Every icon has an empty border of a tenth around it.
+            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().interpolation(.high)
+                .frame(width: size / 0.805, height: size / 0.805)
+                .frame(width: size, height: size)
+        } else { other }
     }
 }
 
@@ -235,57 +239,80 @@ struct CompactView: View {
     /// Too little room beside the icons: only the essence, on the left.
     var minimal: Bool
 
+    private var task: TaskInfo? { model.tasks[id] }
+    private var picture: CGFloat { model.metrics.symbolSize }
+
     var body: some View {
         HStack(spacing: 0) {
-            // The small pill of a Mac without a notch has no left and right.
-            leading.frame(width: geometry.leading > 0 ? geometry.leading : geometry.notchWidth)
-            if geometry.leading > 0 {
-                Color.clear.frame(width: geometry.notchWidth)
-                trailing.frame(width: geometry.trailing)
+            if minimal, geometry.floating || (hasWords && task?.app == nil) {
+                leading.frame(width: geometry.floating ? geometry.width : geometry.leading)
+                Spacer(minLength: 0)
+            } else if geometry.floating {
+                leading.frame(width: picture).padding(.leading, 5)
+                Spacer(minLength: 0)
+                trailing.padding(.trailing, 11)
+            } else {
+                leading.frame(width: picture).padding(.leading, 10)
+                Spacer(minLength: 0)
+                // Words stand in the middle of their side, a picture has its own distance from the end.
+                if !minimal, hasWords { trailing.frame(width: geometry.trailing) } else if !minimal { trailing.padding(.trailing, 12) }
             }
         }
-        .frame(height: model.metrics.height)
+        .frame(width: geometry.width, height: model.metrics.height)
         .activityAccessibility(model, id)
     }
+
+    private var hasWords: Bool { id == IslandModel.timerID || (task?.label != nil && !onlyWaves) }
+    /// A recording with little room beside the notch.
+    private var onlyWaves: Bool { task?.records == true && !geometry.floating && geometry.trailing <= model.side }
 
     @ViewBuilder private var leading: some View {
         switch id {
         case IslandModel.musicID:
-            Artwork(music: model.music, size: model.metrics.symbolSize, radius: 6)
+            Artwork(music: model.music, size: picture, radius: 6)
         case IslandModel.timerID where minimal: words { TimerText(timer: model.timer) }
         case IslandModel.timerID:
             Image(systemName: model.timer.isPaused ? "pause.fill" : "timer")
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(.orange)
         default:
-            if let task = model.tasks[id] {
-                if minimal, task.label != nil {
+            if let task {
+                if let app = task.app {
+                    AppIcon(app: app, size: picture) { symbol(task) }
+                } else if minimal, task.label != nil {
                     words { TaskLabel(task: task) }
                 } else {
-                    ZStack {
-                        if minimal { TaskRing(task: task, size: model.metrics.symbolSize) }
-                        Image(systemName: task.symbol).font(.system(size: minimal ? 9 : 13, weight: minimal ? .bold : .semibold))
-                            .foregroundStyle(task.color)
-                    }
+                    symbol(task)
                 }
             }
         }
     }
 
+    private func symbol(_ task: TaskInfo) -> some View {
+        let ring = minimal && task.label == nil
+        return ZStack {
+            if ring { TaskRing(task: task, size: picture) }
+            Image(systemName: task.symbol).font(.system(size: ring ? 9 : 13, weight: ring ? .bold : .semibold))
+                .foregroundStyle(task.color)
+        }
+    }
+
     @ViewBuilder private var trailing: some View {
         switch id {
-        case _ where minimal: EmptyView()
         case IslandModel.musicID: Visualizer(color: model.music.tint, playing: model.music.isPlaying)
         case IslandModel.timerID: words { TimerText(timer: model.timer) }
         default:
-            if let task = model.tasks[id] {
-                if task.label != nil { words { TaskLabel(task: task) } }
-                else { TaskRing(task: task, size: min(18, model.metrics.symbolSize)) }
+            if let task {
+                HStack(spacing: geometry.floating ? 6 : 2) {
+                    if hasWords { words { TaskLabel(task: task) } }
+                    if task.records { Visualizer(color: task.color, playing: true) }
+                    if task.label == nil { TaskRing(task: task, size: min(18, picture)) }
+                }
             }
         }
     }
 
     private func words(@ViewBuilder _ text: () -> some View) -> some View {
-        text().font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 4)
+        text().font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, geometry.floating && !minimal ? 0 : 4)
     }
 }
 
@@ -340,7 +367,7 @@ struct BubbleView: View {
     var body: some View {
         ZStack {
             Circle().fill(.black)
-            Hairline(color: model.color(of: id)) { Circle().stroke($0, lineWidth: $1) }.clipShape(Circle())
+            ContrastLine(shape: Circle())
             content
                 .opacity(showsContent ? 1 : 0)
                 .animation(showsContent ? .easeOut(duration: 0.24).delay(Swap.pause) : .easeOut(duration: Swap.out), value: showsContent)
@@ -360,7 +387,7 @@ struct BubbleView: View {
     private func countdown(_ color: Color, paused: Bool, left: @escaping (Date) -> TimeInterval, fraction: @escaping (Date) -> Double) -> some View {
         TimelineView(.periodic(from: Date(timeIntervalSinceNow: left(.now).truncatingRemainder(dividingBy: 1) - 1 + 0.01), by: paused ? 3600 : 1)) { context in
             ZStack {
-                Ring(fraction: fraction(context.date), color: color, size: size - 5, lineWidth: 2)
+                Ring(fraction: fraction(context.date), color: color, size: size - 6, lineWidth: 2.4)
                 if paused {
                     Image(systemName: "pause.fill").font(.system(size: size / 3, weight: .bold)).foregroundStyle(color)
                 } else {

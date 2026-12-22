@@ -25,7 +25,7 @@ final class SelfTest {
     /// The parts do not depend on each other, so `--selftest <folder> 1`, `2` and so on can run side by side. Only
     /// part 1 opens a menu, and macOS shows one menu at a time, so do not run that part twice at once.
     /// 6 is about the menu bar icons and downloads, 7 and 8 about what 2.2 added. 4 and 5 were about the notepad.
-    static let parts = [1, 2, 3, 6, 7, 8]
+    static let parts = [1, 2, 3, 6, 7, 8, 9, 10]
     /// Without a number they all run, one after another.
     let part = CommandLine.arguments.compactMap(Int.init).first
     var count = 0
@@ -63,6 +63,7 @@ final class SelfTest {
             if part == nil || part == 7 { await inTheRoomOfARealMac(); await clearSwaps() }
             if part == nil || part == 8 { await callsAndStates(); await yourOwn() }
             if part == nil || part == 9 { await besideTheMenus() }
+            if part == nil || part == 10 { await pages() }
             print(failures == 0 ? "SELF TEST PASSED" : "SELF TEST: \(failures) FAILED")
             exit(failures == 0 ? 0 : 1)
         }
@@ -76,10 +77,10 @@ final class SelfTest {
         at = CGPoint(x: x, y: y)
         controller.trackPointer()
     }
-    /// Where the content of an open island starts, below the menu bar.
-    var top: CGFloat { model.metrics.barHeight + IslandGeometry.gap }
-    /// The same, below the row with tabs.
-    var row: CGFloat { top + IslandModel.tabsHeight }
+    /// The top edge of an open island.
+    var top: CGFloat { model.metrics.floating ? 6 : 0 }
+    /// Where the one row of a low page starts.
+    var row: CGFloat { top + PanelLayout.rowTop(floating: model.metrics.floating) }
     func away() { move(-400, 250) }
     func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
 
@@ -296,13 +297,13 @@ final class SelfTest {
         await press(model.metrics.width / 2 + 18, 14, hold: 0.5)
         check(model.page == .activity(IslandModel.musicID), "a long press expands the music")
         await snap("music-open")
-        await press(0, row + 122)
+        await press(0, top + 143)
         check(!model.music.isPlaying, "pause button of the music works")
         check(model.page != nil, "pressing a button does not also open the player")
-        await press(100, row + 88)
+        await press(100, top + 109)
         check(model.music.position(at: Date()) > 150, "time bar jumps to the chosen place")
         check(model.page != nil, "time bar does not also open the player")
-        await press(0, row + 122)
+        await press(0, top + 143)
         check(model.music.isPlaying, "play works")
         move(0, 150)
         await wait(0.8)
@@ -326,10 +327,12 @@ final class SelfTest {
         check(model.page == .activity(IslandModel.musicID), "a long press on a circle opens that activity")
         model.expand(.activity(IslandModel.timerID))
         await snap("timer-open")
-        await press(-150, row + 34)
+        await press(-128, row + 24)
         check(model.timer.isPaused, "pause button of the timer works")
-        await press(-150, row + 34)
+        await press(-128, row + 24)
         check(!model.timer.isPaused, "resume works")
+        await press(27, row + 13)
+        check(model.timer.total == 332, "a minute more works")
         model.expand(.activity("task:build"))
         await snap("task-open")
         model.collapse()
@@ -361,7 +364,7 @@ final class SelfTest {
         await wait(1.6)
         if case .timerDone = model.alert?.kind { check(true, "timer goes off") } else { check(false, "timer goes off") }
         await snap("timer-done")
-        await press(model.geometry.width / 2 - 41, top + 37)
+        await press(model.geometry.width / 2 - 42, row + 22)
         check(model.alert == nil, "stop button ends the alarm")
         check(!model.timer.isActive, "timer has ended")
         away()
@@ -370,17 +373,12 @@ final class SelfTest {
 
     /// The island on its way from any size to any other: always one piece, without a line on the inside.
     func outline() {
-        let floating = model.metrics.floating, bar = model.metrics.barHeight
         var shapes = 0, wrong = 0
         for width in stride(from: 185.0, through: 470, by: 47) {
-            for height in [26.0, 33, 35, 39, 44, 52, 61, 90, 190, 291] {
-                for down in floating ? [0.0, 3, 20, 39] : [0, 4, 17, 33, 39] where down <= height {
-                    for side in floating ? [60.0, 90, 140, 4000] : [0, 3, 9, 40, 62] {
-                        let shape = floating
-                            ? IslandShape(top: 0, bottom: 24, bodyCorner: 0, neckLeading: 0, neckTrailing: 0, bodyTop: 0,
-                                          bar: bar - down, free: side, floating: true)
-                            : IslandShape(top: 6, bottom: 24, bodyCorner: min(24, down), neckLeading: side,
-                                          neckTrailing: side * 0.8, bodyTop: down, bar: bar, free: 4000, floating: false)
+            for height in [18.0, 24, 26, 33, 35, 39, 44, 52, 61, 90, 190, 291] {
+                for top in [0.0, 3, 6, 10, 12] {
+                    for corner in [9.0, 12, 24, 36, 44, 50] {
+                        let shape = IslandShape(top: top, corner: corner, floating: model.metrics.floating)
                         shapes += 1
                         let path = shape.path(in: CGRect(x: 0, y: 0, width: width, height: height)).cgPath
                         if !Self.isOnePiece(path) { wrong += 1 }

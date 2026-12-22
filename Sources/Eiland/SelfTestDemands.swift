@@ -131,7 +131,7 @@ extension SelfTest {
         func dot() -> Int {
             let g = model.geometry
             var orange = 0
-            shot()?.scan(CGRect(x: -8, y: g.y + g.shoulder, width: 16, height: 14)) { r, g, b, _ in if r > 0.8, g > 0.4, g < 0.75, b < 0.3 { orange += 1 } }
+            shot()?.scan(CGRect(x: (g.floating ? 0 : -g.notchWidth / 2 - 10) - 8, y: g.y, width: 16, height: g.floating ? 14 : 32)) { r, g, b, _ in if r > 0.8, g > 0.4, g < 0.75, b < 0.3 { orange += 1 } }
             return orange
         }
         model.expand(.home)
@@ -227,10 +227,6 @@ extension SelfTest {
         await swap("strip-to-open") { model.expand(.activity(IslandModel.timerID)) }
         let page = CGRect(x: -190, y: row + 2, width: 380, height: 200)
         await swap("page-to-page", in: page) { model.expand(.home) }
-        let tabs = CGRect(x: 60, y: top, width: 130, height: IslandModel.tabsHeight)
-        let before = shot()?.content(tabs, above: 0.35) ?? 0
-        let film = await shots("tabs", seconds: 0.3) { model.expand(.activity(IslandModel.timerID)) }
-        check(before > 25 && film.allSatisfy { $0.content(tabs, above: 0.35) * 2 > before }, "the buttons at the top stay while the page changes")
         model.collapse()
         model.timer.cancel()
         await wait(0.5)
@@ -319,7 +315,7 @@ extension SelfTest {
             model.network.onNews(news)
             await snap(name, settle: 0.6)
         }
-        check(model.geometry.width == 250 && model.geometry.height - model.geometry.shoulder == 44, "as small as charging")
+        check(model.geometry.height == (model.metrics.floating ? PanelLayout.alertFloating : PanelLayout.alert).height, "as small as charging")
         model.alert.map { model.dismiss($0.id) }
         for (feature, news) in [(Feature.wifi, { self.model.network.onNews(.wifiOff) }), (.internet, { self.model.network.onNews(.offline) }), (.sound, { self.model.audio.onMute(true) })] {
             model.toggle(feature)
@@ -393,15 +389,15 @@ extension SelfTest {
         check(!model.strip.minimal && right() > 40, "a countdown is beside the notch")
         model.expand(.activity("task:pizza"))
         await snap("countdown-open", on: [.light, .dark])
-        check(TaskPage.height(model.tasks["task:pizza"]!) > 85, "a long second line wraps")
-        await press(164, row + 25)
+        check(TaskPage.extraHeight(model.tasks["task:pizza"]!) > 0, "a long second line wraps")
+        await press(135, row + 24)
         check(model.tasks["task:pizza"] == nil && model.page == nil, "the end button takes it away at once")
         away()
         _ = command(.start, "run-1") { $0.title = "make"; $0.attached = true }
         check(model.tasks["task:run-1"]?.attached == true, "a running command")
         model.expand(.activity("task:run-1"))
         await snap("run-open")
-        await press(164, row + 25)
+        await press(135, row + 24)
         check(model.tasks["task:run-1"] != nil, "has no end button")
         model.collapse()
         away()

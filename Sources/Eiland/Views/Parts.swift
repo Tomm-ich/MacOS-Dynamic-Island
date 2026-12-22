@@ -78,6 +78,46 @@ struct Artwork: View {
     }
 }
 
+/// The icon of the app behind a call or a recording. Everything else has its symbol on a tile in its own colour.
+struct ActivityIcon: View {
+    var task: TaskInfo
+    private let size: CGFloat = 48
+
+    var body: some View {
+        Group {
+            if task.id == IslandModel.callID, let source = task.source,
+               let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: source) {
+                // An app icon has a clear edge of a tenth all around, which does not count for the size.
+                Image(nsImage: NSWorkspace.shared.icon(forFile: app.path)).resizable().padding(-size * 0.122)
+            } else {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(task.color)
+                    .overlay { Symbol(name: task.symbol, size: 23, weight: .semibold, widest: 32).foregroundStyle(task.color.onTop) }
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A symbol that is never wider than this. A bicycle or a battery is much wider than the rest.
+struct Symbol: View {
+    var name: String
+    var size: CGFloat
+    var weight: Font.Weight
+    var widest: CGFloat
+
+    var body: some View {
+        let natural = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: size, weight: .medium))?.size.width ?? 0
+        Image(systemName: name).font(.system(size: size * min(1, widest / max(1, natural)), weight: weight))
+    }
+}
+
+extension Color {
+    /// For a symbol on this colour: white disappears on the light ones.
+    var onTop: Color { [.white, .yellow, .cyan].contains(self) ? .black : .white }
+}
+
 struct BatteryGlyph: View {
     var reading: PowerMonitor.Reading
 
@@ -103,6 +143,8 @@ struct BatteryGlyph: View {
 struct RoundButton: ButtonStyle {
     var background: Color = .clear
     var size: CGFloat = 38
+    /// For one that has to hold a word.
+    var width: CGFloat?
 
     func makeBody(configuration: Configuration) -> some View { Face(style: self, configuration: configuration) }
 
@@ -113,10 +155,10 @@ struct RoundButton: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .frame(width: style.size, height: style.size)
-                .background(Circle().fill(style.background))
-                .overlay(Circle().fill(.white.opacity(hovering ? 0.12 : 0)))
-                .contentShape(Circle())
+                .frame(width: style.width ?? style.size, height: style.size)
+                .background(Capsule(style: .circular).fill(style.background))
+                .overlay(Capsule(style: .circular).fill(.white.opacity(hovering ? 0.12 : 0)))
+                .contentShape(Capsule(style: .circular))
                 .scaleEffect(configuration.isPressed ? 0.88 : 1)
                 .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
                 .animation(.easeOut(duration: 0.12), value: hovering)
