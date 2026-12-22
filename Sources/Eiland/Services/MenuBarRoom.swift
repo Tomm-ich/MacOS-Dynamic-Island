@@ -95,7 +95,11 @@ final class MenuBarRoom {
     /// Looks again. If the screen is another one or has another size, nothing of before counts.
     func measure(after seconds: Double) {
         stale = true
-        if screen()?.frame != measured { atRest = nil }
+        if screen()?.frame != measured {
+            atRest = nil
+            // On another screen the icons may be much closer. Until that is known, stay clear of where they can be.
+            if measured != nil, last > Self.careful { tell(Self.careful) }
+        }
         update(after: seconds)
     }
 
@@ -252,6 +256,8 @@ final class MenuBarRoom {
         return nil
     }
 
+    /// What `IslandModel.firstIcon` begins with as well.
+    private static let careful: CGFloat = 140
     /// Measured on macOS 27.3: an icon that would come closer to the notch than this is hidden.
     private static let closest: CGFloat = 28
 

@@ -112,6 +112,9 @@ final class IslandModel {
     /// Without a notch the bare pill stands where an app may have its menus. While those are in use it is not there at all.
     var isGone: Bool { retreated && metrics.floating && presentation == .idle }
 
+    /// Not every Mac can make glass, and beside a notch it would only show where the notch ends.
+    var isGlass: Bool { preferences.finish == .glass && metrics.floating && Finish.hasGlass }
+
     /// Something that must be seen now, also over a film in full screen.
     var isUrgent: Bool {
         switch alert?.kind {
@@ -155,10 +158,10 @@ final class IslandModel {
                  bubbleSize: IslandGeometry.bubbleSize(metrics), dot: showsPrivacyDot, room: room,
                  // Without a notch to go around, the pill is then only as wide as what it shows.
                  minimalRoom: metrics.floating && sides.minimal > 0 ? max(0, firstIcon - sides.minimal / 2) : nil,
-                 centered: metrics.floating)
+                 centered: metrics.floating, small: preferences.keepsSmall)
         }
         let whole = fit(sides.trailing)
-        guard whole.minimal, records else { return whole }
+        guard whole.minimal, records, !preferences.keepsSmall else { return whole }
         // No room for the time of a recording. Then its waveform may still fit.
         let short = fit(side)
         return short.minimal ? whole : short
@@ -174,6 +177,7 @@ final class IslandModel {
             let side = restingGeometry.width / 2 + 4
             return IconNeed(right: side, left: metrics.floating ? side : -notch, coversButton: true)
         }
+        if preferences.keepsSmall { return smallNeed }
         var sides: (leading: CGFloat, trailing: CGFloat) = (0, 0)
         if let primary = stack.primary { let its = compactSides(primary); sides = (its.leading, its.trailing) }
         let right = StripLayout.wanted(trailing: sides.trailing, bubbles: stack.bubbles.count,
@@ -182,6 +186,20 @@ final class IslandModel {
         guard right > 0 || metrics.floating else { return nil }
         return IconNeed(right: notch + max(right, StripLayout.margin), left: metrics.floating ? notch + max(sides.leading, sides.trailing) + 8 : -notch)
     }
+
+    /// The same for an island that keeps itself small. Often that is nothing at all: its picture stands on the left of the notch.
+    private var smallNeed: IconNeed? {
+        let pill = stack.primary.map { compactSides($0).minimal } ?? Self.smallPill, half = (metrics.floating ? pill : metrics.width) / 2
+        let right = StripLayout.wanted(trailing: 0, bubbles: min(1, stack.bubbles.count), bubbleSize: IslandGeometry.bubbleSize(metrics),
+                                       dot: showsPrivacyDot, share: metrics.floating ? 0.5 : 1)
+        guard right > 0 || metrics.floating else { return nil }
+        let end = half + max(right, StripLayout.margin)
+        return IconNeed(right: end, left: metrics.floating ? end : -half)
+    }
+
+    /// A loose pill that keeps itself small is no wider than one picture, also when there is nothing to show.
+    static let smallPill: CGFloat = 38
+    private var isSmallPill: Bool { metrics.floating && preferences.keepsSmall }
 
     /// Music that is hidden, but was opened anyway, belongs to them as long as it is open.
     var pages: [Page] {
@@ -197,7 +215,10 @@ final class IslandModel {
     /// The outline without the hover effect, the privacy dot and a taller notch, which the content is laid out in.
     var restingGeometry: IslandGeometry {
         switch presentation {
-        case .idle: return .idle(metrics)
+        case .idle:
+            var bare = metrics
+            if isSmallPill { bare.width = Self.smallPill }
+            return .idle(bare)
         case .compact: return stripGeometry
         case .alert: return alertGeometry
         case .expanded(let page):

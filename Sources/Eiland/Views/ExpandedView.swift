@@ -177,7 +177,7 @@ private struct TimerPage: View {
             Button { timer.cancel() } label: {
                 Image(systemName: "xmark").font(.system(size: 19, weight: .medium)).foregroundStyle(.white)
             }
-            .buttonStyle(RoundButton(background: Color(white: 0.23), size: 48))
+            .buttonStyle(RoundButton(background: .white.opacity(0.23), size: 48))
             .accessibilityLabel(tr("Cancel timer", "Annuleer timer"))
             Spacer(minLength: 0)
             HStack(alignment: .lastTextBaseline, spacing: 10) {
@@ -274,7 +274,7 @@ struct TaskPage: View {
             Button(action: end) {
                 Image(systemName: "xmark").font(.system(size: 18, weight: .medium)).foregroundStyle(.white)
             }
-            .buttonStyle(RoundButton(background: Color(white: 0.23), size: 46))
+            .buttonStyle(RoundButton(background: .white.opacity(0.23), size: 46))
             .help(tr("End", "Beëindig"))
             .accessibilityLabel(tr("End \(task.title)", "Beëindig \(task.title)"))
         }
@@ -321,7 +321,7 @@ private struct AdvicePage: View {
             }
             .frame(height: 74, alignment: .top)
             HStack(spacing: 10) {
-                button(tr("Leave It", "Zo laten"), Color(white: 0.23)) { model.collapse() }
+                button(tr("Leave It", "Zo laten"), .white.opacity(0.23)) { model.collapse() }
                 button(duplicate.action, .blue) { model.settle(duplicate) }
             }
         }
@@ -353,7 +353,7 @@ private struct HomePage: View {
                             Text("min").font(.system(size: 10)).dimmed(0.63)
                         }
                     }
-                    .buttonStyle(RoundButton(background: Color(white: 0.175), size: 52))
+                    .buttonStyle(RoundButton(background: .white.opacity(model.isGlass ? 0.13 : 0.175), size: 52))
                     .help(more ? tr("Add to the timer", "Bij de timer") : tr("Start a timer", "Start een timer"))
                     .accessibilityLabel(more ? tr("\(minutes) more minutes", "\(minutes) \(minutes == 1 ? "minuut" : "minuten") erbij") : tr("\(minutes) minute timer", "Timer van \(minutes) \(minutes == 1 ? "minuut" : "minuten")"))
                 }

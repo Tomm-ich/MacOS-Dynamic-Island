@@ -130,14 +130,15 @@ public struct StripLayout: Equatable {
     ///   - minimalRoom: the same for an activity that shows only its essence, when the pill is smaller then.
     ///   - centered: without a notch the island stands in the middle together with its circles, so only half of
     ///     a circle counts on the right, and there is nothing to win on the left.
+    ///   - small: only the essence, with one circle at most, however much room there is.
     public static func fit(leading: CGFloat, trailing: CGFloat, minimalLeading: CGFloat, bubbles: Int, bubbleSize: CGFloat,
-                           dot: Bool, room: CGFloat, minimalRoom: CGFloat? = nil, centered: Bool = false) -> StripLayout {
-        let share: CGFloat = centered ? 0.5 : 1
+                           dot: Bool, room: CGFloat, minimalRoom: CGFloat? = nil, centered: Bool = false, small: Bool = false) -> StripLayout {
+        let share: CGFloat = centered ? 0.5 : 1, bubbles = small ? min(1, bubbles) : bubbles
         // Showing every activity matters more than showing one of them in full, as on iPhone. A circle goes to the
         // left only when nothing else makes it fit.
         for count in stride(from: bubbles, through: 0, by: -1) {
             for left in 0...min(centered ? 0 : maxLeft, count) {
-                for minimal in [false, true] {
+                for minimal in small ? [true] : [false, true] {
                     for side in !dot ? [Dot.none] : centered ? [.trailing] : [.trailing, .leading] {
                         let width = minimal ? 0 : trailing, right = count - left
                         let used = width + share * ((side == .trailing ? dotWidth : 0) + CGFloat(right) * (bubbleSize + IslandGeometry.bubbleGap))

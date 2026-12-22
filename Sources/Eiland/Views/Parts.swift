@@ -158,6 +158,8 @@ struct RoundButton: ButtonStyle {
     var size: CGFloat = 38
     /// For one that has to hold a word.
     var width: CGFloat?
+    /// One that stands by itself, beside an island of glass.
+    var glass = false
 
     func makeBody(configuration: Configuration) -> some View { Face(style: self, configuration: configuration) }
 
@@ -169,7 +171,11 @@ struct RoundButton: ButtonStyle {
         var body: some View {
             configuration.label
                 .frame(width: style.width ?? style.size, height: style.size)
-                .background(Capsule(style: .circular).fill(style.background))
+                .background {
+                    if style.glass {
+                        Surface(shape: Circle(), glass: true).overlay { GlassEdge(shape: Circle(), glass: true) }
+                    } else { Capsule(style: .circular).fill(style.background) }
+                }
                 .overlay(Capsule(style: .circular).fill(.white.opacity(hovering ? 0.12 : 0)))
                 .contentShape(Capsule(style: .circular))
                 .scaleEffect(configuration.isPressed ? 0.88 : 1)

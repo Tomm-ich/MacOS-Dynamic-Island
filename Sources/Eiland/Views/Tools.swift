@@ -43,7 +43,7 @@ struct Tools: View {
             ZStack { Image(systemName: symbol).id(symbol).transition(Swap.fade()) }
                 .font(.system(size: 12, weight: .semibold)).dimmed(loose ? 1 : 0.78)
         }
-        .buttonStyle(RoundButton(background: loose ? .black : .clear, size: loose ? IslandGeometry.looseToolSize : PanelLayout.toolSize))
+        .buttonStyle(RoundButton(background: loose ? .black : .clear, size: loose ? IslandGeometry.looseToolSize : PanelLayout.toolSize, glass: loose && model.isGlass))
         .overlay { if loose { ContrastLine(shape: Circle()) } }
         .help(label)
         .accessibilityLabel(label)
