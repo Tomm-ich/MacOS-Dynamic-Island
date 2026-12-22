@@ -101,10 +101,10 @@ final class SelfTest {
     func away() { move(-400, 250) }
     func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
 
-    func send(_ type: NSEvent.EventType) {
+    func send(_ type: NSEvent.EventType, flags: NSEvent.ModifierFlags = []) {
         let panel = controller.panel
         let location = panel.convertPoint(fromScreen: screenPoint(at))
-        guard let event = NSEvent.mouseEvent(with: type, location: location, modifierFlags: [],
+        guard let event = NSEvent.mouseEvent(with: type, location: location, modifierFlags: flags,
                                              timestamp: ProcessInfo.processInfo.systemUptime,
                                              windowNumber: panel.windowNumber, context: nil, eventNumber: 0,
                                              clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0) else { return }
@@ -277,6 +277,18 @@ final class SelfTest {
         controller.openMenu?.cancelTracking()
         await wait(1)
         check(model.page == nil, "closes when the pointer leaves")
+        for attempt in 1...4 {
+            if attempt > 1 { await wait(1) }
+            move(0, 10)
+            await wait(0.2)
+            RunLoop.main.perform { MainActor.assumeIsolated { self.send(.leftMouseDown, flags: .control) } }
+            await wait(0.5)
+            if model.menuOpen { break }
+        }
+        check(model.menuOpen && model.page == nil && model.pressed == nil, "Control-click opens the menu too, and nothing else")
+        controller.openMenu?.cancelTracking()
+        away()
+        await wait(0.5)
         await optionsButton()
         typealias Power = PowerMonitor
         let battery = Power.Reading(level: 21, pluggedIn: false, charging: false)

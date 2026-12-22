@@ -279,7 +279,7 @@ Eiland follows **Reduce motion** and **Increase contrast** in System Settings > 
 
 ## Updating
 
-Choose **Quit Eiland** in the menu, download the new version from the [releases page](https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases) and replace the app in Applications. Your settings stay. macOS checks the new version again, as it did the first time.
+Choose **Quit Eiland** in the menu (in version 2.2 a right click does nothing, so hold **Control** and click the island), download the new version from the [releases page](https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases) and replace the app in Applications. Your settings stay. macOS checks the new version again, as it did the first time.
 
 ## Coming from version 2
 
@@ -334,6 +334,12 @@ swift build && mkdir -p .build/pictures/downloads && EILAND_DOWNLOADS=.build/pic
 | `EILAND_SHOW=1` | Shows the self test on screen |
 | `EILAND_FILM=1` | Saves every frame that part 7 and 8 look at |
 | `EILAND_IDENTITY=-` | Makes the build script sign without a certificate |
+
+macOS treats an app by the SDK it was built with, and a local build can carry another SDK version than the download. A right click once worked in every local build and not in the download. So before a release, also run the self test on a copy that is marked the same way:
+
+```bash
+vtool -set-build-version macos 14.4 26.5 -replace -output .build/marked .build/debug/Eiland && codesign --force --sign - .build/marked
+```
 
 To make a release, raise `VERSION` and `BUILD` in `scripts/build-app.sh`, update `.github/release-notes.md`, and push a tag such as `v3.1`. GitHub tests the code, builds the app for Apple Silicon and Intel, and publishes it.
 

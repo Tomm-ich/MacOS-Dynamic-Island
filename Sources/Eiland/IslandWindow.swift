@@ -28,13 +28,20 @@ final class IslandPanel: NSPanel {
     override var canBecomeMain: Bool { false }
     // Otherwise macOS pushes the window down, below the menu bar.
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+
+    /// A right click, a two-finger click and Control-click open the menu. The window does this itself, because in an app
+    /// built with the SDK of macOS 26, as GitHub does, the SwiftUI view keeps a right click and never asks for the menu.
+    override func sendEvent(_ event: NSEvent) {
+        let asksForMenu = event.type == .rightMouseDown || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
+        guard asksForMenu, let view = contentView, let menu = view.menu(for: event) else { return super.sendEvent(event) }
+        NSMenu.popUpContextMenu(menu, with: event, for: view)
+    }
 }
 
 final class IslandHostingView: NSHostingView<IslandView> {
     var makeMenu: () -> NSMenu? = { nil }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    /// For a right click, a two-finger click and Control-click alike.
     override func menu(for event: NSEvent) -> NSMenu? { makeMenu() }
 }
 

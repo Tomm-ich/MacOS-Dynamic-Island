@@ -10,6 +10,7 @@ Version 3.0 gives the island a new look. The notch itself grows, and a Mac witho
 **Better**
 
 - A click opens the island. While music plays you get the player at once, even if you hid the music. Before, you had to press and hold; that is still there under **Expand By**.
+- A right click on the island opens the menu again. In the download of version 2.2 it did nothing.
 - The light outline is gone. You only see it with **Increase contrast** turned on.
 - On a Mac with a notch there is no second green light for the camera, because your Mac has its own.
 - With VoiceOver you can open and close the island, reach the overview from the notch, and hear the time that is really left.
@@ -24,7 +25,7 @@ Did you use the notepad of version 2? Your notes are not deleted. They stay in `
 
 **Update from an earlier version**
 
-Choose **Quit Eiland** in the menu, open the new Eiland.dmg and replace the app in Applications. Your settings stay. macOS checks the new version again, as described below.
+Hold **Control**, click the island and choose **Quit Eiland**. Then open the new Eiland.dmg and replace the app in Applications. Your settings stay. macOS checks the new version again, as described below.
 
 **Install**
 
