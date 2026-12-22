@@ -263,7 +263,7 @@ struct CompactView: View {
                 leading.frame(width: picture).padding(.leading, 10)
                 Spacer(minLength: 0)
                 // Words get smaller before they come under the notch.
-                if !minimal { trailing.frame(maxWidth: geometry.trailing - 14, alignment: .trailing).padding(.trailing, 12) }
+                if !minimal { trailing.frame(maxWidth: geometry.trailing - 11, alignment: .trailing).padding(.trailing, hasWords ? 10 : 12) }
             }
         }
         .frame(width: geometry.width, height: model.metrics.height)

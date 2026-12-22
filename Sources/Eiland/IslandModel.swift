@@ -217,9 +217,9 @@ final class IslandModel {
         return g.grown(leading: room, trailing: room, height: down)
     }
 
-    /// Text beside the notch: 12 points from the end, and a little air before the camera.
+    /// Text beside the notch: 10 points from the end, like a picture on the other side, and a little air before the camera.
     static let labelFont = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
-    private func slot(_ text: String) -> CGFloat { max(side, min(104, textWidth(text, Self.labelFont) + 16)) }
+    private func slot(_ text: String) -> CGFloat { max(side, min(100, textWidth(text, Self.labelFont) + 12)) }
 
     /// Room for a picture beside the notch. Without a notch, what the pill is wider than the bare one, on both sides.
     var side: CGFloat {
