@@ -30,7 +30,9 @@ final class Countdown {
     }
 
     /// Rounded up, so a fresh 5 minute timer reads 5:00 and it hits 0:00 when it rings.
-    func text(at date: Date) -> String { clockText(remaining(at: date).rounded(.up)) }
+    /// A timer that was stopped keeps its time, because the island still shows it while it closes.
+    func text(at date: Date) -> String { clockText((isActive ? remaining(at: date) : last).rounded(.up)) }
+    @ObservationIgnored private var last: TimeInterval = 0
 
     func fraction(at date: Date) -> Double { total > 0 ? remaining(at: date) / total : 0 }
 
@@ -83,6 +85,7 @@ final class Countdown {
     func cancel() { set(.off) }
 
     private func set(_ new: State) {
+        last = remaining(at: Date())
         state = new
         let defaults = UserDefaults.standard
         defaults.removeObject(forKey: "timerEnd")

@@ -382,6 +382,10 @@ struct BubbleView: View {
     var size: CGFloat
 
     var body: some View {
+        Spoken(changes: id == IslandModel.timerID || model.tasks[id]?.label != nil) { circle.activityAccessibility(model, id) }
+    }
+
+    private var circle: some View {
         ZStack {
             Circle().fill(.black)
             ContrastLine(shape: Circle())
@@ -394,7 +398,6 @@ struct BubbleView: View {
             .onEnded { value in
                 model.pressEnded(id, inside: CGRect(x: -4, y: -4, width: size + 8, height: size + 8).contains(value.location))
             })
-        .activityAccessibility(model, id)
     }
 }
 
