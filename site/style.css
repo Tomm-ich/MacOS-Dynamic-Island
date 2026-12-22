@@ -155,6 +155,8 @@ html:not(.js) .rest-text { display: none; }
 .hero + section { position: relative; margin-top: -1px; }
 .words .link { margin-top: 10px; }
 .words .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; }
+.pair .words { flex: 1; display: flex; flex-direction: column; }
+.pair .row { margin-top: auto; }
 .toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 10px; color: var(--ink); font-size: 15px; font-weight: 500; cursor: pointer; }
 .toggle input { position: absolute; opacity: 0; }
 .toggle span { width: 44px; height: 26px; border-radius: 99px; background: #c7c7cc; position: relative; transition: background .2s; }

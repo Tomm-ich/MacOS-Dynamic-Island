@@ -242,17 +242,18 @@ export class Island {
     let progress = 0.04;
     this.finish = () => { clearInterval(this.working); this.finish = null; this.made?.(file, made); };
     const step = () => this.task('file', { title: file.title, detail: how === 'smaller' ? 'Making it smaller' : `Converting ${made.label.replace('To', 'to')}`, icon: file.icon, color: '#0a84ff', progress });
+    this.page = 'file';
     step();
     this.first('file');
-    this.open('file');
     this.working = setInterval(() => {
       if (!this.tasks.file) { this.finish = null; return clearInterval(this.working); }
       progress = Math.min(1, progress + 0.03 + Math.random() * 0.05);
       if (progress < 1) return step();
       this.finish();
+      // Whoever is already busy with something else is not disturbed.
+      const free = !this.page || this.page === 'file';
       this.end('file');
-      this.show({ icon: file.icon, color: '#0a84ff', title: made.title, detail: `${made.size}, was ${file.size}`, good: true }, 6);
-      this.made?.(file, made);
+      if (free) this.show({ icon: file.icon, color: '#0a84ff', title: made.title, detail: `${made.size}, was ${file.size}`, good: true }, 6);
     }, 110);
   }
   show(alert, seconds = 3.5) {
@@ -327,11 +328,14 @@ export class Island {
 
   // Pages
 
+  lost() { const held = document.activeElement; return !this.host.contains(held) || !!held.closest('.out') || held.hidden; }
+
   render() {
     if (this.page !== 'drop') this.file = null;
     const key = this.alert ? `alert ${this.alert.key}` : this.page ? `page ${this.page} ${this.file?.title ?? ''}` : this.order.length ? `row ${this.order[0]}` : 'idle';
     const g = this.geometry(), quick = !this.springs || still.matches;
     let fresh = false;
+    const held = !this.clicked && this.host.contains(document.activeElement);
     this.host.classList.toggle('floating', !!(this.metrics.floating || this.metrics.below));
     this.host.classList.toggle('open', !!g.open);
     if (key !== this.key || this.metrics !== this.drawn) {
@@ -357,6 +361,8 @@ export class Island {
     this.aim(g);
     this.placeCircles(g);
     this.tick();
+    // Something that changes by itself may not take the keyboard with it.
+    if (held && this.lost()) (this.page ? this.view.querySelector('button') ?? this.handle : this.handle).focus({ preventScroll: true });
     if (this.springs) quick ? this.jump() : (moving.add(this), ask());
   }
 
@@ -632,12 +638,13 @@ export class Island {
       const button = event.target.closest('button');
       if (!button || this.slid) return;
       const byKey = event.detail === 0, file = this.file;
+      this.clicked = true;
       this.listeners.forEach(call => call());
       if (button === this.handle) this.alert ? this.dismiss() : this.open();
       else this.do(button.dataset.do, button.dataset);
+      this.clicked = false;
       // A page that changed took the button with it. The keyboard goes on where it was.
-      const lost = !host.contains(document.activeElement) || document.activeElement.closest('.out');
-      if (byKey && lost) (file?.element ?? this.view.querySelector(`[data-do="${button.dataset.do}"]`) ?? this.view.querySelector('button') ?? this.handle).focus();
+      if (byKey && this.lost()) (file?.element ?? this.view.querySelector(`[data-do="${button.dataset.do}"]`) ?? this.view.querySelector('button') ?? this.handle).focus();
     });
     // The bar of the song: click or drag to jump, or use the arrows.
     const jump = event => {
