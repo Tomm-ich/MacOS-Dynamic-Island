@@ -5,6 +5,7 @@
 - [Moving around the island](#moving-around-the-island)
 - [Menu bar icons](#menu-bar-icons)
 - [Music](#music)
+- [Calendar](#calendar)
 - [Calls and recordings](#calls-and-recordings)
 - [Timer](#timer)
 - [Keep awake](#keep-awake)
@@ -67,7 +68,7 @@ Would you rather have it as on iPhone, where a click goes straight to the app an
 | Press | To get this |
 |---|---|
 | ← or → | Another page |
-| Space | Plays or pauses the music, pauses the timer, or goes to the app behind the activity |
+| Space | Plays or pauses the music, pauses the timer, opens Calendar, or goes to the app behind the activity |
 | Escape | Closes the island |
 
 As soon as you type something else, the island closes and these keys belong to your app again. The same shortcut also stops a timer that rings.
@@ -95,6 +96,18 @@ Works with Spotify and Apple Music. Drag the time bar to jump, or click the artw
 While you look at the player itself, the music leaves the island. It grows back out of the notch as soon as you go to another app or close the window of the player.
 
 If you do not allow Eiland to control the player, you still see the title and artist, but no artwork and no working buttons. You can change this later in **System Settings** > **Privacy & Security** > **Automation**.
+
+## Calendar
+
+Right-click the island and choose **Calendar**. macOS then asks whether Eiland may read your calendars. Eiland only reads them, and nothing leaves your Mac. Until you turn it on, Eiland does not look at them at all.
+
+**Your month and your day.** Open the island and click the round button with the calendar, or swipe to it. On the left is the month, with a dot under every day that has something. On the right are the events of the day. Click another day to see that one, use the arrows for another month, and click the name of the month to go back to today.
+
+**Five minutes before an event** the island tells you, and then counts down to it. An event for the whole day does not do that. Events that you declined or that were cancelled stay out.
+
+**Joining a call.** Does the event have a link for Zoom, Google Meet, Microsoft Teams, Webex, FaceTime, Whereby, Jitsi or Around? Then you get a green button that opens it. It stays until five minutes after the start. Eiland only trusts the real addresses of these services, so a link that merely looks like one gets no button.
+
+The page shows every calendar that is on your Mac, also one that you hide in the Calendar app. macOS does not tell other apps which ones those are.
 
 ## Calls and recordings
 
@@ -330,15 +343,18 @@ Everything is in the menu: right-click the island, or point at the open island a
 - **Expand By**: click, press and hold, or hover.
 - **Hide**: hide the activity under the pointer, for whoever has a mouse.
 - **Live Activities**: switch each kind of activity or alert on or off.
+- **Calendar**: see [Calendar](#calendar).
 - **Only in the Island**: see things once instead of twice. See [Only in the island](#only-in-the-island).
 - **Icons Make Room**: let icons close to the notch step aside. See [Menu bar icons](#menu-bar-icons).
+- **Keep It Small**: the closed island shows only a picture, with at most one circle beside it. Opening it and the alerts stay the same.
+- **Look**: black or Liquid Glass. Only for an island without a notch, on macOS 26 or later. Beside a notch it is always black, like the notch itself. With **Reduce transparency** or **Increase contrast** it is black too.
 - **Hide in Full Screen**: nothing beside the notch while an app fills the screen, except a timer that rings, a low battery and the volume.
 - **Show On**: choose a screen, if you have more than one. **Automatic** takes the screen with the notch.
 - **Open With the Keyboard**: see [Moving around the island](#moving-around-the-island).
 - **Open at Login**: start Eiland with your Mac.
 - **Eiland**, with the number of your version: this guide, the latest version, and a place to report a problem.
 
-Eiland follows **Reduce motion** and **Increase contrast** in System Settings > Accessibility, and describes its contents to VoiceOver. With **Increase contrast** the island also gets a light outline.
+Eiland follows **Reduce motion**, **Reduce transparency** and **Increase contrast** in System Settings > Accessibility, and describes its contents to VoiceOver. With **Increase contrast** the island also gets a light outline.
 
 ## Troubleshooting
 
@@ -355,6 +371,8 @@ Eiland follows **Reduce motion** and **Increase contrast** in System Settings > 
 **A call does not show.** Eiland knows FaceTime, WhatsApp, Discord, Zoom, Teams and Slack, as apps on your Mac. In a browser it cannot tell a call from anything else that uses the microphone. If you join muted, the call shows once your microphone turns on.
 
 **The music is not in the island.** While the player itself is in front with a window open, the music stays out of the island. Go to another app and it comes back.
+
+**No events in the calendar.** Allow Eiland in **System Settings** > **Privacy & Security** > **Calendars**. After an update macOS may ask again.
 
 **A download does not show.** Check that the browser saves in **Downloads**, and that **Live Activities** > **Downloads** is on in the menu.
 
@@ -386,7 +404,7 @@ Do you have everything you need? Then you can move `notes.json` and `Attachments
 | Your own activities that run now | `running.json` in that same folder |
 | Notes from version 2 | `notes.json` and `Attachments` in that same folder |
 
-Eiland sends nothing. It fetches one thing from the internet: album artwork, from the address Spotify provides. It does not look for updates.
+Eiland sends nothing. It keeps nothing of your calendar either. It fetches one thing from the internet: album artwork, from the address Spotify provides. It does not look for updates.
 
 To uninstall, turn off **Open at Login**, choose **Quit Eiland**, and move the app to the Trash. To remove everything else, delete the `Eiland` folder above, including any notes from version 2, and run `defaults delete local.eiland`.
 
@@ -409,7 +427,7 @@ swift test
 
 They test the logic, the app without its window, and the real `eiland` command against the real server.
 
-The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. The number at the end picks a part: 1, 2, 3, or 6 to 13. Without a number they all run. Only part 1, which opens a menu, asks you to leave the Mac alone. Part 6 checks that the closed island is never drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links. Part 9 checks that icons make room and that the island steps back for a menu, so your own menu bar icons may move for a moment. Part 10 takes a picture of every page and every alert. Part 11 follows the outline in every frame while the island moves, part 12 checks sizes, buttons and clicks, and part 13 tests what shows only in the island, with a keyboard and speakers that do not exist.
+The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. The number at the end picks a part: 1, 2, 3, 6 to 13, 20 or 21. Without a number they all run. Only part 1, which opens a menu, asks you to leave the Mac alone. Part 6 checks that the closed island is never drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links. Part 9 checks that icons make room and that the island steps back for a menu, so your own menu bar icons may move for a moment. Part 10 takes a picture of every page and every alert, with a made-up calendar. Part 11 follows the outline in every frame while the island moves, part 12 checks sizes, buttons and clicks, and part 13 tests what shows only in the island, with a keyboard and speakers that do not exist. Part 20 looks at Liquid Glass, and part 21 at screens that come and go.
 
 ```bash
 swift build && mkdir -p .build/pictures/downloads && EILAND_DOWNLOADS=.build/pictures/downloads .build/debug/Eiland --selftest .build/pictures 2
@@ -433,6 +451,6 @@ macOS treats an app by the SDK it was built with, and a local build can carry an
 vtool -set-build-version macos 14.4 26.5 -replace -output .build/marked .build/debug/Eiland && codesign --force --sign - .build/marked
 ```
 
-To make a release, raise `VERSION` and `BUILD` in `scripts/build-app.sh`, update `.github/release-notes.md`, and push to `main`. GitHub tests the code and builds the app for Apple Silicon and Intel, often with an older compiler than yours. When that went well, push a tag such as `v3.3` to publish it.
+To make a release, raise `VERSION` and `BUILD` in `scripts/build-app.sh`, update `.github/release-notes.md` and `CHANGELOG.md`, and push to `main`. GitHub tests the code and builds the app for Apple Silicon and Intel, often with an older compiler than yours. When that went well, push a tag such as `v3.4` to publish it.
 
 Texts in the app are written as `tr("English", "Nederlands")`, so both languages stay together.
