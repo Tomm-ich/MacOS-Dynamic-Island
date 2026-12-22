@@ -2,8 +2,8 @@
 import AppKit
 import EilandCore
 
-/// Part 9 of the self test: a picture of every page and every alert, with short and with very long texts. Checks
-/// that nothing is drawn behind the camera or up against the edge of the island.
+/// Part 10 of the self test: a picture of every page and every alert, with short and with very long texts. Checks
+/// that nothing is drawn behind the camera or up against the edge of the island, also while a long text moves.
 extension SelfTest {
     func pages() async {
         let long = "An unreasonably long title that goes on and on, far past the edge of any island"
@@ -122,9 +122,18 @@ extension SelfTest {
         guard g.isPanel, let shot = shot() else { return check(false, "\(name) is open") }
         if let whole = on(.plain, shot.image) {
             let middle = CGFloat(whole.width) / 2
-            save(whole.cropping(to: CGRect(x: middle - 420, y: 0, width: 840, height: 460)), "9-" + name)
+            save(whole.cropping(to: CGRect(x: middle - 420, y: 0, width: 840, height: 460)), "10-" + name)
         }
-        if !m.floating { check(shot.content(CGRect(x: -m.width / 2, y: 0, width: m.width, height: m.height), above: 0.02) == 0, "nothing behind the camera: \(name)") }
+        await shape(name)
+        if !m.floating {
+            // Everything that shows up in this time, of a text that moves too.
+            var behind = 0
+            for _ in 0..<(name.contains("long") ? 10 : 1) {
+                behind = max(behind, self.shot()?.content(CGRect(x: -m.width / 2, y: 0, width: m.width, height: m.height), above: 0.02) ?? 1)
+                if name.contains("long") { await wait(0.3) }
+            }
+            check(behind == 0, "nothing behind the camera: \(name)")
+        }
         // As close to the edge as a page comes, which is the bar at the bottom.
         let island = CGRect(x: g.minX, y: g.y, width: g.width, height: g.height), edge: CGFloat = 9
         let rim = [CGRect(x: island.minX + 1, y: island.minY + 12, width: edge, height: island.height - 40),

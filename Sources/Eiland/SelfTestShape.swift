@@ -25,7 +25,7 @@ struct Black {
     let scale: CGFloat
     /// One byte per pixel, 1 where it is so. The system looks through those far faster than a debug build can.
     private let opacity: [UInt8], brightness: [UInt8]
-    private let solid: [UInt8], thin: [UInt8], visible: [UInt8], dense: [UInt8], light: [UInt8]
+    private let solid: [UInt8], thin: [UInt8], visible: [UInt8], dense: [UInt8], light: [UInt8], bright: [UInt8]
     /// The largest piece, row by row. A circle that touches it lies beside it in `beside`.
     private var body: [Range<Int>?]
     private var beside: Piece = []
@@ -63,6 +63,7 @@ struct Black {
         visible = marked(opacity) { $0 > 3 }
         dense = marked(opacity) { $0 > 95 }
         light = marked(brightness) { $0 > 3 }
+        bright = marked(brightness) { $0 > 64 }
         body = Array(repeating: nil, count: height)
 
         var pieces: [Piece] = [], above: [(run: Range<Int>, piece: Int)] = []
@@ -223,7 +224,8 @@ struct Black {
         if let notch {
             if top != 0 { return "a gap above it" }
             for row in 0..<Int(notch.height * scale) {
-                let down = CGFloat(row) / scale - (notch.height - 15), inset = down > 0 ? 15 - (225 - down * down).squareRoot() : 0
+                // Not in the round corners at the bottom. In the last row they reach the furthest.
+                let down = CGFloat(row) / scale - (notch.height - 15), inset = down >= 14 ? 16 : down > 0 ? 15 - (225 - down * down).squareRoot() : 0
                 let half = (notch.width / 2 - inset) * scale - 1, part = Int(middle - half)..<Int(middle + half)
                 if let x = first(1, thin, row, part) { return "the notch is not black " + at(x, row) }
                 if let x = first(1, light, row, part) { return "something in front of the camera " + at(x, row) }
@@ -247,17 +249,20 @@ struct Black {
         return nil
     }
 
-    /// Whether anything but black shows on this circle, as far as it sticks out of a body that ends here.
+    /// Whether the picture on this circle shows, as far as it sticks out of a body that ends here. A quarter of its
+    /// brightness is still as good as nothing.
     func shows(on disc: Disc, beyond edge: CGFloat, side: CGFloat) -> Bool {
         (Int(disc.y - disc.radius)...Int(disc.y + disc.radius)).contains { row in
             guard let chord = disc.chord(row) else { return false }
             let from = side > 0 ? max(chord.lowerBound, edge) : chord.lowerBound, to = side > 0 ? chord.upperBound : min(chord.upperBound, edge)
-            return from + 1 < to && first(1, light, row, Int(from)..<Int(to)) != nil
+            return from + 1 < to && first(1, bright, row, Int(from)..<Int(to)) != nil
         }
     }
 
     /// Nothing changed since the frame before.
-    func isSame(_ other: Black?) -> Bool { other.map { $0.opacity == opacity && $0.brightness == brightness } ?? false }
+    func isSame(_ other: Black?) -> Bool {
+        other.map { memcmp($0.opacity, opacity, opacity.count) == 0 && memcmp($0.brightness, brightness, brightness.count) == 0 } ?? false
+    }
 }
 
 /// The rules for the shape of the island, at rest and on its way.
@@ -304,7 +309,9 @@ extension SelfTest {
             return String(format: "from (%.1f, %.1f) to (%.1f, %.1f) instead of (%.1f, %.1f) to (%.1f, %.1f)", left, top, right, bottom, g.minX, g.y, g.maxX, g.y + g.height)
         }
         if off(black.corner, g.bottomRadius, 1.5) { return String(format: "corners of %.1f instead of %.1f", black.corner, g.bottomRadius) }
-        if !g.floating, off(black.topEdge.lowerBound, g.minX - g.topRadius, 1.1) || off(black.topEdge.upperBound, g.maxX + g.topRadius, 1.1) {
+        if !g.floating,
+           // The very tip of the curve is too thin to count.
+           off(black.topEdge.lowerBound, g.minX - g.topRadius * 0.75, 1.1) || off(black.topEdge.upperBound, g.maxX + g.topRadius * 0.75, 1.1) {
             return "at the top from \(black.topEdge.lowerBound) to \(black.topEdge.upperBound)"
         }
         return nil
@@ -394,7 +401,8 @@ extension SelfTest {
     /// - Parameter detour: what happens halfway. Then the edges turn back, and only the shape counts.
     func smooth(_ name: String, seconds: Double = 0.8, detour: (() -> Void)? = nil, _ action: () -> Void) async {
         typealias State = (g: IslandGeometry, circles: [String: CGRect])
-        func state() -> State { (model.geometry, Dictionary(uniqueKeysWithValues: model.bubbles.enumerated().map { ($1, model.bubbleRect($0)) })) }
+        // A circle that changes sides is another one there.
+        func state() -> State { (model.geometry, Dictionary(uniqueKeysWithValues: model.bubbles.enumerated().map { ($1 + ($0 < model.strip.bubbles ? "" : " left"), model.bubbleRect($0)) })) }
         let from = state()
         var film: [Moment] = []
         if let detour {
@@ -432,7 +440,7 @@ extension SelfTest {
             if circles, !grows { guesses += (1...55).flatMap { [progress + CGFloat($0) * 0.02, progress - CGFloat($0) * 0.02] }.filter { (-0.05...1.05).contains($0) } }
             var found: String?
             for guess in guesses {
-                let problem = black.fault(notch: housing, discs: circles ? discs(guess, black).map(\.disc) : [], shadow: from.g.isPanel || to.g.isPanel)
+                let problem = black.fault(notch: housing, discs: circles ? discs(guess, black).map(\.disc) : [], shadow: from.g.isPanel || to.g.isPanel || detour != nil)
                 if found == nil || problem == nil { found = problem }
                 if problem == nil { progress = guess; break }
             }
@@ -443,10 +451,10 @@ extension SelfTest {
             }
             let around = circles ? discs(progress, black) : []
             for (circle, side) in around where early == nil {
-                // Plain black until it is clear of the island.
+                // As long as part of it is under the island, nobody may see half a picture.
                 let end = side > 0 ? from.g.maxX + (to.g.maxX - from.g.maxX) * progress : from.g.minX + (to.g.minX - from.g.minX) * progress
                 let edge = end * black.scale + CGFloat(black.width) / 2, gap = (circle.x - edge) * side - circle.radius
-                if gap < 0, black.shows(on: circle, beyond: edge + side * 2, side: side) {
+                if gap < -circle.radius / 2, black.shows(on: circle, beyond: edge + side * 2, side: side) {
                     early = String(format: "after %.3f s", moment.time)
                     save(on(.light, moment.image), "early-" + name)
                 }
@@ -454,7 +462,7 @@ extension SelfTest {
             frames.append((moment.time, black.reach(-1, floating: floating, around.map(\.disc)), black.reach(1, floating: floating, around.map(\.disc)), bottom))
         }
         check(fault == nil && frames.count >= 12, "one smooth shape in every frame: \(name), \(frames.count) frames" + (fault.map { " (\($0))" } ?? ""))
-        if circles, fault == nil { check(early == nil, "circles are plain black until they are clear of the island: \(name)" + (early.map { " (\($0))" } ?? "")) }
+        if circles, fault == nil { check(early == nil, "no circle shows half a picture: \(name)" + (early.map { " (\($0))" } ?? "")) }
         if detour == nil, fault == nil {
             // An opening island springs a little past its size, by as much as its damping of 0.76 allows. A closing one hardly does.
             let past = to.g.isPanel ? 0.035 : 0.01

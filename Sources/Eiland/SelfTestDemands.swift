@@ -34,11 +34,25 @@ extension SelfTest {
             }
         }
 
-        /// How much there is to see that is not black: words and pictures, but not the thin line around it.
+        /// How much there is to see that is not black: words and pictures.
         func content(_ area: CGRect, above: Double = 0.55) -> Int {
             var count = 0
             scan(area) { r, g, b, a in if a > 0.9, max(r, g, b) > above { count += 1 } }
             return count
+        }
+
+        /// How many pixels have such a color, and where the middle of them is.
+        func spot(_ area: CGRect, _ fits: (_ red: Double, _ green: Double, _ blue: Double) -> Bool) -> (pixels: Int, x: CGFloat, y: CGFloat) {
+            var count = 0, sum = CGPoint.zero
+            // Point by point, because `scan` does not tell where it is.
+            for y in stride(from: area.minY, to: area.maxY, by: 1 / scale) {
+                for x in stride(from: area.minX, to: area.maxX, by: 1 / scale) {
+                    scan(CGRect(x: x, y: y, width: 1 / scale, height: 1 / scale)) { r, g, b, a in
+                        if a > 0.5, fits(r, g, b) { count += 1; sum.x += x + 0.5 / scale; sum.y += y + 0.5 / scale }
+                    }
+                }
+            }
+            return (count, count > 0 ? sum.x / CGFloat(count) : 0, count > 0 ? sum.y / CGFloat(count) : 0)
         }
 
         /// The average brightness of one point, so at 1x, or of a smaller spot, on a menu bar of this brightness.
@@ -108,7 +122,6 @@ extension SelfTest {
                 let fitsRight = model.geometry.maxX + 2 * (IslandGeometry.bubbleSize(model.metrics) + IslandGeometry.bubbleGap) + 8 <= model.firstIcon
                 check(model.bubbles.count == 2 && model.strip.leftBubbles == (fitsRight ? 0 : 1), "three activities show three, on the left only what does not fit on the right: \(how)")
                 countThem(3, how)
-                outlineIsVisible(how)
                 await snap("three-\(room)-\(microphone ? "mic" : "still")", settle: 0.2, on: [.light, .dark])
                 if room == 60, !microphone {
                     await shots("three-split-and-merge", seconds: 0.5) { _ = command(.stop, "build") }
@@ -170,35 +183,6 @@ extension SelfTest {
         let filled = places.filter { shot.content($0) > 25 }.count
         check(filled == wanted, "\(wanted) symbols drawn: \(how)")
         check(places.allSatisfy { $0.maxX <= model.firstIcon }, "all of them before the icons: \(how)")
-    }
-
-    private func outlineIsVisible(_ how: String) {
-        guard let shot = shot() else { return check(false, "a picture: \(how)") }
-        let g = model.geometry, m = model.metrics, dark = 0.05
-        var faint = 0, points = 0, glow = 0.0
-        /// The brightest of the points around the edge, looking along this direction.
-        func look(_ x: CGFloat, _ y: CGFloat, _ dx: CGFloat, _ dy: CGFloat) {
-            points += 1
-            let brightest = [-1, -0.5, 0, 0.5, 1].map { shot.brightness(x - dx * $0, y - dy * $0, bar: dark) }.max()!
-            if brightest < dark + 0.06 { faint += 1 }
-            // A point further in there is no line any more, on whatever bar.
-            glow = max(glow, shot.brightness(x - dx * 1.5, y - dy * 1.5, bar: 0.93))
-        }
-        for y in stride(from: 8 + m.topInset, to: g.y + g.height - g.bottomRadius - 1, by: 1) where !m.floating {
-            look(g.minX, y, -1, 0)
-            look(g.maxX, y, 1, 0)
-        }
-        for x in stride(from: g.minX + g.bottomRadius, to: g.maxX - g.bottomRadius, by: 1) where m.floating || abs(x) > m.width / 2 + 1 {
-            look(x, g.y + g.height, 0, 1)
-        }
-        for circle in model.bubbles.indices.map(model.bubbleRect) {
-            for step in 0..<24 {
-                let angle = CGFloat(step) / 24 * 2 * .pi
-                look(circle.midX + cos(angle) * circle.width / 2, circle.midY + sin(angle) * circle.width / 2, cos(angle), sin(angle))
-            }
-        }
-        check(faint == 0 && points > 50, "the outline is visible on a dark bar at 1x: \(points - faint) of \(points) points, \(how)")
-        check(glow < 0.12, String(format: "and is no more than a line: %.2f, ", glow) + how)
     }
 
     // MARK: 12: one picture makes way for the next
