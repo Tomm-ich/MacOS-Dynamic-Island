@@ -39,11 +39,14 @@ enum ExpandMode: String, CaseIterable {
 final class Preferences {
     private(set) var disabled: Set<Feature>
     var expandMode: ExpandMode { didSet { defaults.set(expandMode.rawValue, forKey: "expandMode") } }
+    /// Menu bar icons make room when the island needs it.
+    var makesRoom: Bool { didSet { defaults.set(!makesRoom, forKey: "iconsStay") } }
     @ObservationIgnored private let defaults = UserDefaults.standard
 
     init() {
         // Skips what an older version could switch off and this one no longer has.
         disabled = Set((defaults.stringArray(forKey: "disabledFeatures") ?? []).compactMap(Feature.init))
+        makesRoom = !defaults.bool(forKey: "iconsStay")
         expandMode = defaults.string(forKey: "expandMode").flatMap(ExpandMode.init) ?? .hold
     }
 
