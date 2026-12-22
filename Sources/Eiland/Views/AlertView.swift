@@ -79,6 +79,8 @@ struct AlertView: View {
                 else if let progress = task.progress { Text("\(Int((progress * 100).rounded()))%").foregroundStyle(task.color) }
             }
             .font(.system(size: 20, weight: .medium)).monospacedDigit().oneLine((alert.face?.accessory ?? 0) - 4)
+        case .event(let event, _):
+            if let call = event.call { JoinButton(call: call, title: event.title, size: 44) { model.join(call, of: event.id) } }
         // An ordinary timer from a while ago only has something to tell.
         case .timerDone(let total, let kind),
              .timerMissed(let total, _, let kind) where kind.next != nil:

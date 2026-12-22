@@ -32,6 +32,8 @@ struct TaskInfo: Equatable, Identifiable {
     var records = false
     /// An hour or longer, which takes more room beside the notch.
     var isLong = false
+    /// For an event with a video call: where the green button goes.
+    var call: CallLink?
 
     /// The app of a call or a recording, whose icon says more than a symbol.
     var app: String? { counts ? source : nil }
@@ -91,6 +93,8 @@ struct IslandAlert: Equatable, Identifiable {
         case timerMissed(TimeInterval, ended: Date, TimerKind = .plain)
         case taskDone(TaskInfo, success: Bool, elapsed: TimeInterval)
         case taskNews(TaskInfo)
+        /// It starts in so many minutes.
+        case event(AgendaEvent, minutes: Int)
         case downloaded(name: String?, file: URL?)
         /// macOS shows this too. A click tells how to change that.
         case duplicate(Duplicate)
@@ -109,6 +113,7 @@ struct IslandAlert: Equatable, Identifiable {
         switch kind {
         case .power, .status, .connected, .unlocked, .solved, .linkFailed: Date().timeIntervalSince(created) > 8
         case .level: Date().timeIntervalSince(created) > 2
+        case .event(let event, _): event.start <= Date()
         default: false
         }
     }
@@ -119,7 +124,7 @@ struct IslandAlert: Equatable, Identifiable {
     /// Something happened that you would want to know when you come back.
     var waitsForYou: Bool {
         switch kind {
-        case .timerMissed, .taskDone, .taskNews, .downloaded, .lowBattery: true
+        case .timerMissed, .taskDone, .taskNews, .downloaded, .lowBattery, .event: true
         default: false
         }
     }
@@ -131,7 +136,7 @@ struct IslandAlert: Equatable, Identifiable {
         case .welcome: 7
         case .power, .status, .unlocked: 2.5
         case .connected, .solved: 3.5
-        case .duplicate: 8
+        case .duplicate, .event: 8
         case .level: 1.4
         case .lowBattery, .taskDone, .taskNews, .downloaded, .linkFailed: 5
         // Long enough to decide about the next round.
@@ -149,6 +154,7 @@ struct IslandAlert: Equatable, Identifiable {
         case (.timerDone, .timerMissed), (.timerMissed, .timerMissed): true
         case (.status(let new), .status(let old)): new.isSound == old.isSound
         case (.taskNews(let new), .taskNews(let old)): new.id == old.id
+        case (.event(let new, _), .event(let old, _)): new.id == old.id
         case (.taskDone(let new, _, _), .taskNews(let old)): new.id == old.id
         case (.duplicate(let new), .duplicate(let old)), (.solved(let new), .duplicate(let old)): new == old
         default: false
@@ -225,6 +231,10 @@ extension IslandAlert {
             let right = task.widestLabel ?? task.progress.map { _ in "100%" }
             return AlertFace(symbol: task.symbol, color: task.color, title: task.title, detail: task.detail ?? "",
                              accessory: right.map { textWidth($0, .monospacedDigitSystemFont(ofSize: 20, weight: .medium)) + 4 } ?? 0, wraps: true)
+        case .event(let event, let minutes):
+            return AlertFace(symbol: "calendar", color: Color(event.color), title: event.title,
+                             detail: [Self.inMinutes(minutes), event.place].compactMap { $0 }.joined(separator: " · "),
+                             accessory: event.call == nil ? 0 : 44, wraps: true)
         case .downloaded(let name, _):
             return AlertFace(symbol: "arrow.down.circle.fill", color: .blue, title: name ?? tr("Your download", "Je download"),
                              detail: tr("Downloaded", "Gedownload"), state: AlertFace.good)

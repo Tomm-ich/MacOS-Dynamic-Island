@@ -5,7 +5,7 @@ import SwiftUI
 
 @MainActor @Observable
 final class IslandModel {
-    enum Page: Hashable { case activity(String), home, duplicate(Duplicate) }
+    enum Page: Hashable { case activity(String), home, calendar, duplicate(Duplicate) }
     enum Presentation: Equatable { case idle, compact(String), alert(UUID), expanded(Page) }
 
     static let musicID = "music"
@@ -42,6 +42,9 @@ final class IslandModel {
     let backlight = Backlight()
     let awake = KeepAwake()
     let shortcut = ShortcutKeys()
+    let agenda = Agenda()
+    /// Events that were announced. Once is enough.
+    @ObservationIgnored private var toldEvents: Set<String> = []
     /// Opened with the keyboard, so there is no pointer to keep it open.
     @ObservationIgnored private var byKeyboard = false { didSet { if byKeyboard != oldValue { shortcut.takeOver(byKeyboard) } } }
     @ObservationIgnored private var keysTask: Task<Void, Never>?
@@ -185,7 +188,7 @@ final class IslandModel {
 
     /// Music that is hidden, but was opened anyway, belongs to them as long as it is open.
     var pages: [Page] {
-        let all = stack.reachable.map(Page.activity) + [.home]
+        let all = stack.reachable.map(Page.activity) + [.home] + (agenda.isOn ? [.calendar] : [])
         return page.map { all.contains($0) ? all : [$0] + all } ?? all
     }
 
@@ -289,6 +292,7 @@ final class IslandModel {
         switch page {
         case .home: size = floating ? PanelLayout.homeFloating : PanelLayout.home
         case .duplicate: size = floating ? PanelLayout.adviceFloating : PanelLayout.advice
+        case .calendar: size = floating ? PanelLayout.calendarFloating : PanelLayout.calendar
         case .activity(Self.musicID):
             size = floating ? PanelLayout.musicFloating : PanelLayout.music
             if music.controlDenied { size.height += 24 }
@@ -336,6 +340,7 @@ final class IslandModel {
         // Perhaps the first keyboard there is, so then it can begin after all.
         accessories.onAnything = { [weak self] in self?.keyboardsChanged() }
         duplicates.onSolved = { [weak self] in self?.show(.solved($0)) }
+        agenda.onMoment = { [weak self] in self?.agendaChanged() }
     }
 
     func start() {
@@ -370,6 +375,7 @@ final class IslandModel {
         ]
         restoreActivities()
         startPlanned()
+        if preferences.showsCalendar { Task { await agenda.turnOn(openSettings: false) } }
         if preferences.consumeFirstLaunch() { show(.welcome) }
     }
 
@@ -555,6 +561,60 @@ final class IslandModel {
             alerts.insert(IslandAlert(kind: .level(level)), at: 0)
         }
         runAlerts()
+    }
+
+    // MARK: Calendar
+
+    static let eventPrefix = "event:"
+
+    /// The switch in the menu. macOS asks for permission once; after that only System Settings can change it.
+    func toggleCalendar() {
+        if agenda.isOn {
+            preferences.showsCalendar = false
+            return agenda.turnOff()
+        }
+        let shows = { [weak self] in
+            self?.preferences.showsCalendar = true
+            self?.expandBriefly(.calendar)
+        }
+        Task { if await agenda.turnOn(onceAllowed: shows) { shows() } }
+    }
+
+    /// Events that start soon sit in the island like any other activity, the earliest in front.
+    private func agendaChanged() {
+        if !agenda.isOn, page == .calendar { page = nil }
+        let now = agenda.now(), soon = agenda.soon, ids = soon.map { Self.eventPrefix + $0.id }
+        // Begun, moved or deleted.
+        for id in Array(tasks.keys) where id.hasPrefix(Self.eventPrefix) && !ids.contains(id) { remove(id) }
+        dismissAlerts { alert in
+            guard case .event(let event, _) = alert.kind else { return false }
+            return event.start <= now || !soon.contains { $0.id == event.id }
+        }
+        let isNew = ids.contains { !stack.contains($0) }
+        for (id, event) in zip(ids, soon).reversed() {
+            let task = TaskInfo(event, id: id, now: now)
+            if tasks[id] != task { tasks[id] = task }
+            stack.add(id)
+        }
+        // Not when nothing was added: the one that someone opened stays in front.
+        if isNew { stack.arrange(ids) }
+        for event in soon where event.start > now {
+            let kind = IslandAlert.Kind.event(event, minutes: HeadsUp.minutes(until: event, now: now))
+            // One that still waits for someone to come back must stay right.
+            if let index = alerts.firstIndex(where: { if case .event(let old, _) = $0.kind { old.id == event.id } else { false } }) {
+                if alerts[index].kind != kind { alerts[index].kind = kind }
+            } else if toldEvents.insert(event.id).inserted { show(kind) }
+        }
+        watchDeadlines()
+    }
+
+    /// To the call, and out of the way of what comes next. A swipe brings it back.
+    func join(_ call: CallLink, of event: String) {
+        agenda.openLink(call.url)
+        // First, or it would still come by when the page closes.
+        dismissAlerts { if case .event(let old, _) = $0.kind { old.id == event } else { false } }
+        collapse()
+        hide(Self.eventPrefix + event)
     }
 
     /// Goes from "Plugged In" to "Charging" while it is on screen, but is no news by itself.
@@ -753,7 +813,8 @@ final class IslandModel {
             guard let task = tasks[id] else { continue }
             let words = [task.title, task.detail, task.value, task.until.map { countdownText($0.timeIntervalSinceNow) },
                          task.progress.map { "\(Int(($0 * 100).rounded()))%" }].compactMap { $0 }.filter { !$0.isEmpty }
-            lines.append((id.hasPrefix("task:") ? String(id.dropFirst(5)) : id) + ": " + words.joined(separator: ", "))
+            let name = id.hasPrefix("task:") ? String(id.dropFirst(5)) : id.hasPrefix(Self.eventPrefix) ? "calendar" : id
+            lines.append(name + ": " + words.joined(separator: ", "))
         }
         for command in schedule.commands {
             guard let id = command.id, let at = command.at else { continue }
@@ -818,8 +879,8 @@ final class IslandModel {
             if let until = task.until, until <= now {
                 task.until = nil
                 if task.value == nil { (task.value, task.saysNow) = (tr("now", "nu"), true) }
-                // Not when the Mac slept through it.
-                if now.timeIntervalSince(until) < 60 { show(.taskNews(task)) }
+                // Not when the Mac slept through it, and an event was announced already.
+                if now.timeIntervalSince(until) < 60, !task.id.hasPrefix(Self.eventPrefix) { show(.taskNews(task)) }
             }
             if tasks[task.id] != task { tasks[task.id] = task }
         }
@@ -892,12 +953,12 @@ final class IslandModel {
     // MARK: Opening and closing
 
     /// Opened without the pointer nearby, for example from Finder: closes again if nobody comes.
-    func expandBriefly() {
-        expand(.home)
+    func expandBriefly(_ page: Page = .home) {
+        expand(page)
         collapseTask?.cancel()
         collapseTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(6))
-            guard !Task.isCancelled, let self, !self.hovering, self.page == .home else { return }
+            guard !Task.isCancelled, let self, !self.hovering, self.page == page else { return }
             self.collapse()
         }
     }
@@ -958,11 +1019,13 @@ final class IslandModel {
         case .activity(Self.musicID): music.playPause()
         case .activity(Self.timerID): timer.togglePause()
         case .activity(let id): openFromPage(id)
+        case .calendar: agenda.openCalendar(); collapse()
         default: break
         }
     }
 
     private func pageName(_ page: Page) -> String {
+        if page == .calendar { return tr("Calendar", "Agenda") }
         guard case .activity(let id) = page else { return tr("Overview", "Overzicht") }
         if id == Self.musicID, let track = music.track { return [track.title, track.artist].joined(separator: ", ") }
         return name(of: id)
@@ -1120,6 +1183,9 @@ final class IslandModel {
         switch alert.kind {
         case .welcome: return expandPrimary()
         case .duplicate(let duplicate): return expand(.duplicate(duplicate))
+        // With a call, the activity has the button for it. Joining takes a click on purpose.
+        case .event(let event, _) where event.call != nil && stack.contains(Self.eventPrefix + event.id): return expand(.activity(Self.eventPrefix + event.id))
+        case .event: agenda.openCalendar()
         // Nothing to go to, so show the activity itself.
         case .taskNews(let task) where task.source == nil && stack.contains(task.id): return expand(.activity(task.id))
         case .taskDone(let task, _, _), .taskNews(let task): task.source.map(openApp)
@@ -1142,6 +1208,10 @@ final class IslandModel {
     private func open(_ id: String) -> Bool {
         if id == Self.musicID { music.openPlayer(); return true }
         if let file = tasks[id]?.file { reveal(file); return true }
+        if id.hasPrefix(Self.eventPrefix), let task = tasks[id] {
+            if let call = task.call { join(call, of: String(id.dropFirst(Self.eventPrefix.count))) } else { agenda.openCalendar() }
+            return true
+        }
         guard let source = tasks[id]?.source else { return false }
         openApp(source)
         return true
@@ -1160,6 +1230,10 @@ final class IslandModel {
             // What was swiped away stays away after a look at it.
             if page == nil, stack.visible.contains(id) { stack.promote(id) }
             if id == Self.musicID { music.sync() }
+        }
+        if new == .calendar {
+            guard agenda.isOn else { return }
+            if page != .calendar { agenda.showToday() }
         }
         // Whoever opens the island has seen what was on it.
         if page == nil {
@@ -1251,6 +1325,7 @@ final class IslandModel {
         case .level: ""
         case .solved(let duplicate): duplicate.name + ": " + tr("only in the island now", "nu alleen in het eiland")
         case .taskNews(let task): [task.title, task.value, task.detail].compactMap { $0 }.joined(separator: ", ")
+        case .event(let event, let minutes): [event.title, IslandAlert.inMinutes(minutes), event.place].compactMap { $0 }.joined(separator: ", ")
         case .taskDone(let task, let success, _): task.title + " " + (success ? tr("done", "klaar") : tr("failed", "mislukt"))
         }
         if !text.isEmpty { AccessibilityNotification.Announcement(text).post() }

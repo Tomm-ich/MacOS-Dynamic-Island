@@ -26,6 +26,12 @@ public struct ActivityStack: Equatable {
         ids.insert(id, at: 0)
     }
 
+    /// Puts these in this order, in the places that they already have together.
+    public mutating func arrange(_ wanted: [String]) {
+        let places = ids.indices.filter { wanted.contains(ids[$0]) }
+        for (place, id) in zip(places, wanted.filter(ids.contains)) { ids[place] = id }
+    }
+
     public mutating func remove(_ id: String) {
         ids.removeAll { $0 == id }
         hidden.removeAll { $0 == id }

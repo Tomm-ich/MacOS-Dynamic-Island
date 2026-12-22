@@ -55,11 +55,12 @@ struct Tools: View {
         case .activity(IslandModel.musicID): "music.note"
         case .activity(IslandModel.timerID): "timer"
         case .activity(let id): model.tasks[id]?.symbol ?? "terminal.fill"
+        case .calendar: "calendar"
         default: "house"
         }
     }
 
     private func label(_ page: IslandModel.Page) -> String {
-        if case .activity(let id) = page { model.name(of: id) } else { tr("Overview", "Overzicht") }
+        if case .activity(let id) = page { model.name(of: id) } else { page == .calendar ? tr("Calendar", "Agenda") : tr("Overview", "Overzicht") }
     }
 }

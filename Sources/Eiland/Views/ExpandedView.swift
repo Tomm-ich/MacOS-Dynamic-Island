@@ -15,6 +15,7 @@ struct ExpandedView: View {
             Group {
                 switch page {
                 case .home: HomePage(model: model).padding(.top, row + 4)
+                case .calendar: CalendarPage(model: model).padding(.top, model.metrics.floating ? row + 4 : row)
                 case .duplicate(let duplicate): AdvicePage(model: model, duplicate: duplicate).padding(.top, row)
                 case .activity(IslandModel.musicID): MusicPage(music: model.music) { model.openFromPage(IslandModel.musicID) }
                 case .activity(IslandModel.timerID): TimerPage(timer: model.timer).padding(.top, row)
@@ -263,7 +264,9 @@ struct TaskPage: View {
     }
 
     @ViewBuilder private var button: some View {
-        if task.attached {
+        if let call = task.call {
+            JoinButton(call: call, title: task.title, size: 46, action: openSource)
+        } else if task.attached {
             Button(action: openSource) {
                 Image(systemName: "arrow.up.right").font(.system(size: 19, weight: .bold)).foregroundStyle(task.color.onTop)
             }

@@ -58,6 +58,10 @@ final class SelfTest {
         model.isAway = { false }
         model.awake.hold = { _ in 1 }
         model.awake.letGo = { _ in }
+        // Nor what is in their calendar.
+        model.agenda.makeSource = { PretendCalendar() }
+        model.agenda.openLink = { _ in }
+        model.agenda.openCalendar = {}
         // No questions about how this Mac is set up.
         model.duplicates.system = .init(majorVersion: 14, minorVersion: 4, patchVersion: 0)
         // Whoever has Spotify in front must not change the outcome.

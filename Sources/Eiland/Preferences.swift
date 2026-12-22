@@ -47,6 +47,8 @@ final class Preferences {
     var hidesInFullScreen: Bool { didSet { defaults.set(hidesInFullScreen, forKey: "hidesInFullScreen") } }
     /// The screen that was chosen in the menu. nil: the one with the notch.
     var screen: String? { didSet { defaults.set(screen, forKey: "screen") } }
+    /// The user turned the calendar on. Until then Eiland does not even look whether it may.
+    var showsCalendar: Bool { didSet { defaults.set(showsCalendar, forKey: "calendar") } }
     /// The keys that open the island.
     var shortcut: Shortcut? { didSet { defaults.set(shortcut?.rawValue, forKey: "shortcut") } }
     /// The keys are out right now. Still true at the start means that the last time was cut short.
@@ -62,6 +64,7 @@ final class Preferences {
         takesLevels = defaults.bool(forKey: "levelKeys")
         hidesInFullScreen = defaults.bool(forKey: "hidesInFullScreen")
         screen = defaults.string(forKey: "screen")
+        showsCalendar = defaults.bool(forKey: "calendar")
         shortcut = defaults.string(forKey: "shortcut").flatMap(Shortcut.init)
         keysAreOut = defaults.bool(forKey: "keysAreOut")
         asked = Set((defaults.stringArray(forKey: "askedAbout") ?? []).compactMap(Duplicate.init))
