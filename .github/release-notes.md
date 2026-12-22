@@ -9,7 +9,7 @@ Version 3.0 gives the island a new look. The notch itself grows, and a Mac witho
 
 **Better**
 
-- Clicking the island while music plays opens the player and not the overview, even if you hid the music.
+- A click opens the island. While music plays you get the player at once, even if you hid the music. Before, you had to press and hold; that is still there under **Expand By**.
 - The light outline is gone. You only see it with **Increase contrast** turned on.
 - On a Mac with a notch there is no second green light for the camera, because your Mac has its own.
 

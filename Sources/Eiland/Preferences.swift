@@ -24,7 +24,7 @@ enum Feature: String, CaseIterable {
 }
 
 enum ExpandMode: String, CaseIterable {
-    case hold, click, hover
+    case click, hold, hover
 
     var title: String {
         switch self {
@@ -47,7 +47,7 @@ final class Preferences {
         // Skips what an older version could switch off and this one no longer has.
         disabled = Set((defaults.stringArray(forKey: "disabledFeatures") ?? []).compactMap(Feature.init))
         makesRoom = !defaults.bool(forKey: "iconsStay")
-        expandMode = defaults.string(forKey: "expandMode").flatMap(ExpandMode.init) ?? .hold
+        expandMode = defaults.string(forKey: "expandMode").flatMap(ExpandMode.init) ?? .click
     }
 
     func isOn(_ feature: Feature) -> Bool { !disabled.contains(feature) }

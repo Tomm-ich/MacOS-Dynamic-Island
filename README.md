@@ -54,8 +54,8 @@ git clone https://github.com/Tomm-ich/MacOS-Dynamic-Island.git && cd MacOS-Dynam
 
 | Do this | To get this |
 |---|---|
-| Press and hold the island | Open it, with controls |
-| Click the island | Go to the app behind the activity, such as your music player |
+| Click the island | Open it, with controls |
+| Click the artwork or the round button on it | Go to the app behind the activity, such as your music player |
 | Point at the open island | See buttons for your other activities, the overview and the options |
 | Swipe sideways with two fingers | Hide the activity under the pointer |
 | Right-click | See all options |
@@ -67,7 +67,7 @@ Did you use the notepad of version 2? It is gone, but [your notes are still ther
 ## What it cannot do
 
 - Show Live Activities of other apps, or navigation. macOS does not give apps access to those.
-- Answer or end a call, or tell who is calling. It shows that you are in a call and for how long. For the rest, click it to go to the app.
+- Answer or end a call, or tell who is calling. It shows that you are in a call and for how long. For the rest, a button takes you to the app.
 - Recognize a call in a browser. macOS only says that the browser uses the microphone.
 - Show downloads outside your Downloads folder.
 - Show music from a browser. Only Spotify and Apple Music offer this officially.

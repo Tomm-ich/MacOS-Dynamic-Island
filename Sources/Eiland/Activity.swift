@@ -147,7 +147,7 @@ extension IslandAlert {
         switch kind {
         case .unlocked: return nil
         case .welcome:
-            return AlertFace(symbol: "hand.tap.fill", color: .cyan, title: tr("Press and hold to open", "Houd ingedrukt om te openen"),
+            return AlertFace(symbol: "hand.tap.fill", color: .cyan, title: tr("Click the island to open it", "Klik op het eiland om te openen"),
                              detail: tr("Welcome to Eiland", "Welkom bij Eiland"))
         case .power(let reading):
             return AlertFace(symbol: reading.charging ? "bolt.fill" : reading.pluggedIn ? "powerplug.fill" : "bolt.slash.fill",

@@ -22,7 +22,7 @@
 ## Your first five minutes
 
 1. **Install and open the app.** See [Install](../README.md#install). A short welcome appears at the top of your screen.
-2. **Open the island.** Move the pointer to the notch, or to the black pill if your Mac has no notch. Then press and hold. You see the overview, with timers and your battery.
+2. **Open the island.** Move the pointer to the notch, or to the black pill if your Mac has no notch. Then click. You see the overview, with timers and your battery.
 3. **Start a timer.** Click a number of minutes in the overview, then move the pointer away. The island closes and keeps counting.
 4. **Play a song** in Spotify or Apple Music. macOS asks whether Eiland may control the player. Allow it to get the artwork and working buttons.
 5. **Keep it around.** Right-click the island and choose **Open at Login**.
@@ -41,8 +41,8 @@ Right-click the island and choose **Show Demo** to see it in action. Everything 
 
 | Do this | To get this |
 |---|---|
-| Press and hold | Opens the island, with controls |
-| Click | Opens the app behind the activity. While music plays, opens the player, even if you hid the music. If there is no app, opens the island |
+| Click | Opens the island, with controls. While music plays you get the player, even if you hid the music |
+| Click the artwork, or the round button of a call | Goes to the app behind the activity |
 | Swipe down with two fingers | Opens the island |
 | Swipe up | Closes the island, or dismisses an alert |
 | Swipe sideways | Hides the activity under the pointer. In an open island: goes to the next page |
@@ -50,13 +50,13 @@ Right-click the island and choose **Show Demo** to see it in action. Everything 
 | Move the pointer away | Closes the island |
 | Right-click | Opens the menu. With a mouse you hide an activity there |
 
-Up to three activities show at once: one in the island and two in circles beside it. Press and hold a circle to open that activity, or swipe over it to hide only that one.
+Up to three activities show at once: one in the island and two in circles beside it. Click a circle to open that activity, or swipe over it to hide only that one.
 
 ![One activity in the island and two in circles, beside the menu bar icons](images/activities.png)
 
 **Round buttons** appear when the pointer is on the open island. They take you to your other activities, the overview and the options. With a notch they are inside the island, to the right of the notch. Without a notch they float just below it. With three activities at once there is no button for the overview: swipe sideways to get there.
 
-Would you rather open the island with a click, or by pointing at it? Right-click and choose **Expand By**.
+Would you rather have it as on iPhone, where a click goes straight to the app and holding opens the island? Or open it just by pointing at it? Right-click and choose **Expand By**.
 
 ## Menu bar icons
 
@@ -84,7 +84,7 @@ If you do not allow Eiland to control the player, you still see the title and ar
 
 ![A call beside the notch](images/call.png)
 
-During a call you see a green phone and how long it has been going on. Click it to go back to the app. This works for FaceTime, calls through your iPhone, WhatsApp, Discord, Zoom, Teams and Slack.
+During a call you see a green phone and how long it has been going on. Click it, and then the round button, to go back to the app. This works for FaceTime, calls through your iPhone, WhatsApp, Discord, Zoom, Teams and Slack.
 
 A recording in Voice Memos or QuickTime Player shows in red. QuickTime uses the microphone as soon as its recording window is open, so the time counts from there.
 
@@ -249,7 +249,7 @@ You stay in the app you were working in. A link can only show an activity or set
 
 Everything is in the menu: right-click the island, or point at the open island and click **…**.
 
-- **Expand By**: press and hold, click, or hover.
+- **Expand By**: click, press and hold, or hover.
 - **Hide**: hide the activity under the pointer, for whoever has a mouse.
 - **Live Activities**: switch each kind of activity or alert on or off.
 - **Icons Make Room**: let icons close to the notch step aside. See [Menu bar icons](#menu-bar-icons).
