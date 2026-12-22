@@ -41,10 +41,10 @@ extension SelfTest {
             return count
         }
 
-        /// The average brightness of one point, so at 1x, on a menu bar of this brightness.
-        func brightness(_ x: CGFloat, _ y: CGFloat, bar: Double) -> Double {
+        /// The average brightness of one point, so at 1x, or of a smaller spot, on a menu bar of this brightness.
+        func brightness(_ x: CGFloat, _ y: CGFloat, bar: Double, size: CGFloat = 1) -> Double {
             var sum = 0.0, count = 0.0
-            scan(CGRect(x: x - 0.5, y: y - 0.5, width: 1, height: 1)) { r, g, b, a in
+            scan(CGRect(x: x - size / 2, y: y - size / 2, width: size, height: size)) { r, g, b, a in
                 sum += 0.3 * r + 0.59 * g + 0.11 * b + (1 - a) * bar
                 count += 1
             }
