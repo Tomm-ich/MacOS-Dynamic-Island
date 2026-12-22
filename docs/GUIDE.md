@@ -36,7 +36,9 @@ Right-click the island and choose **Show Demo** to see it in action. Everything 
 
 **Without a notch**, as on a MacBook Neo, an older MacBook, an iMac or a Mac mini, you get a real, loose Dynamic Island: a black pill in the middle of the menu bar. It is always there, except when an app fills the whole screen. When you open it, that same pill grows into an island that floats just below the top of the screen.
 
-![The island on a Mac without a notch: a loose pill in the menu bar, and opened as a floating island](images/floating.png)
+![The island at the top of a Mac without a notch, as a loose pill](images/floating-closed.webp)
+
+![The same island, opened and floating](images/floating.webp)
 
 ## Moving around the island
 
@@ -53,13 +55,15 @@ Right-click the island and choose **Show Demo** to see it in action. Everything 
 
 Up to three activities show at once: one in the island and two in circles beside it. Click a circle to open that activity, or swipe over it to hide only that one.
 
-![One activity in the island and two in circles, beside the menu bar icons](images/activities.png)
+![One activity in the island and two in circles beside it](images/activities.webp)
 
 **Round buttons** appear when the pointer is on the open island. They take you to your other activities, the overview and the options. With a notch they are inside the island, to the right of the notch. Without a notch they float just below it. With three activities at once there is no button for the overview: swipe sideways to get there.
 
 Would you rather have it as on iPhone, where a click goes straight to the app and holding opens the island? Or open it just by pointing at it? Right-click and choose **Expand By**.
 
 ## Menu bar icons
+
+![Three activities beside the menu bar icons](images/menu-bar.webp)
 
 **Closed, the island stays beside your icons.** Eiland looks where they begin and fits in the room beside the notch. With little room you see only the essence of an activity on the left of the notch, and the circle of a third activity moves to the left side too.
 
@@ -73,7 +77,7 @@ Would you rather have it as on iPhone, where a click goes straight to the app an
 
 ## Music
 
-![Music in the open island](images/music.png)
+![Music in the open island](images/music.webp)
 
 Works with Spotify and Apple Music. Drag the time bar to jump, or click the artwork to go to the player. Paused music stays in the island for half a minute.
 
@@ -83,7 +87,7 @@ If you do not allow Eiland to control the player, you still see the title and ar
 
 ## Calls and recordings
 
-![A call beside the notch](images/call.png)
+![A call beside the notch](images/call.webp)
 
 During a call you see the icon of the app and how long the call has been going on. Click it, and then the round button, to go back to the app. This works for FaceTime, calls through your iPhone, WhatsApp, Discord, Zoom, Teams and Slack.
 
@@ -93,7 +97,7 @@ Eiland only sees which app uses the microphone and the speakers. It never listen
 
 ## Timer
 
-![A running timer](images/timer.png)
+![A running timer](images/timer.webp)
 
 Open the island and pick a time, or right-click and choose **New Timer** for more choices. While a timer runs, that menu can also add a minute. From Terminal, any duration works: `eiland timer 12`.
 
@@ -103,7 +107,7 @@ The alarm rings for a minute, or until you stop it. A running or paused timer su
 
 ## Downloads
 
-![A download in the open island](images/download.png)
+![A download in the open island](images/download.webp)
 
 A download shows its progress in the island. When it finishes, a short alert tells you. Click that alert to see the file in Finder. Several downloads at once show as one activity.
 
@@ -113,9 +117,9 @@ Chrome keeps the name of a file to itself until it has arrived, so there you see
 
 ## Alerts and the privacy dot
 
-![The alert for connected AirPods](images/airpods.png)
+![The alert for connected AirPods](images/airpods.webp)
 
-![The charging alert](images/charging.png)
+![The charging alert](images/charging.webp)
 
 | You see | When |
 |---|---|
@@ -139,7 +143,7 @@ Alerts wait while the island is open. When it closes, you see only what is still
 
 macOS has pop-ups of its own for some of what the island shows. Eiland asks once whether you want to do something about that. Later you find it in the menu, under **Only in the Island**.
 
-![The volume in the island](images/volume.png)
+![The volume in the island](images/volume.webp)
 
 | What | How to see it only in the island |
 |---|---|
@@ -171,7 +175,7 @@ If Eiland isn't in Applications, change the path in that line.
 
 ### Follow a command
 
-![A build in the open island](images/task.png)
+![A build in the open island](images/task.webp)
 
 ```bash
 eiland run make
@@ -225,7 +229,7 @@ Up to ten activities can run at once. Activities you start with `eiland start` e
 
 ## Deliveries, matches and flights
 
-![A match beside the notch](images/score.png)
+![A match beside the notch](images/score.webp)
 
 Put anything in the island that you want to keep an eye on:
 
@@ -236,13 +240,15 @@ eiland start match --title "Ajax – PSV" --icon soccerball --color red --value 
 
 The first counts down until 18:40. The second starts by itself at 20:45, also if you restart your Mac before that. If your Mac is asleep at that time, it starts when you wake it.
 
+![The pizza in the open island, with the time that is left](images/delivery.webp)
+
 When something important happens, let the island open for a moment:
 
 ```bash
 eiland update match --value 1-0 --text "Goal, 12th minute" --alert
 ```
 
-![The same match with a goal](images/score-alert.png)
+![The same match with a goal](images/score-alert.webp)
 
 Changed your mind? `eiland stop match` also calls off an activity that has yet to start. Or right-click the island and choose **Call Off a Planned Activity**.
 

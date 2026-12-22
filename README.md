@@ -1,21 +1,38 @@
-# Eiland
+<p align="center"><img src="docs/images/icon.webp" width="104" alt=""></p>
+<h1 align="center">Eiland</h1>
+<p align="center"><b>A Dynamic Island for your Mac.</b><br>Music, calls, timers, downloads and your own builds live in the notch.<br>No notch? Then you get a real island.</p>
+<p align="center"><a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest/download/Eiland.dmg"><b>Download for macOS</b></a> &nbsp;·&nbsp; <a href="docs/GUIDE.md">Read the guide</a></p>
 
-A Dynamic Island for your Mac.
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/film-still.webp"><img src="docs/film.webp" width="100%" alt="A film of 37 seconds. The notch of a MacBook grows into a music player, shows a timer and a download, announces AirPods, shows the volume and follows a build in Terminal. On a Mac without a notch, a loose island opens."></picture>
 
-Music, calls, timers, downloads, your own activities and system alerts live in the notch. The notch itself grows: a little wider when something is going on, and into one large shape when you open it. On a Mac without a notch, such as an iMac or a MacBook Neo, you get a real, loose Dynamic Island at the top of the screen.
+<p align="center"><sub>This is the app itself, filmed at its real speed with made-up content. The Mac, the pointer and Terminal are drawn.<br>Prefer a video you can pause? <a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/raw/main/docs/film.mp4">Download the film</a> (MP4, 4 MB, no sound).</sub></p>
 
-![Eiland closed beside the menu bar icons, and opened with music, a timer and a download](docs/preview.png)
+## At a glance
 
-*Drawn by the app itself during its self test, on a made-up background.*
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/glance-call-open.webp" width="100%" alt="The open island during a FaceTime call of 2 minutes and 15 seconds, with a round button"><br><b>Calls.</b> See how long you have been talking, and use the round button to go back to the call.</td>
+<td width="50%" valign="top"><img src="docs/images/glance-delivery.webp" width="100%" alt="The open island with a pizza that arrives in 12 minutes and 40 seconds"><br><b>Deliveries.</b> Count down to anything, from Terminal, a Shortcut or Siri.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/glance-timer.webp" width="100%" alt="The open island with 4 minutes and 26 seconds left, and buttons to pause and stop"><br><b>Timers.</b> Start one from the island and keep an eye on it.</td>
+<td width="50%" valign="top"><img src="docs/images/glance-download.webp" width="100%" alt="The open island with a download at 62 percent"><br><b>Downloads.</b> Follow the progress, and find the file in Finder when it is done.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/glance-score-alert.webp" width="100%" alt="An alert in the island: goal in the 12th minute, Ajax – PSV 1-0"><br><b>Your own news.</b> A score, a build, a backup: one command puts it in the notch.</td>
+<td width="50%" valign="top"><img src="docs/images/glance-charging.webp" width="100%" alt="An alert in the island: charging, battery at 80 percent"><br><b>Your Mac.</b> Charging, AirPods, silent mode and Wi-Fi, for a moment and then gone.</td>
+</tr>
+</table>
 
-- **Native.** Swift and SwiftUI, no dependencies. Close to no CPU use at rest.
-- **Not twice.** If you like, volume and brightness show in the island instead of in the pop-up of macOS. For music and AirPods, Eiland shows you which switch to turn.
-- **Private.** No account, no tracking. What you put in the island stays on your Mac.
-- **Out of the way.** Closed, the island stays beside your menu bar icons. Icons close to the notch step aside when it needs the space.
-- **Yours to fill.** `eiland run make` shows your build in the notch, and a Shortcut or Siri can put a delivery, a match or a timer there.
-- **Two languages.** Dutch on a Mac set to Dutch, English everywhere else.
+## Why Eiland
 
-*Eiland* is Dutch for *island*.
+- **It stays out of the way.** Closed, the island sits beside your menu bar icons. Icons close to the notch step aside when it needs the space.
+- **It is native.** Swift and SwiftUI, no dependencies, and close to no CPU use at rest.
+- **It is private.** No account, no tracking. What you put in the island stays on your Mac. The only thing Eiland downloads is album artwork.
+- **It shows things once.** If you like, volume and brightness appear in the island instead of in the pop-up of macOS. For music and AirPods, Eiland shows you [which switch to turn](docs/GUIDE.md#only-in-the-island).
+- **It speaks your language.** Dutch on a Mac set to Dutch, English everywhere else. *Eiland* is Dutch for *island*.
+
+![Three activities beside the menu bar icons](docs/images/menu-bar.webp)
 
 ## Install
 
@@ -25,7 +42,9 @@ Music, calls, timers, downloads, your own activities and system alerts live in t
 2. Open Eiland. macOS says that it could not verify the app. Click **Done**.
 3. Go to **System Settings** > **Privacy & Security**, scroll down and click **Open Anyway**.
 
-You do this once. macOS asks because Eiland is not notarized by Apple, which takes a paid developer account. GitHub builds every release from the source code you see here.
+You do this once for each version. macOS asks because Eiland is not notarized by Apple, which takes a paid developer account. GitHub builds every release from the source code you see here.
+
+Not yet tested on a Mac without a notch (only on a MacBook that has one) or on an Intel Mac (only with Rosetta).
 
 Eiland has no Dock icon. Right-click the island for all options.
 
@@ -61,6 +80,10 @@ git clone https://github.com/Tomm-ich/MacOS-Dynamic-Island.git && cd MacOS-Dynam
 | Swipe sideways with two fingers | Hide the activity under the pointer |
 | Right-click | See all options |
 
+On a Mac without a notch the island is a loose pill, and it opens into a floating one. You use it the same way:
+
+![The open island on a Mac without a notch](docs/images/floating.webp)
+
 **The [guide](docs/GUIDE.md) covers everything else**: calls, your menu bar icons, the terminal command, Shortcuts and Siri, settings and troubleshooting.
 
 Did you use the notepad of version 2? It is gone, but [your notes are still there](docs/GUIDE.md#coming-from-version-2).
@@ -86,3 +109,5 @@ The self test and the layout of the code are described in the [guide](docs/GUIDE
 ## License
 
 [MIT](LICENSE)
+
+Eiland is an independent project, not made or endorsed by Apple. Dynamic Island, Mac, MacBook, AirPods and FaceTime are trademarks of Apple Inc.
