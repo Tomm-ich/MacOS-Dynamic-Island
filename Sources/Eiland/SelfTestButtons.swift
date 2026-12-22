@@ -101,6 +101,34 @@ extension SelfTest {
         dot("an orange dot on an alert", Self.orange, x: place.x, y: place.y, size: 6)
     }
 
+    // MARK: The design
+
+    /// Every kind of page and the alert, with the numbers of the drawing.
+    func asDrawn() async {
+        await quiet()
+        func compare(_ name: String, _ hanging: CGSize, _ loose: CGSize) async {
+            await wait(0.7)
+            let size = floating ? loose : hanging
+            await shape("\(name) as drawn", design(width: size.width, height: size.height))
+        }
+        model.expand(.home)
+        await compare("overview", CGSize(width: 360, height: 136), CGSize(width: 360, height: 116))
+        playMusic()
+        model.expand(.activity(IslandModel.musicID))
+        await compare("player", CGSize(width: 372, height: 184), CGSize(width: 372, height: 190))
+        model.music.stop()
+        model.timer.start(272)
+        model.expand(.activity(IslandModel.timerID))
+        await compare("timer", CGSize(width: 344, height: 98), CGSize(width: 344, height: 76))
+        model.timer.cancel()
+        _ = command(.start, "one") { $0.title = "One"; $0.symbol = "star.fill" }
+        model.expand(.activity("task:one"))
+        await compare("activity", CGSize(width: 356, height: 98), CGSize(width: 356, height: 76))
+        model.collapse()
+        model.audio.onMute(true)
+        await compare("alert", CGSize(width: 330, height: 92), CGSize(width: 310, height: 68))
+    }
+
     // MARK: The round buttons
 
     /// How many of them show.

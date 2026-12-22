@@ -74,7 +74,7 @@ final class SelfTest {
             if part == nil || part == 9 { await besideTheMenus() }
             if part == nil || part == 10 { await pages() }
             if part == nil || part == 11 { await shapeOnTheWay() }
-            if part == nil || part == 12 { await dots(); await roundButtons(); await clicks() }
+            if part == nil || part == 12 { await asDrawn(); await dots(); await roundButtons(); await clicks() }
             print(failures == 0 ? "SELF TEST PASSED" : "SELF TEST: \(failures) FAILED")
             exit(failures == 0 ? 0 : 1)
         }
