@@ -1,7 +1,8 @@
-# Pushing a tag such as v2.0 tests the code, builds the app for every Mac and publishes both downloads.
+# Every change on main is tested and built for every Mac. Pushing a tag such as v2.0 also publishes both downloads.
 name: Release
 on:
   push:
+    branches: [main]
     tags: ["v*"]
 permissions:
   contents: write
@@ -12,11 +13,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check that the tag matches the version of the app
+        if: github.ref_type == 'tag'
         run: grep -Fqx "VERSION=${GITHUB_REF_NAME#v}" scripts/build-app.sh
-      - run: swift test
+      - name: Test
+        shell: bash
+        # Errors also appear on the page of the run, where you can read them without signing in.
+        run: swift test 2>&1 | tee test.log || { grep "error:" test.log | sort -u | head -9 | sed 's/^/::error::/'; exit 1; }
       - run: ./scripts/package.sh
         env:
           EILAND_IDENTITY: "-"
-      - run: gh release create "$GITHUB_REF_NAME" dist/Eiland.dmg dist/Eiland.zip --verify-tag --title "Eiland ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md
+      - name: Publish
+        if: github.ref_type == 'tag'
+        run: gh release create "$GITHUB_REF_NAME" dist/Eiland.dmg dist/Eiland.zip --verify-tag --title "Eiland ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md
         env:
           GH_TOKEN: ${{ github.token }}

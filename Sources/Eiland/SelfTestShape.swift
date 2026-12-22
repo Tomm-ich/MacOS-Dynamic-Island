@@ -440,7 +440,13 @@ extension SelfTest {
             // How far it is shows in how low it hangs. When that stays the same, look for the place where the circles fit.
             let grows = abs(low.to - low.from) > 8
             var guesses = [grows ? (bottom - low.from) / (low.to - low.from) : progress]
-            if circles, !grows { guesses += (1...55).flatMap { [progress + CGFloat($0) * 0.02, progress - CGFloat($0) * 0.02] }.filter { (-0.05...1.05).contains($0) } }
+            // Written out, because an older compiler gives up on this in one expression.
+            if circles, !grows {
+                for step in 1...55 {
+                    let away = CGFloat(step) * 0.02
+                    for guess in [progress + away, progress - away] where guess >= -0.05 && guess <= 1.05 { guesses.append(guess) }
+                }
+            }
             var found: String?
             for guess in guesses {
                 let problem = black.fault(notch: housing, discs: circles ? discs(guess, black).map(\.disc) : [], shadow: from.g.isPanel || to.g.isPanel || detour != nil, moving: true)

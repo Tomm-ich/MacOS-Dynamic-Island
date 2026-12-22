@@ -341,6 +341,6 @@ macOS treats an app by the SDK it was built with, and a local build can carry an
 vtool -set-build-version macos 14.4 26.5 -replace -output .build/marked .build/debug/Eiland && codesign --force --sign - .build/marked
 ```
 
-To make a release, raise `VERSION` and `BUILD` in `scripts/build-app.sh`, update `.github/release-notes.md`, and push a tag such as `v3.1`. GitHub tests the code, builds the app for Apple Silicon and Intel, and publishes it.
+To make a release, raise `VERSION` and `BUILD` in `scripts/build-app.sh`, update `.github/release-notes.md`, and push to `main`. GitHub tests the code and builds the app for Apple Silicon and Intel, often with an older compiler than yours. When that went well, push a tag such as `v3.1` to publish it.
 
 Texts in the app are written as `tr("English", "Nederlands")`, so both languages stay together.
