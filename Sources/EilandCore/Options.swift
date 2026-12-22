@@ -8,7 +8,7 @@ public struct OptionError: Error, Equatable {
 /// The options that the `eiland` command and an eiland:// link have in common, in both languages.
 extension Command {
     /// Say something by themselves, without a value.
-    public static let flags: Set<String> = ["done", "klaar", "failed", "mislukt", "alert", "melding"]
+    public static let flags: Set<String> = ["done", "klaar", "failed", "mislukt", "alert", "melding", "if-running", "als-open"]
 
     /// - Parameters:
     ///   - options: the names without dashes. A flag has no value.
@@ -30,6 +30,8 @@ extension Command {
             switch name {
             case "done", "klaar": outcome = .success
             case "failed", "mislukt": outcome = .failure
+            // Only the command itself can do something with that.
+            case "if-running", "als-open": break
             default: alert = true
             }
             return
@@ -63,9 +65,22 @@ extension Command {
         }
     }
 
+    /// What a later command changes about this one. Only what it names.
+    public mutating func take(_ news: Command) {
+        title = news.title ?? title
+        detail = news.detail ?? detail
+        symbol = news.symbol ?? symbol
+        color = news.color ?? color
+        progress = news.progress ?? progress
+        value = news.value ?? value
+        until = news.until ?? until
+        at = news.at ?? at
+        alert = news.alert ?? alert
+    }
+
     private static func moment(_ name: String, _ value: String?, after date: Date) throws -> Date {
         guard let value, let moment = parseMoment(value, after: date) else {
-            throw OptionError(tr("\(name) needs a time, for example 18:40 or \"2026-12-22 20:45\"", "\(name) heeft een tijd nodig, bijvoorbeeld 18:40 of \"2026-12-22 20:45\""))
+            throw OptionError(tr("\(name) needs a time, for example 18:40, 40m or \"2026-12-24 20:45\"", "\(name) heeft een tijd nodig, bijvoorbeeld 18:40, 40m of \"2026-12-24 20:45\""))
         }
         guard moment.timeIntervalSince(date) < 366 * 86_400 else { throw OptionError(tr("\(name) is more than a year away", "\(name) is meer dan een jaar weg")) }
         return moment
@@ -87,11 +102,7 @@ extension Command {
             let name = item.name.lowercased()
             switch (verb, name) {
             case (.timer, "duration"), (.timer, "duur"):
-                let word = item.value?.lowercased() ?? ""
-                guard let length = word == "stop" ? 0 : parseDuration(word) else {
-                    throw OptionError(tr("Invalid duration", "Ongeldige duur"))
-                }
-                seconds = length
+                guard setTimer(item.value ?? "") else { throw OptionError(tr("Invalid duration", "Ongeldige duur")) }
             case (.timer, _): throw OptionError(tr("unknown option \(name)", "onbekende optie \(name)"))
             case (_, "name"), (_, "naam"): id = item.value
             default: options.append((name, item.value))
@@ -103,33 +114,45 @@ extension Command {
     }
 }
 
-/// "18:40", "6:40 pm", "2026-12-22 20:45" or a date from Shortcuts, "2026-12-22T20:45:00+01:00". A time without
-/// a date is the first one to come.
+/// "18:40", "6:40 pm", "40m" from now, "2026-12-22 20:45" or a date from Shortcuts, "2026-12-22T20:45:00+01:00". A time
+/// without a date is the first one to come.
 public func parseMoment(_ text: String, after date: Date, calendar: Calendar = .current) -> Date? {
     let text = text.trimmingCharacters(in: .whitespaces)
-    if let exact = ISO8601DateFormatter().date(from: text) { return exact }
+    let exact = ISO8601DateFormatter()
+    if let date = exact.date(from: text) { return date }
+    exact.formatOptions.insert(.withFractionalSeconds)
+    if let date = exact.date(from: text) { return date }
+    // A bare number could be anything, so a length of time needs its unit.
+    if text.contains(where: \.isLetter), let length = parseDuration(text) { return date.addingTimeInterval(length) }
     let parts = text.replacingOccurrences(of: "T", with: " ").split(separator: " ", maxSplits: 1).map(String.init)
     guard let first = parts.first else { return nil }
     if first.contains("-") {
         let numbers = first.split(separator: "-", omittingEmptySubsequences: false).map { Int($0) }
         guard parts.count == 2, numbers.count == 3, let year = numbers[0], let month = numbers[1], let day = numbers[2],
               year > 2000, let time = clockTime(parts[1]) else { return nil }
-        let wanted = DateComponents(calendar: calendar, year: year, month: month, day: day, hour: time.hour, minute: time.minute)
+        // Written like this it is the year 2026 on every Mac, also on one that is set to another calendar.
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let calendar = gregorian
+        let wanted = DateComponents(calendar: calendar, year: year, month: month, day: day, hour: time.hour, minute: time.minute, second: time.second)
         // Not 30 February.
         return wanted.isValidDate(in: calendar) ? calendar.date(from: wanted) : nil
     }
     guard let time = clockTime(text) else { return nil }
-    return calendar.nextDate(after: date, matching: DateComponents(hour: time.hour, minute: time.minute, second: 0), matchingPolicy: .nextTime)
+    return calendar.nextDate(after: date, matching: DateComponents(hour: time.hour, minute: time.minute, second: time.second), matchingPolicy: .nextTime)
 }
 
-private func clockTime(_ text: String) -> (hour: Int, minute: Int)? {
+private func clockTime(_ text: String) -> (hour: Int, minute: Int, second: Int)? {
     var word = text.lowercased().filter { !$0.isWhitespace }, half: Int?
     if word.hasSuffix("am") || word.hasSuffix("pm") { half = word.hasSuffix("pm") ? 12 : 0; word.removeLast(2) }
     let parts = word.split(separator: ":", omittingEmptySubsequences: false)
-    guard parts.count == 2, (1...2).contains(parts[0].count), parts[1].count == 2,
-          let hour = Int(parts[0]), let minute = Int(parts[1]), (0..<60).contains(minute) else { return nil }
-    if let half { return (1...12).contains(hour) ? (hour % 12 + half, minute) : nil }
-    return (0..<24).contains(hour) ? (hour, minute) : nil
+    // "7 pm" is clear, "7" is not.
+    guard (half == nil ? 2...3 : 1...3).contains(parts.count), (1...2).contains(parts[0].count), parts.dropFirst().allSatisfy({ $0.count == 2 }),
+          let numbers = Optional(parts.compactMap { Int($0) }), numbers.count == parts.count,
+          numbers.dropFirst().allSatisfy({ (0..<60).contains($0) }) else { return nil }
+    let hour = numbers[0], minute = numbers.count > 1 ? numbers[1] : 0, second = numbers.count > 2 ? numbers[2] : 0
+    if let half { return (1...12).contains(hour) ? (hour % 12 + half, minute, second) : nil }
+    return (0..<24).contains(hour) ? (hour, minute, second) : nil
 }
 
 /// Time left until a moment that may be days away: "2d 3h", "3h 42m" or "42:10".

@@ -13,9 +13,9 @@ enum Feature: String, CaseIterable {
         case .downloads: "Downloads"
         case .power: tr("Battery and Charging", "Batterij en opladen")
         case .audio: tr("AirPods, AirPlay and Bluetooth", "AirPods, AirPlay en bluetooth")
-        case .sound: tr("Silent", "Geluid uit")
-        case .wifi: tr("Wi-Fi Off", "Wifi uit")
-        case .internet: tr("No Internet and Hotspot", "Geen internet en hotspot")
+        case .sound: tr("Sound On and Off", "Geluid aan en uit")
+        case .wifi: tr("Wi-Fi", "Wifi")
+        case .internet: tr("Internet and Hotspot", "Internet en hotspot")
         case .privacy: tr("Microphone and Camera", "Microfoon en camera")
         case .unlock: tr("Unlocking", "Ontgrendelen")
         case .tasks: tr("Your Own Activities", "Eigen activiteiten")
@@ -43,6 +43,12 @@ final class Preferences {
     var makesRoom: Bool { didSet { defaults.set(!makesRoom, forKey: "iconsStay") } }
     /// The island takes care of the keys for volume and brightness.
     var takesLevels: Bool { didSet { defaults.set(takesLevels, forKey: "levelKeys") } }
+    /// Nothing at all beside the notch while an app fills the screen.
+    var hidesInFullScreen: Bool { didSet { defaults.set(hidesInFullScreen, forKey: "hidesInFullScreen") } }
+    /// The screen that was chosen in the menu. nil: the one with the notch.
+    var screen: String? { didSet { defaults.set(screen, forKey: "screen") } }
+    /// The keys that open the island.
+    var shortcut: Shortcut? { didSet { defaults.set(shortcut?.rawValue, forKey: "shortcut") } }
     /// The keys are out right now. Still true at the start means that the last time was cut short.
     @ObservationIgnored var keysAreOut: Bool { didSet { if keysAreOut != oldValue { defaults.set(keysAreOut, forKey: "keysAreOut") } } }
     /// What the user was already asked about. Once is enough: after that it is in the menu.
@@ -54,6 +60,9 @@ final class Preferences {
         disabled = Set((defaults.stringArray(forKey: "disabledFeatures") ?? []).compactMap(Feature.init))
         makesRoom = !defaults.bool(forKey: "iconsStay")
         takesLevels = defaults.bool(forKey: "levelKeys")
+        hidesInFullScreen = defaults.bool(forKey: "hidesInFullScreen")
+        screen = defaults.string(forKey: "screen")
+        shortcut = defaults.string(forKey: "shortcut").flatMap(Shortcut.init)
         keysAreOut = defaults.bool(forKey: "keysAreOut")
         asked = Set((defaults.stringArray(forKey: "askedAbout") ?? []).compactMap(Duplicate.init))
         expandMode = defaults.string(forKey: "expandMode").flatMap(ExpandMode.init) ?? .click

@@ -12,9 +12,9 @@ public struct ActivityStack: Equatable {
 
     public init() {}
 
-    public var visible: [String] {
-        Array(ids.lazy.filter { !hidden.contains($0) && !aside.contains($0) }.prefix(Self.maxVisible))
-    }
+    /// Everything that is not out of sight on purpose, also when there is no room for it beside the notch.
+    public var reachable: [String] { ids.filter { !hidden.contains($0) && !aside.contains($0) } }
+    public var visible: [String] { Array(reachable.prefix(Self.maxVisible)) }
     public var primary: String? { visible.first }
     public var bubbles: [String] { Array(visible.dropFirst()) }
 

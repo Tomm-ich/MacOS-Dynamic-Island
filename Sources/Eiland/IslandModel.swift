@@ -40,25 +40,40 @@ final class IslandModel {
     let duplicates = DuplicateWatch()
     let levels = LevelKeyboard()
     let backlight = Backlight()
+    let awake = KeepAwake()
+    let shortcut = ShortcutKeys()
+    /// Opened with the keyboard, so there is no pointer to keep it open.
+    @ObservationIgnored private var byKeyboard = false { didSet { if byKeyboard != oldValue { shortcut.takeOver(byKeyboard) } } }
+    @ObservationIgnored private var keysTask: Task<Void, Never>?
     @ObservationIgnored private var offers: [Duplicate: Task<Void, Never>] = [:]
     @ObservationIgnored private var keyboardTask: Task<Void, Never>?
     /// What starts by itself later on.
     @ObservationIgnored private(set) var schedule: Schedule
+    /// What runs now, for after a restart.
+    @ObservationIgnored private var running: RunningActivities
     @ObservationIgnored private var planTimer: Timer?
     @ObservationIgnored private var clockObservers: [NSObjectProtocol] = []
     @ObservationIgnored private var calls = CallTracker()
     @ObservationIgnored private var sound: [CallTracker.User] = []
     @ObservationIgnored private var callTask: Task<Void, Never>?
 
-    init(folder: URL = SocketPath.folder) { schedule = Schedule(folder: folder) }
+    init(folder: URL = SocketPath.folder) {
+        schedule = Schedule(folder: folder)
+        running = RunningActivities(folder: folder)
+    }
+
+    /// Nobody at the keyboard or the mouse, and no film either: that keeps the screen awake. Replaceable, for a test.
+    @ObservationIgnored var isAway: () -> Bool = { Presence.isAway }
 
     @ObservationIgnored var mouseIsDown: () -> Bool = { false }
     /// Behind the lock screen nobody sees an alert, so they wait.
     @ObservationIgnored private var locked = false
     private let alarm = NSSound(named: "Glass")
+    /// What macOS plays after a key for the volume, for whoever wants to hear that.
+    private let pop = NSSound(contentsOfFile: "/System/Library/LoginPlugins/BezelServices.loginPlugin/Contents/Resources/volume.aiff", byReference: true)
 
     /// True while the context menu is open, so the island does not close underneath it.
-    @ObservationIgnored var menuOpen = false
+    @ObservationIgnored var menuOpen = false { didSet { if menuOpen { byKeyboard = false } } }
     /// Where the strip and its circles were when the island opened. The pointer may still be there, beside the open island.
     @ObservationIgnored var openedFrom: ClosedRange<CGFloat>?
     /// The outline of the page before this one. The pointer that chose this page may stand outside a smaller one.
@@ -92,6 +107,17 @@ final class IslandModel {
         if let alert { return .alert(alert.id) }
         if let primary = stack.primary, !retreated { return .compact(primary) }
         return .idle
+    }
+
+    /// Without a notch the bare pill stands where an app may have its menus. While those are in use it is not there at all.
+    var isGone: Bool { retreated && metrics.floating && presentation == .idle }
+
+    /// Something that must be seen now, also over a film in full screen.
+    var isUrgent: Bool {
+        switch alert?.kind {
+        case .timerDone, .lowBattery, .level: page == nil
+        default: false
+        }
     }
 
     var bubbles: [String] {
@@ -159,7 +185,7 @@ final class IslandModel {
 
     /// Music that is hidden, but was opened anyway, belongs to them as long as it is open.
     var pages: [Page] {
-        let all = stack.visible.map(Page.activity) + [.home]
+        let all = stack.reachable.map(Page.activity) + [.home]
         return page.map { all.contains($0) ? all : [$0] + all } ?? all
     }
 
@@ -281,10 +307,14 @@ final class IslandModel {
     func wire() {
         music.onChange = { [weak self] in self?.musicChanged() }
         timer.onChange = { [weak self] in self?.timerChanged() }
-        timer.onFinish = { [weak self] total in self?.timerFinished(total) }
+        timer.onFinish = { [weak self] in self?.timerFinished($0, ended: $1) }
         power.onPlugChange = { [weak self] in self?.show(.power($0), feature: .power) }
         power.onChargingChange = { [weak self] in self?.chargingChanged($0) }
-        power.onLow = { [weak self] in self?.show(.lowBattery($0), feature: .power) }
+        power.onLow = { [weak self] in
+            // Whoever forgot about it would come back to an empty Mac.
+            self?.awake.stop()
+            self?.show(.lowBattery($0), feature: .power)
+        }
         downloads.onChange = { [weak self] in self?.downloadsChanged($0) }
         downloads.onFinish = { [weak self] name, file in self?.downloaded(name, file) }
         audio.onConnected = { [weak self] name, symbol, airPlay in self?.connected(name, symbol, airPlay: airPlay) }
@@ -292,6 +322,7 @@ final class IslandModel {
         accessories.onConnected = { [weak self] name, symbol in self?.connected(name, symbol, airPlay: false) }
         network.onNews = { [weak self] in self?.networkChanged($0) }
         privacy.onSound = { [weak self] in self?.heard($0) }
+        privacy.isNeeded = { [weak self] in self.map { $0.preferences.isOn(.calls) || $0.preferences.isOn(.privacy) } ?? false }
         playerInFront.onChange = { [weak self] in self?.playerMoved() }
         duplicates.levelsAreOurs = { [weak self] in self?.preferences.takesLevels == true }
         levels.onKey = { [weak self] in self?.changeLevel($0, fine: $1, shift: $2) }
@@ -300,6 +331,7 @@ final class IslandModel {
             URL(string: "x-apple.systempreferences:" + page).map { self?.duplicates.openSettings($0) }
         }
         audio.onVolume = { [weak self] in self?.offer(.levels, after: 2) }
+        shortcut.onKey = { [weak self] in self?.key($0) }
         levels.onTurn = { [weak self] in self?.preferences.keysAreOut = $0 }
         // Perhaps the first keyboard there is, so then it can begin after all.
         accessories.onAnything = { [weak self] in self?.keyboardsChanged() }
@@ -318,10 +350,11 @@ final class IslandModel {
         network.start()
         accessories.start()
         // Opened behind the lock screen, or for someone who is not at the keyboard right now.
-        locked = Self.isAway
+        locked = Self.isLocked
         // Left behind when both the app and its helper were cut short.
         if preferences.keysAreOut { _ = levels.turn([]); preferences.keysAreOut = false }
         takeLevels()
+        shortcut.listen(for: preferences.shortcut)
         // What should have started while the Mac was asleep or off, or before the clock was changed.
         clockObservers = [
             NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -335,6 +368,7 @@ final class IslandModel {
                 MainActor.assumeIsolated { self?.takeLevels() }
             },
         ]
+        restoreActivities()
         startPlanned()
         if preferences.consumeFirstLaunch() { show(.welcome) }
     }
@@ -408,16 +442,18 @@ final class IslandModel {
 
     private func timerChanged() {
         if timer.isActive {
-            dismissAlerts { $0.isTimer }
+            dismissAlerts { $0.isAboutTimer }
             stack.add(Self.timerID)
         } else {
             remove(Self.timerID)
         }
     }
 
-    private func timerFinished(_ total: TimeInterval) {
+    private func timerFinished(_ total: TimeInterval, ended: Date) {
+        // The Mac slept through it. An alarm in the middle of something else, hours later, helps nobody.
+        guard -ended.timeIntervalSinceNow < 120 else { show(.timerMissed(total, ended: ended, timer.kind)); return }
         page = nil
-        show(.timerDone(total))
+        show(.timerDone(total, timer.kind))
         ringTask?.cancel()
         ringTask = Task { [weak self] in
             // For a minute, or until someone stops it. The sound itself lasts 1.65 seconds.
@@ -503,6 +539,8 @@ final class IslandModel {
             showLevel(Level(symbol: "sun.max.fill", value: backlight.change(to: next) ? next : now, isBrightness: true))
         } else {
             showLevel(audio.press(key, fine: fine))
+            // As macOS does it: with Shift the other way around from what is chosen in the settings for sound.
+            if key != .mute, !muted, !fine, UserDefaults.standard.bool(forKey: "com.apple.sound.beep.feedback") != shift { pop?.stop(); pop?.play() }
         }
     }
 
@@ -547,6 +585,7 @@ final class IslandModel {
     }
 
     func remove(_ id: String) {
+        if id.hasPrefix("task:") { running.remove(String(id.dropFirst(5))) }
         stack.remove(id)
         tasks[id] = nil
         if page == .activity(id) { page = nil }
@@ -560,14 +599,14 @@ final class IslandModel {
         levels.stop()
     }
 
-    private static var isAway: Bool {
+    private static var isLocked: Bool {
         guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return false }
         return session["CGSSessionScreenIsLocked"] as? Bool == true || session[kCGSessionOnConsoleKey as String] as? Bool == false
     }
 
     /// Another user was at work. When the screen was locked too, unlocking it does the rest.
     func sessionReturned() {
-        guard !Self.isAway else { return }
+        guard !Self.isLocked else { return }
         locked = false
         takeLevels()
         runAlerts()
@@ -585,7 +624,8 @@ final class IslandModel {
         switch feature {
         case .music: if preferences.isOn(.music) { music.start() } else { music.stop() }
         case .tasks where !preferences.isOn(.tasks): ownTasks.forEach(remove)
-        case .calls: heard(sound)
+        case .calls: privacy.look(); heard(sound)
+        case .privacy: privacy.look()
         case .downloads: if preferences.isOn(.downloads) { downloads.start() } else { downloads.stop() }
         default: break
         }
@@ -600,9 +640,11 @@ final class IslandModel {
             guard let seconds = command.seconds, seconds >= 1, seconds <= 24 * 3600 else {
                 return Reply(ok: false, error: tr("Invalid duration", "Ongeldige duur"))
             }
-            timer.start(seconds)
+            timer.start(seconds, command.value == Command.focus ? .focus(round: 1) : .plain)
         case .demo:
             demo()
+        case .status:
+            return Reply(ok: true, text: status())
         case .start:
             guard preferences.isOn(.tasks) else {
                 return Reply(ok: false, error: tr("Terminal commands are turned off in Eiland's menu", "Opdrachten uit Terminal staan uit in het menu van Eiland"))
@@ -622,21 +664,35 @@ final class IslandModel {
             guard tasks[id] != nil || ownTasks.count < Self.maxTasks else {
                 return Reply(ok: false, error: tr("There are already \(Self.maxTasks) activities", "Er lopen al \(Self.maxTasks) activiteiten"))
             }
-            begin(id, command, started: Date())
+            begin(id, command, started: command.since.map(Date.init(timeIntervalSince1970:)) ?? Date())
             return Reply(ok: true, error: Self.remark(command))
         case .update:
             guard let id = taskID(command), var task = tasks[id] else {
-                return Reply(ok: false, error: tr("This activity is not running", "Deze activiteit loopt niet"))
+                switch schedule.change(command) {
+                case .done: planNext(); return Reply(ok: true, error: Self.remark(command))
+                case .unknown: return Reply(ok: false, error: tr("This activity is not running", "Deze activiteit loopt niet"))
+                case .endsTooEarly: return Reply(ok: false, error: tr("This activity would end before it begins", "Deze activiteit zou eindigen voordat hij begint"))
+                case .notSaved: return Reply(ok: false, error: tr("Could not save this activity", "Kon deze activiteit niet opslaan"))
+                }
             }
+            guard command.at == nil else { return Reply(ok: false, error: tr("This activity has already begun, so it cannot start later", "Deze activiteit loopt al, dus kan niet later beginnen")) }
             if let title = command.title { task.title = title }
             if let detail = command.detail { task.detail = detail.isEmpty ? nil : detail }
             if let symbol = command.symbol { task.symbol = Self.symbol(symbol) }
             if let color = Self.color(command.color) { task.color = color }
             if let progress = command.progress { task.progress = progress < 0 ? nil : progress }
             if let value = command.value { task.value = value.isEmpty ? nil : value }
-            if let until = command.until { task.until = until > 0 ? Date(timeIntervalSince1970: until) : nil }
+            if let until = command.until {
+                task.until = until > 0 ? Date(timeIntervalSince1970: until) : nil
+                // It takes longer after all.
+                if task.saysNow, command.value == nil { task.value = nil }
+            }
+            if command.until != nil || command.value != nil { task.saysNow = false }
             if !task.attached, command.until != nil { task.expires = Self.expiry(task) }
             tasks[id] = task
+            // News about it may still wait for someone to come back. It must not be about how things were.
+            if let index = alerts.firstIndex(where: { if case .taskNews(let old) = $0.kind { old.id == id } else { false } }) { alerts[index].kind = .taskNews(task) }
+            if !task.attached { running.change(command) }
             watchDeadlines()
             if command.alert == true { show(.taskNews(task)) }
             return Reply(ok: true, error: Self.remark(command))
@@ -666,12 +722,49 @@ final class IslandModel {
                             progress: command.progress.flatMap { $0 < 0 ? nil : $0 }, value: command.value.flatMap { $0.isEmpty ? nil : $0 },
                             until: command.until.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil }, started: started,
                             source: command.source, attached: command.attached ?? false)
-        if !task.attached { task.expires = Self.expiry(task) }
+        if !task.attached {
+            task.expires = Self.expiry(task)
+            var kept = command
+            (kept.since, kept.at) = (started.timeIntervalSince1970, nil)
+            running.add(kept)
+        }
         tasks[id] = task
         stack.add(id)
         watchDeadlines()
         if command.alert == true { show(.taskNews(task)) }
     }
+
+    /// Goes on where it was before Eiland or the Mac started again. Without the alert, because that is not new any more.
+    private func restoreActivities() {
+        for var command in running.restore() where preferences.isOn(.tasks) {
+            guard let id = taskID(command), let since = command.since else { continue }
+            command.alert = nil
+            begin(id, command, started: Date(timeIntervalSince1970: since))
+        }
+        // Some of them ended in the meantime.
+        passDeadlines(Date())
+    }
+
+    /// For the `eiland status` command.
+    private func status() -> String {
+        var lines: [String] = []
+        if timer.isActive { lines.append("timer: " + timer.text(at: Date()) + (timer.isPaused ? tr(" (paused)", " (gepauzeerd)") : "")) }
+        for id in stack.ids {
+            guard let task = tasks[id] else { continue }
+            let words = [task.title, task.detail, task.value, task.until.map { countdownText($0.timeIntervalSinceNow) },
+                         task.progress.map { "\(Int(($0 * 100).rounded()))%" }].compactMap { $0 }.filter { !$0.isEmpty }
+            lines.append((id.hasPrefix("task:") ? String(id.dropFirst(5)) : id) + ": " + words.joined(separator: ", "))
+        }
+        for command in schedule.commands {
+            guard let id = command.id, let at = command.at else { continue }
+            let when = Date(timeIntervalSince1970: at).formatted(.dateTime.weekday().day().month().hour().minute())
+            lines.append("\(id): " + tr("starts \(when)", "begint \(when)"))
+        }
+        return lines.isEmpty ? tr("Nothing in the island right now", "Er staat nu niets in het eiland") : lines.joined(separator: "\n")
+    }
+
+    /// Something is wrong with a link. Whoever made that shortcut has no other way to find out.
+    func linkFailed(_ why: String) { show(.linkFailed(why)) }
 
     /// Like ActivityKit, an activity lasts eight hours at most. One with an end of its own stays a little longer
     /// than that end, because the pizza may be late.
@@ -724,7 +817,7 @@ final class IslandModel {
             if task.counts, now.timeIntervalSince(task.started) >= 3600 { task.isLong = true }
             if let until = task.until, until <= now {
                 task.until = nil
-                task.value = task.value ?? tr("now", "nu")
+                if task.value == nil { (task.value, task.saysNow) = (tr("now", "nu"), true) }
                 // Not when the Mac slept through it.
                 if now.timeIntervalSince(until) < 60 { show(.taskNews(task)) }
             }
@@ -809,7 +902,74 @@ final class IslandModel {
         }
     }
 
+    // MARK: Keyboard
+
+    /// False when another app has these keys already.
+    @discardableResult
+    func setShortcut(_ new: Shortcut?) -> Bool {
+        let done = shortcut.listen(for: new)
+        preferences.shortcut = done ? new : nil
+        if !done { shortcut.listen(for: nil) }
+        return done
+    }
+
+    private func key(_ key: ShortcutKeys.Key) {
+        guard !locked else { return }
+        switch key {
+        case .open:
+            // A ringing timer comes first: these keys stop it.
+            if let ringing { return dismiss(ringing.id) }
+            if page == nil { expandPrimary() } else { step(1) }
+        case .left: step(-1)
+        case .right: step(1)
+        case .press: pressPage()
+        case .close: return collapse()
+        }
+        guard let page else { return }
+        byKeyboard = true
+        AccessibilityNotification.Announcement(pageName(page)).post()
+        // Not the task that closes the island: a pointer on the island stops that one, but these keys must always go back.
+        keysTask?.cancel()
+        keysTask = Task { [weak self] in
+            for _ in 0..<60 {
+                try? await Task.sleep(for: .seconds(0.1))
+                guard !Task.isCancelled, let self else { return }
+                if self.shortcut.isTypingElsewhere { break }
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.byKeyboard = false
+            // Not underneath an open menu, or something that is being dragged.
+            while !Task.isCancelled, self.menuOpen || self.mouseIsDown() { try? await Task.sleep(for: .seconds(0.3)) }
+            guard !Task.isCancelled else { return }
+            // The pointer may have taken over in the meantime.
+            if !self.hovering { self.collapse() }
+        }
+    }
+
+    /// To the next page, and after the last one back to the first.
+    private func step(_ by: Int) {
+        guard let page, let index = pages.firstIndex(of: page), pages.count > 1 else { return }
+        expand(pages[(index + by + pages.count) % pages.count])
+    }
+
+    /// What the most important button on this page does.
+    private func pressPage() {
+        switch page {
+        case .activity(Self.musicID): music.playPause()
+        case .activity(Self.timerID): timer.togglePause()
+        case .activity(let id): openFromPage(id)
+        default: break
+        }
+    }
+
+    private func pageName(_ page: Page) -> String {
+        guard case .activity(let id) = page else { return tr("Overview", "Overzicht") }
+        if id == Self.musicID, let track = music.track { return [track.title, track.artist].joined(separator: ", ") }
+        return name(of: id)
+    }
+
     private func pageChanged() {
+        if page == nil { byKeyboard = false; keysTask?.cancel() }
         // An open island covers the alerts, so their time stands still.
         if page == nil { leftBehind = nil; runAlerts() } else { alertTask?.cancel() }
     }
@@ -824,7 +984,11 @@ final class IslandModel {
         // Plugging in and out quickly: only the latest state counts.
         alerts.removeAll { new.replaces($0) }
         if new.isTimer { alerts.insert(new, at: 0) } else { alerts.append(new) }
-        if alerts.count > 4 { alerts.remove(at: 1) }
+        if alerts.count > 4 {
+            // While nobody is there, they pile up. What can wait goes last, and the one that shows stays.
+            let rest = alerts.indices.dropFirst()
+            alerts.remove(at: rest.first { alerts[$0].isStale } ?? rest.first { !alerts[$0].waitsForYou } ?? 1)
+        }
         if alert?.id != first { runAlerts() }
         return new.id
     }
@@ -833,11 +997,23 @@ final class IslandModel {
         alertTask?.cancel()
         guard page == nil, !locked else { return }
         alerts.removeAll(where: \.isStale)
-        guard let alert else { return }
+        guard var alert else { return }
+        // It rang behind the lock screen.
+        if case .timerDone(let total, let kind) = alert.kind, Date().timeIntervalSince(alert.created) > alert.seconds {
+            alert.kind = .timerMissed(total, ended: alert.created, kind)
+            alerts[0] = alert
+        }
         if case .duplicate(let duplicate) = alert.kind { preferences.setAsked(duplicate) }
         announce(alert)
         alertTask = Task { [weak self] in
+            // Nobody there to see it. Then its time only starts when someone is back.
+            while alert.waitsForYou, !Task.isCancelled, self?.isAway() == true { try? await Task.sleep(for: .seconds(1)) }
             try? await Task.sleep(for: .seconds(alert.seconds))
+            if case .timerDone(let total, let kind) = alert.kind, !Task.isCancelled, let self, self.isAway(), let index = self.alerts.firstIndex(where: { $0.id == alert.id }) {
+                // It rang in an empty room. Say so to whoever comes back.
+                self.alerts[index].kind = .timerMissed(total, ended: alert.created, kind)
+                return self.runAlerts()
+            }
             // Keep it while the pointer rests on it.
             while !Task.isCancelled, self?.hovering == true, self?.page == nil {
                 try? await Task.sleep(for: .seconds(0.7))
@@ -1051,7 +1227,7 @@ final class IslandModel {
     func name(of id: String) -> String {
         switch id {
         case Self.musicID: tr("Music", "Muziek")
-        case Self.timerID: "Timer"
+        case Self.timerID: timer.kind.name
         default: tasks[id]?.title ?? tr("Activity", "Activiteit")
         }
     }
@@ -1066,7 +1242,9 @@ final class IslandModel {
         case .status(let status): status.title
         case .connected(let name, _, _, _): tr("\(name) connected", "\(name) verbonden")
         case .unlocked: ""
-        case .timerDone: tr("Timer is done", "Timer is klaar")
+        case .timerDone(_, let kind) where kind != .plain, .timerMissed(_, _, let kind) where kind != .plain: kind.news
+        case .timerDone, .timerMissed: tr("Timer is done", "Timer is klaar")
+        case .linkFailed(let why): tr("This link does not work", "Deze link werkt niet") + ". " + why
         case .downloaded(let name?, _): tr("\(name) downloaded", "\(name) gedownload")
         case .downloaded: tr("Your download is done", "Je download is klaar")
         case .duplicate(let duplicate): duplicate.question
@@ -1089,6 +1267,9 @@ final class IslandModel {
 extension IslandModel {
     /// For the self test, which does not have the patience for a long call.
     func pretendWelcome() { show(.welcome) }
+    func restoreForTest() { restoreActivities() }
+    func passDeadlines(asIf now: Date) { passDeadlines(now) }
+    func keepForTest(_ command: Command) { running.add(command) }
     func pretend(_ id: String, lasts seconds: Double) { tasks[id]?.started = Date(timeIntervalSinceNow: -seconds) }
 }
 #endif

@@ -53,6 +53,11 @@ final class CommandServer: @unchecked Sendable {
         listener?.cancel()
         listener = nil
         unlink(SocketPath.socket)
+        // Not at once: right now one of them may be waiting for the main thread, which is this one.
+        queue.async { [self] in
+            clients.values.forEach { $0.source.cancel() }
+            clients = [:]
+        }
     }
 
     private static var lastError: POSIXError { POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }

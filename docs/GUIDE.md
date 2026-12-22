@@ -7,6 +7,7 @@
 - [Music](#music)
 - [Calls and recordings](#calls-and-recordings)
 - [Timer](#timer)
+- [Keep awake](#keep-awake)
 - [Downloads](#downloads)
 - [Alerts and the privacy dot](#alerts-and-the-privacy-dot)
 - [Only in the island](#only-in-the-island)
@@ -34,7 +35,7 @@ Right-click the island and choose **Show Demo** to see it in action. Everything 
 
 **With a notch**, the notch itself is the island. At rest it is exactly as large as the notch, so there is nothing to see. That is on purpose. When something is going on, it gets wider on both sides. When you open it, it grows into one large shape that hangs from the top of the screen.
 
-**Without a notch**, as on a MacBook Neo, an older MacBook, an iMac or a Mac mini, you get a real, loose Dynamic Island: a black pill in the middle of the menu bar. It is always there, except when an app fills the whole screen. When you open it, that same pill grows into an island that floats just below the top of the screen.
+**Without a notch**, as on a MacBook Neo, an older MacBook, an iMac or a Mac mini, you get a real, loose Dynamic Island: a black pill in the middle of the menu bar. It is always there, except when an app fills the whole screen. Even then it comes back for a timer that rings or a low battery. When you go to a menu right beside it, it makes way. When you open it, that same pill grows into an island that floats just below the top of the screen.
 
 ![The island at the top of a Mac without a notch, as a loose pill](images/floating-closed.webp)
 
@@ -53,13 +54,23 @@ Right-click the island and choose **Show Demo** to see it in action. Everything 
 | Move the pointer away | Closes the island |
 | Right-click | Opens the menu. With a mouse you hide an activity there |
 
-Up to three activities show at once: one in the island and two in circles beside it. Click a circle to open that activity, or swipe over it to hide only that one.
+Up to three activities show at once: one in the island and two in circles beside it. Click a circle to open that activity, or swipe over it to hide only that one. Are there more? They wait their turn, and you reach them from the open island.
 
 ![One activity in the island and two in circles beside it](images/activities.webp)
 
-**Round buttons** appear when the pointer is on the open island. They take you to your other activities, the overview and the options. With a notch they are inside the island, to the right of the notch. Without a notch they float just below it. With three activities at once there is no button for the overview: swipe sideways to get there.
+**Round buttons** appear when the pointer is on the open island. They take you to your other activities, the overview and the options. With a notch they are inside the island, to the right of the notch. Without a notch they float just below it. With three activities or more there are more pages than buttons. The buttons then show the next two, so keep clicking and you come past all of them.
 
 Would you rather have it as on iPhone, where a click goes straight to the app and holding opens the island? Or open it just by pointing at it? Right-click and choose **Expand By**.
+
+**With the keyboard.** Right-click, choose **Open With the Keyboard** and pick a shortcut, such as ⌃⌥E. The first press opens the island, and every next press goes to the next page. While it is open:
+
+| Press | To get this |
+|---|---|
+| ← or → | Another page |
+| Space | Plays or pauses the music, pauses the timer, or goes to the app behind the activity |
+| Escape | Closes the island |
+
+As soon as you type something else, the island closes and these keys belong to your app again. The same shortcut also stops a timer that rings.
 
 ## Menu bar icons
 
@@ -99,11 +110,23 @@ Eiland only sees which app uses the microphone and the speakers. It never listen
 
 ![A running timer](images/timer.webp)
 
-Open the island and pick a time, or right-click and choose **New Timer** for more choices. While a timer runs, that menu can also add a minute. From Terminal, any duration works: `eiland timer 12`.
+Open the island and pick a time, or right-click and choose **New Timer** for more choices. **Other…** takes any time, such as `40`, `1:30:00` or `1h15`. From Terminal it is `eiland timer 12`.
+
+While a timer runs, the same numbers in the overview add time to it. So you never lose a timer by clicking the wrong one. In the menu you can also pause or stop it.
+
+**Focus, with breaks.** Choose **New Timer** > **Focus, With Breaks**, or type `eiland timer focus`. You work for 25 minutes. Then the island offers a break of 5 minutes, and after that the next round. After four rounds the break is 15 minutes. Nothing starts by itself: you press ▶ when you are ready. Did you miss it? For an hour, the next step is also at the top of **New Timer**.
 
 In a small circle you see the minutes that are left, and in the last minute the seconds.
 
-The alarm rings for a minute, or until you stop it. A running or paused timer survives a restart of the app.
+The alarm rings for a minute, or until you stop it. A running or paused timer survives a restart of the app, and keeps its length when the clock of your Mac changes.
+
+Your Mac cannot ring while it sleeps. If it wakes more than two minutes too late, Eiland does not ring any more. It only tells you when the timer ended.
+
+## Keep awake
+
+Right-click the island and choose **Keep Awake**, for example for a long download or a recipe on your screen. Your Mac and its screen then stay on for the time you choose. The overview shows until when. Click that line to turn it off.
+
+It ends by itself when the time is up, when the battery reaches 20 or 10 percent, and when Eiland quits. A MacBook still goes to sleep when you close it.
 
 ## Downloads
 
@@ -130,6 +153,7 @@ Chrome keeps the name of a file to itself until it has arrived, so there you see
 | **Wi-Fi Off** | You turn off Wi-Fi |
 | **No Internet**, **Back Online** | The connection is gone for more than three seconds, and when it returns. Not right after waking |
 | **Personal Hotspot** | Your Mac goes online through a phone |
+| **This Link Does Not Work** | An `eiland://` link has a mistake in it. The alert says which |
 | A download, a timer, your own activity | It is done |
 | An open lock | You unlock your Mac |
 
@@ -137,7 +161,11 @@ You can switch each kind off in the menu, under **Live Activities**.
 
 **An orange dot** means an app is using the microphone. Open the overview to see which one. **A green dot** in the pill means the camera is on. With a notch you do not get that one, because your Mac has its own green light beside the camera.
 
-Alerts wait while the island is open. When it closes, you see only what is still news: a finished download is kept for two minutes, a charger or headphones for a few seconds.
+Alerts wait while the island is open. When it closes, you see only what is still news: a finished download stays, a charger or headphones only count for a few seconds.
+
+**Away from your Mac?** What matters waits for you: a finished download, timer or command, news about your own activities, and a low battery. It stays in the island until you touch the keyboard or the mouse. A film or a call keeps the screen on, so then Eiland assumes that you are there.
+
+The overview shows the battery of your Mac, and that of your headphones while you use them.
 
 ## Only in the island
 
@@ -160,7 +188,8 @@ These stay, because macOS has no switch for them that an app or you can use: the
 - When Eiland quits or crashes, a small helper gives the keys back at once. Should a key ever stay silent, restart your Mac or run `/Applications/Eiland.app/Contents/Helpers/eiland give-back-keys`.
 - If you swipe on your AirPods to change the volume, macOS may still show its own pop-up.
 - If your keyboard has real F16 to F20 keys, those also change the volume and brightness while this is on.
-- Without a notch, the island is not there while an app fills the whole screen. The volume and the brightness do change, but you do not see a bar.
+- While an app fills the whole screen, a Mac without a notch shows the island only for a moment, with the bar.
+- Does macOS play a sound when you change the volume? Then Eiland does too. Hold **Shift** for the opposite.
 - If a display does not let your Mac change its volume, the island says so.
 
 ## Terminal
@@ -182,7 +211,13 @@ eiland run make
 eiland run --title "Building firmware" --icon hammer.fill -- pio run
 ```
 
-You see how long it runs, and whether it worked. `eiland run` passes on the exit code of your command, so you can use it in scripts. It also works when the app is not running.
+You see how long it runs, and whether it worked. `eiland run` passes on the exit code of your command, so you can use it in scripts. It also works when the app is not running. If you open or restart Eiland in the meantime, the command shows up again, with the right time.
+
+Your command can tell how far it is. It does not need a name for that:
+
+```bash
+eiland run --title "Backup" -- sh -c 'sleep 2; eiland update --progress 50; sleep 2'
+```
 
 Without `--title`, the island shows only the program and its first word, such as `git push`. That keeps passwords and tokens off your screen.
 
@@ -208,8 +243,11 @@ Replace `sleep 1` with your own work.
 | `eiland update <name> [options]` | Changes it |
 | `eiland stop <name>` | Ends it. Add `--done` or `--failed` to show the result |
 | `eiland timer <duration>` | Starts a timer: `25` (minutes), `90s`, `5:00`, `1h15` |
+| `eiland timer focus` | 25 minutes of focus, and then a break |
 | `eiland timer stop` | Stops the timer |
+| `eiland status` | Lists what is in the island, and what is planned |
 | `eiland demo` | Shows a demo |
+| `eiland version` | Tells which version you have |
 
 | Option | Value |
 |---|---|
@@ -219,13 +257,16 @@ Replace `sleep 1` with your own work.
 | `--icon` | A name from Apple's free app [SF Symbols](https://developer.apple.com/sf-symbols/) |
 | `--color` | green, orange, red, yellow, purple, pink, white or cyan |
 | `--value` | A short text beside the notch, at most 12 characters |
-| `--until` | A time to count down to: `18:40` or `"2026-12-22 18:40"` |
-| `--at` | When to start: `20:45` or `"2026-12-22 20:45"` |
+| `--until` | A time to count down to: `18:40`, `40m` or `"2026-12-24 18:40"` |
+| `--at` | When to start: `20:45`, `2h` or `"2026-12-24 20:45"` |
 | `--alert` | Opens the island for five seconds |
+| `--if-running` | No error when Eiland is not open, or when the activity is not there |
 
 An empty text (`""`) takes `--text`, `--value` or `--until` away again.
 
-Up to ten activities can run at once. Activities you start with `eiland start` end after eight hours, or a quarter of an hour after their countdown. You can also end one yourself with the button on its page.
+Up to ten activities can run at once. Activities you start with `eiland start` end after eight hours, or a quarter of an hour after their countdown. You can also end one yourself with the button on its page. They survive a restart of Eiland and of your Mac.
+
+`eiland` ends with 0 when it worked, with 1 when Eiland is not open or could not do it, and with 2 when the command has a mistake in it.
 
 ## Deliveries, matches and flights
 
@@ -250,6 +291,8 @@ eiland update match --value 1-0 --text "Goal, 12th minute" --alert
 
 ![The same match with a goal](images/score-alert.webp)
 
+Did the match move? `eiland update match --at 21:00` changes an activity that has yet to start. Its end moves along.
+
 Changed your mind? `eiland stop match` also calls off an activity that has yet to start. Or right-click the island and choose **Call Off a Planned Activity**.
 
 ## Shortcuts and Siri
@@ -265,7 +308,7 @@ Now say "Hey Siri, pizza timer". You can also start the shortcut from the menu b
 
 | Link | What it does |
 |---|---|
-| `eiland://timer?duration=25` | Starts a timer. `stop` instead of a time stops it |
+| `eiland://timer?duration=25` | Starts a timer. `focus` works too, and `stop` stops it |
 | `eiland://start?name=pizza&title=Pizza&until=18:40` | Begins an activity |
 | `eiland://update?name=pizza&text=Almost%20there&alert` | Changes it |
 | `eiland://stop?name=pizza&done` | Ends it |
@@ -280,12 +323,18 @@ You stay in the app you were working in. A link can only show an activity or set
 
 Everything is in the menu: right-click the island, or point at the open island and click **…**.
 
+- **New Timer**, or **Timer** while one runs. See [Timer](#timer).
+- **Keep Awake**: see [Keep awake](#keep-awake).
 - **Expand By**: click, press and hold, or hover.
 - **Hide**: hide the activity under the pointer, for whoever has a mouse.
 - **Live Activities**: switch each kind of activity or alert on or off.
 - **Only in the Island**: see things once instead of twice. See [Only in the island](#only-in-the-island).
 - **Icons Make Room**: let icons close to the notch step aside. See [Menu bar icons](#menu-bar-icons).
+- **Hide in Full Screen**: nothing beside the notch while an app fills the screen, except a timer that rings, a low battery and the volume.
+- **Show On**: choose a screen, if you have more than one. **Automatic** takes the screen with the notch.
+- **Open With the Keyboard**: see [Moving around the island](#moving-around-the-island).
 - **Open at Login**: start Eiland with your Mac.
+- **Eiland**, with the number of your version: this guide, the latest version, and a place to report a problem.
 
 Eiland follows **Reduce motion** and **Increase contrast** in System Settings > Accessibility, and describes its contents to VoiceOver. With **Increase contrast** the island also gets a light outline.
 
@@ -313,7 +362,9 @@ Eiland follows **Reduce motion** and **Increase contrast** in System Settings > 
 
 ## Updating
 
-Choose **Quit Eiland** in the menu (in version 2.2 a right click does nothing, so hold **Control** and click the island), download the new version from the [releases page](https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases) and replace the app in Applications. Your settings stay. macOS checks the new version again, as it did the first time.
+Right-click the island. Next to **Eiland** you see which version you have, and under it **Latest Version…** opens the [releases page](https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest). Eiland does not look for updates by itself.
+
+Choose **Quit Eiland** in the menu (in version 2.2 a right click does nothing, so hold **Control** and click the island), download the new version and replace the app in Applications. Your settings stay. macOS checks the new version again, as it did the first time.
 
 ## Coming from version 2
 
@@ -330,6 +381,7 @@ Do you have everything you need? Then you can move `notes.json` and `Attachments
 | What | Where |
 |---|---|
 | Activities that start later | `~/Library/Application Support/Eiland/scheduled.json` |
+| Your own activities that run now | `running.json` in that same folder |
 | Notes from version 2 | `notes.json` and `Attachments` in that same folder |
 
 Eiland sends nothing. It fetches one thing from the internet: album artwork, from the address Spotify provides. It does not look for updates.
@@ -352,6 +404,8 @@ Run the unit tests:
 ```bash
 swift test
 ```
+
+They test the logic, the app without its window, and the real `eiland` command against the real server.
 
 The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. The number at the end picks a part: 1, 2, 3, or 6 to 13. Without a number they all run. Only part 1, which opens a menu, asks you to leave the Mac alone. Part 6 checks that the closed island is never drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links. Part 9 checks that icons make room and that the island steps back for a menu, so your own menu bar icons may move for a moment. Part 10 takes a picture of every page and every alert. Part 11 follows the outline in every frame while the island moves, part 12 checks sizes, buttons and clicks, and part 13 tests what shows only in the island, with a keyboard and speakers that do not exist.
 
@@ -377,6 +431,6 @@ macOS treats an app by the SDK it was built with, and a local build can carry an
 vtool -set-build-version macos 14.4 26.5 -replace -output .build/marked .build/debug/Eiland && codesign --force --sign - .build/marked
 ```
 
-To make a release, raise `VERSION` and `BUILD` in `scripts/build-app.sh`, update `.github/release-notes.md`, and push to `main`. GitHub tests the code and builds the app for Apple Silicon and Intel, often with an older compiler than yours. When that went well, push a tag such as `v3.2` to publish it.
+To make a release, raise `VERSION` and `BUILD` in `scripts/build-app.sh`, update `.github/release-notes.md`, and push to `main`. GitHub tests the code and builds the app for Apple Silicon and Intel, often with an older compiler than yours. When that went well, push a tag such as `v3.3` to publish it.
 
 Texts in the app are written as `tr("English", "Nederlands")`, so both languages stay together.

@@ -15,6 +15,8 @@ struct TaskInfo: Equatable, Identifiable {
     /// nil: still running, but nobody knows how far.
     var progress: Double?
     var value: String?
+    /// Eiland put "now" there itself, because the countdown ended.
+    var saysNow = false
     var until: Date?
     var started = Date()
     /// When it goes by itself. It lasts eight hours at most, unless a command is still running behind it.
@@ -33,6 +35,14 @@ struct TaskInfo: Equatable, Identifiable {
 
     /// The app of a call or a recording, whose icon says more than a symbol.
     var app: String? { counts ? source : nil }
+
+    /// In words, for VoiceOver.
+    var howFar: String? {
+        if let until { return tr("\(countdownText(until.timeIntervalSinceNow)) left", "nog \(countdownText(until.timeIntervalSinceNow))") }
+        if counts { return clockText(Date().timeIntervalSince(started)) }
+        if let progress { return tr("\(Int(progress * 100)) percent", "\(Int(progress * 100)) procent") }
+        return value == nil ? nil : ""
+    }
 
     var label: Label? {
         if let value { return .text(value) }
@@ -76,7 +86,9 @@ struct IslandAlert: Equatable, Identifiable {
         case status(Status)
         case connected(name: String, symbol: String, how: String, battery: Int?)
         case unlocked
-        case timerDone(TimeInterval)
+        case timerDone(TimeInterval, TimerKind = .plain)
+        /// It rang while nobody was there, or could not ring because the Mac slept.
+        case timerMissed(TimeInterval, ended: Date, TimerKind = .plain)
         case taskDone(TaskInfo, success: Bool, elapsed: TimeInterval)
         case taskNews(TaskInfo)
         case downloaded(name: String?, file: URL?)
@@ -84,6 +96,8 @@ struct IslandAlert: Equatable, Identifiable {
         case duplicate(Duplicate)
         case solved(Duplicate)
         case level(Level)
+        /// An eiland:// link with something wrong in it.
+        case linkFailed(String)
     }
 
     let id = UUID()
@@ -93,15 +107,22 @@ struct IslandAlert: Equatable, Identifiable {
     /// Old news is no news: a charger from a minute ago needs no announcement.
     var isStale: Bool {
         switch kind {
-        case .power, .status, .connected, .unlocked, .taskNews, .solved: Date().timeIntervalSince(created) > 8
-        // Still worth knowing when the island was open for a while.
-        case .downloaded: Date().timeIntervalSince(created) > 120
+        case .power, .status, .connected, .unlocked, .solved, .linkFailed: Date().timeIntervalSince(created) > 8
         case .level: Date().timeIntervalSince(created) > 2
         default: false
         }
     }
     var isTimer: Bool { if case .timerDone = kind { true } else { false } }
+    /// Also one that no longer rings.
+    var isAboutTimer: Bool { if case .timerMissed = kind { true } else { isTimer } }
     var isLevel: Bool { if case .level = kind { true } else { false } }
+    /// Something happened that you would want to know when you come back.
+    var waitsForYou: Bool {
+        switch kind {
+        case .timerMissed, .taskDone, .taskNews, .downloaded, .lowBattery: true
+        default: false
+        }
+    }
     /// Short and small. No reason to move the icons in the menu bar.
     var sparesIcons: Bool { kind == .unlocked || isLevel }
 
@@ -112,7 +133,9 @@ struct IslandAlert: Equatable, Identifiable {
         case .connected, .solved: 3.5
         case .duplicate: 8
         case .level: 1.4
-        case .lowBattery, .taskDone, .taskNews, .downloaded: 5
+        case .lowBattery, .taskDone, .taskNews, .downloaded, .linkFailed: 5
+        // Long enough to decide about the next round.
+        case .timerMissed(_, _, let kind): kind == .plain ? 8 : 20
         case .timerDone: 60
         }
     }
@@ -122,6 +145,8 @@ struct IslandAlert: Equatable, Identifiable {
         switch (kind, other.kind) {
         case (.power, .power): true
         case (.power(let reading), .lowBattery): reading.pluggedIn
+        case (.lowBattery, .lowBattery), (.linkFailed, .linkFailed): true
+        case (.timerDone, .timerMissed), (.timerMissed, .timerMissed): true
         case (.status(let new), .status(let old)): new.isSound == old.isSound
         case (.taskNews(let new), .taskNews(let old)): new.id == old.id
         case (.taskDone(let new, _, _), .taskNews(let old)): new.id == old.id
@@ -181,8 +206,18 @@ extension IslandAlert {
             return AlertFace(symbol: status.symbol, title: status.news, detail: status.subject, state: status.state)
         case .connected(let name, let symbol, let how, _):
             return AlertFace(symbol: symbol, title: name, detail: how, accessory: 36)
-        case .timerDone(let total):
-            return AlertFace(symbol: "timer", color: .orange, title: tr("Timer Done", "Timer klaar"), detail: clockText(total), accessory: 96)
+        case .timerDone(let total, let kind):
+            // A picture of what comes now, not of what is over.
+            return AlertFace(symbol: (kind.next ?? kind).symbol, color: .orange, title: kind.news, detail: kind == .plain ? clockText(total) : kind.over, accessory: 96)
+        case .timerMissed(let total, let ended, let kind):
+            let time = ended.formatted(date: .omitted, time: .shortened)
+            if let next = kind.next {
+                return AlertFace(symbol: next.symbol, color: .orange, title: kind.news, detail: tr("Since \(time)", "Sinds \(time)"), accessory: 96)
+            }
+            return AlertFace(symbol: "timer", color: .orange, title: tr("Timer Done", "Timer klaar"),
+                             detail: tr("\(clockText(total)), ended at \(time)", "\(clockText(total)), afgelopen om \(time)"), state: AlertFace.good)
+        case .linkFailed(let why):
+            return AlertFace(symbol: "link", title: tr("This Link Does Not Work", "Deze link werkt niet"), detail: why, state: AlertFace.careful(.orange), wraps: true)
         case .taskDone(let task, let success, let elapsed):
             return AlertFace(symbol: task.symbol, color: task.color, title: task.title, detail: Self.outcome(success, elapsed),
                              state: success ? AlertFace.good : AlertFace.bad())
@@ -204,6 +239,38 @@ extension IslandAlert {
         if elapsed < 1 { return success ? tr("Done", "Klaar") : tr("Failed", "Mislukt") }
         let time = clockText(elapsed)
         return success ? tr("Done after \(time)", "Klaar na \(time)") : tr("Failed after \(time)", "Mislukt na \(time)")
+    }
+}
+
+extension TimerKind {
+    var symbol: String {
+        switch self {
+        case .plain: "timer"
+        case .focus: "target"
+        case .pause: "cup.and.saucer.fill"
+        }
+    }
+    var name: String {
+        switch self {
+        case .plain: "Timer"
+        case .focus: "Focus"
+        case .pause: tr("Break", "Pauze")
+        }
+    }
+    /// When it is done.
+    var news: String {
+        switch self {
+        case .plain: tr("Timer Done", "Timer klaar")
+        case .focus: tr("Time for a Break", "Tijd voor pauze")
+        case .pause: tr("Back to Work", "Weer aan de slag")
+        }
+    }
+    fileprivate var over: String {
+        switch self {
+        case .plain: ""
+        case .focus(let round): tr("Round \(round) of \(Self.rounds) done", "Ronde \(round) van \(Self.rounds) klaar")
+        case .pause: tr("Your break is over", "Je pauze is voorbij")
+        }
     }
 }
 

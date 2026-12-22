@@ -2,7 +2,7 @@ import Foundation
 
 /// One line of JSON from the `eiland` command to the app, over a Unix socket only this user can open.
 public struct Command: Codable, Equatable {
-    public enum Verb: String, Codable { case start, update, stop, timer, demo }
+    public enum Verb: String, Codable { case start, update, stop, timer, demo, status }
     public enum Outcome: String, Codable { case success, failure }
 
     public var verb: Verb
@@ -26,12 +26,24 @@ public struct Command: Codable, Equatable {
     public var at: Double?
     /// Opens the island for a few seconds, because this matters.
     public var alert: Bool?
+    /// Began at this moment, when the app was not there yet or had to start again.
+    public var since: Double?
     /// The activity ends when this connection closes.
     public var attached: Bool?
 
     public init(_ verb: Verb) { self.verb = verb }
 
     public static let maxValue = 12
+    /// The value of a timer that works in rounds.
+    public static let focus = "focus"
+
+    /// What comes after `eiland timer`: how long, "focus" or "stop".
+    public mutating func setTimer(_ word: String) -> Bool {
+        let word = word.lowercased()
+        value = word == Self.focus ? Self.focus : nil
+        seconds = word == "stop" ? 0 : value != nil ? TimerKind.focus(round: 1).length : parseDuration(word)
+        return seconds != nil
+    }
 
     /// Keeps oversized input from a script out of the island.
     public func sanitized() -> Command {
@@ -46,6 +58,7 @@ public struct Command: Codable, Equatable {
         let year = Date().timeIntervalSince1970 + 366 * 86_400
         if let u = until { c.until = u.isFinite && u <= year ? max(0, u) : nil }
         if let a = at { c.at = a.isFinite && a <= year ? a : nil }
+        if let s = since { c.since = s.isFinite && s > 0 ? min(s, Date().timeIntervalSince1970) : nil }
         return c
     }
 
@@ -57,9 +70,12 @@ public struct Command: Codable, Equatable {
 public struct Reply: Codable, Equatable {
     public var ok: Bool
     public var error: String?
-    public init(ok: Bool, error: String? = nil) {
+    /// The answer to a question.
+    public var text: String?
+    public init(ok: Bool, error: String? = nil, text: String? = nil) {
         self.ok = ok
         self.error = error
+        self.text = text
     }
 }
 

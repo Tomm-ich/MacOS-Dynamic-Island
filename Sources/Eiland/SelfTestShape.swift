@@ -219,8 +219,12 @@ struct Black {
                 if let row = difference(edge, edge.reversed()) { return "not as round above as below " + at(side * edge[row]!, top + row) }
             }
         }
-        // Not with a circle in the way.
-        if !left.contains(nil), !right.contains(nil), let row = difference(left, right) { return "left and right differ " + at(right[row]!, top + row) }
+        // Not with a circle in the way, nor while one side has yet to leave the camera housing, where it needs no curve.
+        let housing = (notch?.width ?? 0) / 2 * scale + 1
+        let bothOut = !moving || notch == nil || [(left, middle), (right, -middle)].allSatisfy { edge, zero in
+            edge.compactMap { $0 }.max().map { CGFloat($0) + zero > housing } ?? false
+        }
+        if bothOut, !left.contains(nil), !right.contains(nil), let row = difference(left, right) { return "left and right differ " + at(right[row]!, top + row) }
 
         // From the very top of the screen, and black where the camera is.
         if let notch {

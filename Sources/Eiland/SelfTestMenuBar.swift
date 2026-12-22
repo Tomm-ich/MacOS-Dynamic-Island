@@ -27,10 +27,22 @@ extension SelfTest {
         model.screenUnlocked()
         check(model.alert?.kind == .unlocked && model.iconNeed == least, "also when the Mac is unlocked")
         model.alert.map { model.dismiss($0.id) }
+        let pill = CGRect(x: -notch, y: 0, width: notch * 2, height: model.metrics.barHeight), before = shot()?.covered(pill) ?? 0
         move(-notch - 40, y)
         await wait(0.5)
-        check(!model.retreated, "nothing to make way for while nothing shows")
+        // A loose pill may stand on a menu, also when it shows nothing.
+        let floating = model.metrics.floating
+        check(model.retreated == floating && model.isGone == floating, floating ? "a bare pill goes away for a menu" : "nothing to make way for while nothing shows")
+        await wait(0.3)
+        if floating {
+            move(0, y)
+            check(controller.panel.ignoresMouseEvents, "and what is under it can be clicked")
+            let after = shot()?.covered(pill)
+            check(before > 5000 && after == 0, "nothing of it is left: \(before) and then \(after ?? -1)")
+        }
         away()
+        await wait(0.8)
+        check(!model.isGone && !model.retreated && shot()?.covered(pill) == before, "and it comes back")
 
         start("one")
         await wait(0.1)

@@ -53,6 +53,11 @@ final class SelfTest {
         // The keyboard belongs to whoever is working on this Mac.
         model.levels.turn = { _ in 1 }
         model.levels.register = { _ in true }
+        model.shortcut.register = { _, _ in nil }
+        // Nor should it matter whether that someone is there, and their Mac may go to sleep.
+        model.isAway = { false }
+        model.awake.hold = { _ in 1 }
+        model.awake.letGo = { _ in }
         // No questions about how this Mac is set up.
         model.duplicates.system = .init(majorVersion: 14, minorVersion: 4, patchVersion: 0)
         // Whoever has Spotify in front must not change the outcome.
@@ -398,7 +403,7 @@ final class SelfTest {
         check(model.timer.isPaused, "pause button of the timer works")
         await press(-128, row + 24)
         check(!model.timer.isPaused, "resume works")
-        let more = controller.menu().items.first { $0.title == tr("Add a Minute to the Timer", "Minuut bij de timer") }
+        let more = controller.menu().items.first { $0.title == "Timer" }?.submenu?.items.first { $0.title == tr("Add 1 Minute", "1 minuut erbij") }
         if let more, let action = more.action { NSApp.sendAction(action, to: more.target, from: more) }
         check(model.timer.total == 332, "a minute more works, from the menu")
         model.expand(.activity("task:build"))

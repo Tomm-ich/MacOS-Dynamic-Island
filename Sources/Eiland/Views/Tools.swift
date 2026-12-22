@@ -4,8 +4,10 @@ import SwiftUI
 extension IslandModel {
     /// The other pages that get a round button on the open island. With the options that makes three at most.
     var tools: [Page] {
-        let others = Array(stack.visible.map(Page.activity).filter { $0 != page }.prefix(2))
-        return others.count < 2 && page != .home ? others + [.home] : others
+        let others = pages.filter { $0 != page }
+        guard others.count > 2, let page, let here = pages.firstIndex(of: page) else { return others }
+        // More than there is room for. Then the next two, so that whoever keeps clicking comes past all of them.
+        return (1...2).map { pages[(here + $0) % pages.count] }
     }
 }
 

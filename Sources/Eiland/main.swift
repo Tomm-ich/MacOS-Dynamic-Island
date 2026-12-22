@@ -61,9 +61,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls.prefix(5) {
             do {
-                let reply = model.handle(try Command(link: url).sanitized())
-                if !reply.ok { NSLog("Eiland: \(reply.error ?? "that link did not work")") }
-            } catch { NSLog("Eiland: \((error as? OptionError)?.message ?? "that link did not work")") }
+                let command = try Command(link: url).sanitized(), reply = model.handle(command)
+                // What should stop is not there. Then all is as it was asked.
+                if !reply.ok, command.verb != .stop { model.linkFailed(reply.error ?? "") }
+            } catch { model.linkFailed((error as? OptionError)?.message ?? "") }
         }
         giveBackKeyboard()
     }
@@ -87,6 +88,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+/// Someone opens a new version while the old one still runs. Then the new one is what they want.
+enum Takeover {
+    /// True when the others were older and are gone now.
+    static func from(_ others: [NSRunningApplication]) -> Bool {
+        guard let mine = build(Bundle.main), others.allSatisfy({ isOlder($0, than: mine) }) else { return false }
+        others.forEach { $0.terminate() }
+        for _ in 0..<50 {
+            if others.allSatisfy({ kill($0.processIdentifier, 0) != 0 }) { return true }
+            usleep(100_000)
+        }
+        return false
+    }
+
+    private static func build(_ bundle: Bundle?) -> Int? { (bundle?.object(forInfoDictionaryKey: "CFBundleVersion") as? String).flatMap(Int.init) }
+
+    private static func isOlder(_ app: NSRunningApplication, than mine: Int) -> Bool {
+        guard let url = app.bundleURL else { return false }
+        // The new version was put in the place of the one that runs, so both say the same. Then the time tells.
+        if url.standardizedFileURL == Bundle.main.bundleURL.standardizedFileURL {
+            var file = stat()
+            guard let program = Bundle.main.executablePath, stat(program, &file) == 0, let launch = app.launchDate else { return false }
+            return launch.timeIntervalSince1970 < Double(file.st_ctimespec.tv_sec)
+        }
+        return build(Bundle(url: url)).map { $0 < mine } ?? false
+    }
+}
+
 MainActor.assumeIsolated {
     let id = Bundle.main.bundleIdentifier ?? "local.eiland"
     let others = NSRunningApplication.runningApplications(withBundleIdentifier: id)
@@ -98,7 +126,7 @@ MainActor.assumeIsolated {
     #endif
     // A copy with a folder of its own does not get in the way of the first.
     let separate = ProcessInfo.processInfo.environment["EILAND_FOLDER"] != nil
-    guard others.isEmpty || testing || separate else { exit(0) }
+    guard others.isEmpty || testing || separate || Takeover.from(others) else { exit(0) }
     // Two copies in the same folder would take over each other's plans and commands.
     guard testing || FolderLock.take(SocketPath.folder) else {
         NSLog("Eiland is already running")

@@ -9,5 +9,6 @@ let package = Package(
         .executableTarget(name: "Eiland", dependencies: ["EilandCore"]),
         .executableTarget(name: "EilandCLI", dependencies: ["EilandCore"]),
         .testTarget(name: "EilandCoreTests", dependencies: ["EilandCore"]),
+        .testTarget(name: "EilandTests", dependencies: ["Eiland", "EilandCore", "EilandCLI"]),
     ]
 )

@@ -32,6 +32,7 @@ final class LevelKeyboard {
         return (try? process.run()) == nil ? nil : process
     }
 
+    private static let signature: OSType = 0x4549_4C44
     private static let modifiers = [0, shiftKey, controlKey, cmdKey, optionKey, optionKey | shiftKey]
 
     init() { register = { [weak self] in self?.hotKey($0) ?? false } }
@@ -81,7 +82,7 @@ final class LevelKeyboard {
         var plain = false
         for (index, modifier) in Self.modifiers.enumerated() {
             var reference: EventHotKeyRef?
-            let id = EventHotKeyID(signature: 0x4549_4C44, id: UInt32(key.rawValue * 8 + index))
+            let id = EventHotKeyID(signature: Self.signature, id: UInt32(key.rawValue * 8 + index))
             // Not every combination is allowed on every macOS. Without modifiers it has to work.
             guard RegisterEventHotKey(key.keyCode, UInt32(modifier), id, GetEventDispatcherTarget(), 0, &reference) == noErr, let reference else { continue }
             hotKeys.append(reference)
@@ -99,6 +100,7 @@ final class LevelKeyboard {
             var id = EventHotKeyID()
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
                               MemoryLayout<EventHotKeyID>.size, nil, &id)
+            guard id.signature == LevelKeyboard.signature else { return OSStatus(eventNotHandledErr) }
             let keyboard = Unmanaged<LevelKeyboard>.fromOpaque(context).takeUnretainedValue()
             let down = GetEventKind(event) == UInt32(kEventHotKeyPressed)
             MainActor.assumeIsolated { keyboard.pressed(Int(id.id), down: down) }

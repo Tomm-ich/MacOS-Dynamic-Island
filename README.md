@@ -15,7 +15,7 @@
 <td width="50%" valign="top"><img src="docs/images/glance-delivery.webp" width="100%" alt="The open island with a pizza that arrives in 12 minutes and 40 seconds"><br><b>Deliveries.</b> Count down to anything, from Terminal, a Shortcut or Siri.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/images/glance-timer.webp" width="100%" alt="The open island with 4 minutes and 26 seconds left, and buttons to pause and stop"><br><b>Timers.</b> Start one from the island and keep an eye on it.</td>
+<td width="50%" valign="top"><img src="docs/images/glance-timer.webp" width="100%" alt="The open island with 4 minutes and 26 seconds left, and buttons to pause and stop"><br><b>Timers.</b> Start one from the island, or work in rounds with a break in between.</td>
 <td width="50%" valign="top"><img src="docs/images/glance-download.webp" width="100%" alt="The open island with a download at 62 percent"><br><b>Downloads.</b> Follow the progress, and find the file in Finder when it is done.</td>
 </tr>
 <tr>
@@ -78,7 +78,7 @@ git clone https://github.com/Tomm-ich/MacOS-Dynamic-Island.git && cd MacOS-Dynam
 | Click the artwork or the round button on it | Go to the app behind the activity, such as your music player |
 | Point at the open island | See buttons for your other activities, the overview and the options |
 | Swipe sideways with two fingers | Hide the activity under the pointer |
-| Right-click | See all options |
+| Right-click | See all options, such as a keyboard shortcut or keeping your Mac awake |
 
 On a Mac without a notch the island is a loose pill, and it opens into a floating one. You use it the same way:
 
@@ -96,7 +96,7 @@ Did you use the notepad of version 2? It is gone, but [your notes are still ther
 - Recognize a call in a browser. macOS only says that the browser uses the microphone.
 - Show downloads outside your Downloads folder.
 - Show music from a browser. Only Spotify and Apple Music offer this officially.
-- Ring a timer while your Mac sleeps. It rings as soon as you open it again.
+- Ring a timer while your Mac sleeps. When you open it again, Eiland tells you that the timer ended.
 
 ## Development
 

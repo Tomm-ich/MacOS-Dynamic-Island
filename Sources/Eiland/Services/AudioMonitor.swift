@@ -8,6 +8,8 @@ import Observation
 @MainActor @Observable
 final class AudioMonitor {
     private(set) var outputName = ""
+    /// Of the headphones in use, as it was when the island was last opened.
+    private(set) var outputBattery: Int?
     private(set) var outputSymbol = "speaker.wave.2.fill"
     @ObservationIgnored var onConnected: (_ name: String, _ symbol: String, _ airPlay: Bool) -> Void = { _, _, _ in }
     @ObservationIgnored var onMute: (Bool) -> Void = { _ in }
@@ -58,6 +60,7 @@ final class AudioMonitor {
         current = device
         beforeMute = nil
         outputName = Self.name(device)
+        outputBattery = nil
         outputSymbol = symbol(device)
         // Another device has its own mute. That is no news about the sound.
         muted = isMuted(device)
@@ -175,6 +178,22 @@ final class AudioMonitor {
             }
         }
     }
+
+    /// For the open island only. Asking takes macOS a moment, so nobody should wait for it, or ask all the time.
+    func readOutputBattery() async {
+        let name = outputName
+        guard readsBattery else { return }
+        guard isWireless(current) else { outputBattery = nil; return }
+        let level = await Self.bluetoothBattery(of: name)
+        if name == outputName { outputBattery = level }
+    }
+
+    #if DEBUG
+    func pretend(output name: String, battery: Int?) { (outputName, outputSymbol, outputBattery, readsBattery) = (name, "airpods.pro", battery, false) }
+    @ObservationIgnored private var readsBattery = true
+    #else
+    private let readsBattery = true
+    #endif
 
     nonisolated private static func readBattery(of name: String) -> Int? {
         let process = Process()

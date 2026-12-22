@@ -181,7 +181,7 @@ private struct TimerPage: View {
             .accessibilityLabel(tr("Cancel timer", "Annuleer timer"))
             Spacer(minLength: 0)
             HStack(alignment: .lastTextBaseline, spacing: 10) {
-                Text("Timer").font(.system(size: 15, weight: .medium)).foregroundStyle(.orange).fixedSize()
+                Text(timer.kind.name).font(.system(size: 15, weight: .medium)).foregroundStyle(.orange).fixedSize()
                 TimelineView(.periodic(from: .now, by: 0.5)) { _ in
                     TimerText(timer: timer).font(.system(size: size, weight: .light))
                 }
@@ -342,17 +342,20 @@ private struct HomePage: View {
             HStack(spacing: 0) {
                 ForEach([1, 5, 10, 25, 60], id: \.self) { minutes in
                     if minutes > 1 { Spacer(minLength: 0) }
+                    // A timer that runs gets more time. Starting over by a click on the wrong place would lose it.
+                    let more = model.timer.isActive
                     Button {
-                        model.timer.start(Double(minutes) * 60)
+                        if more { model.timer.add(Double(minutes) * 60) } else { model.timer.start(Double(minutes) * 60) }
                         model.expand(.activity(IslandModel.timerID))
                     } label: {
                         VStack(spacing: -1) {
-                            Text("\(minutes)").font(.system(size: 20, weight: .semibold)).monospacedDigit().foregroundStyle(.orange)
+                            Text(more ? "+\(minutes)" : "\(minutes)").font(.system(size: more ? 18 : 20, weight: .semibold)).monospacedDigit().foregroundStyle(.orange)
                             Text("min").font(.system(size: 10)).dimmed(0.63)
                         }
                     }
                     .buttonStyle(RoundButton(background: Color(white: 0.175), size: 52))
-                    .accessibilityLabel(tr("\(minutes) minute timer", "Timer van \(minutes) \(minutes == 1 ? "minuut" : "minuten")"))
+                    .help(more ? tr("Add to the timer", "Bij de timer") : tr("Start a timer", "Start een timer"))
+                    .accessibilityLabel(more ? tr("\(minutes) more minutes", "\(minutes) \(minutes == 1 ? "minuut" : "minuten") erbij") : tr("\(minutes) minute timer", "Timer van \(minutes) \(minutes == 1 ? "minuut" : "minuten")"))
                 }
             }
             .padding(.horizontal, 22)
@@ -368,6 +371,7 @@ private struct HomePage: View {
             .padding(.horizontal, 26)
             .padding(.top, model.metrics.floating ? 17 : 13)
         }
+        .task { await model.audio.readOutputBattery() }
     }
 
     /// Who is listening or watching matters more than the battery.
@@ -382,6 +386,16 @@ private struct HomePage: View {
                 }
             }
             .labelStyle(Tight())
+        } else if model.awake.isOn {
+            // Easy to forget, so it can be turned off right here.
+            Button { model.awake.stop() } label: {
+                Label(model.awake.text, systemImage: "cup.and.saucer.fill").labelStyle(Tight()).foregroundStyle(.white)
+                    .frame(height: 27).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.vertical, -6)
+            .help(tr("Turn off", "Zet uit"))
+            .accessibilityHint(tr("Turns it off", "Zet het uit"))
         } else if let reading = model.power.reading {
             Text(tr("Battery \(reading.level)%", "Batterij \(reading.level)%")).monospacedDigit()
         }
@@ -401,7 +415,18 @@ private struct HomePage: View {
         } else if !model.audio.outputName.isEmpty, !(model.privacy.cameraInUse && !model.privacy.microphoneUsers.isEmpty) {
             // "MacBook Pro Speakers" is a long name for the Mac itself.
             let name = [" Speakers", " luidsprekers", "-luidsprekers"].reduce(model.audio.outputName) { $0.replacingOccurrences(of: $1, with: "") }
-            Text(tr("Sound via \(name)", "Geluid via \(name)"))
+            if let battery = model.audio.outputBattery {
+                // The number comes first: however long the name is, it must not push the number out.
+                HStack(spacing: 4) {
+                    Image(systemName: model.audio.outputSymbol)
+                    Text("\(battery)%").monospacedDigit().fixedSize()
+                    Text(name)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(tr("Sound via \(name), battery \(battery) percent", "Geluid via \(name), batterij \(battery) procent"))
+            } else {
+                Text(tr("Sound via \(name)", "Geluid via \(name)"))
+            }
         }
     }
 

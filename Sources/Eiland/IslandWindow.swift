@@ -69,7 +69,7 @@ final class IslandController: NSObject, NSMenuDelegate {
         view.sizingOptions = []
         view.makeMenu = { [weak self] in self?.menu() }
         panel.contentView = view
-        menuBarRoom.screen = { Self.screen }
+        menuBarRoom.screen = { [weak self] in self?.screen }
         menuBarRoom.isNeeded = { [weak model] in model.map { $0.presentation != .idle || $0.showsPrivacyDot } ?? false }
         menuBarRoom.onChange = { [weak model] in if model?.firstIcon != $0 { model?.firstIcon = $0 } }
         // On a second menu bar the same icons have room enough, and what pushes them aside would be a hole in between.
@@ -81,7 +81,12 @@ final class IslandController: NSObject, NSMenuDelegate {
         panel.orderFrontRegardless()
         NotificationCenter.default.addObserver(self, selector: #selector(place),
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        // After a night's sleep macOS does not always say that the screens are back in their place.
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(woke), name: name, object: nil)
+        }
         watchPointer()
+        watchUrgency()
         model.mouseIsDown = { [weak self] in self?.mouseIsDown() ?? false }
     }
 
@@ -99,12 +104,14 @@ final class IslandController: NSObject, NSMenuDelegate {
 
     // MARK: Position
 
-    private static var screen: NSScreen? {
-        NSScreen.screens.first { $0.safeAreaInsets.top > 0 && $0.auxiliaryTopLeftArea != nil } ?? NSScreen.screens.first
+    private var screen: NSScreen? {
+        let all = NSScreen.screens
+        let screens = all.map { ScreenChoice.Screen(id: $0.id, hasNotch: $0.safeAreaInsets.top > 0 && $0.auxiliaryTopLeftArea != nil) }
+        return ScreenChoice.index(in: screens, chosen: model.preferences.screen).map { all[$0] }
     }
 
     @objc private func place() {
-        guard let screen = Self.screen else { return }
+        guard let screen else { return }
         let forced = ProcessInfo.processInfo.environment["EILAND_FLOATING"] != nil
         if !forced, screen.safeAreaInsets.top > 0,
            let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
@@ -114,13 +121,37 @@ final class IslandController: NSObject, NSMenuDelegate {
             let bar = max(24, screen.frame.maxY - screen.visibleFrame.maxY)
             model.metrics = NotchMetrics(width: 100, height: min(bar - 6, 24), floating: true, topInset: 3, barHeight: bar)
         }
-        // In full screen the notch sits in a black bar anyway; a loose pill would lie over the film.
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle,
-                                    model.metrics.floating ? .fullScreenNone : .fullScreenAuxiliary]
+        followFullScreen()
         let size = IslandPanel.size
         panel.setFrame(CGRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height,
                               width: size.width, height: size.height), display: true)
         menuBarRoom.measure(after: 1)
+    }
+
+    @objc private func woke() {
+        place()
+        Task { [weak self] in
+            // An external screen takes a moment.
+            try? await Task.sleep(for: .seconds(3))
+            self?.place()
+            if self?.panel.isVisible == true { self?.panel.orderFrontRegardless() }
+        }
+    }
+
+    /// In full screen the notch sits in a black bar anyway, unless someone wants nothing at all there. A loose pill would
+    /// lie over the film, so it always stays away. Except for a timer that rings: that needs a button to stop it.
+    private func followFullScreen() {
+        let shows = model.isUrgent || !(model.metrics.floating || model.preferences.hidesInFullScreen)
+        let wanted: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, shows ? .fullScreenAuxiliary : .fullScreenNone]
+        guard panel.collectionBehavior != wanted else { return }
+        panel.collectionBehavior = wanted
+        if panel.isVisible { panel.orderFrontRegardless() }
+    }
+
+    private func watchUrgency() {
+        withObservationTracking { _ = model.isUrgent; _ = model.preferences.hidesInFullScreen } onChange: { [weak self] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.followFullScreen(); self?.watchUrgency() } }
+        }
     }
 
     // MARK: Pointer
@@ -180,6 +211,7 @@ final class IslandController: NSObject, NSMenuDelegate {
 
     private var pointerIsOnIsland: Bool {
         let point = islandPoint, m = model.metrics, g = model.geometry
+        if model.isGone { return false }
         if g.contains(point) {
             (model.openedFrom, model.leftBehind) = (nil, nil)
             return true
@@ -196,9 +228,9 @@ final class IslandController: NSObject, NSMenuDelegate {
 
     /// Where the pointer is, as far as it matters to a closed island that shows something.
     private var placeInMenuBar: Retreat.Place {
-        guard model.stack.primary != nil, model.page == nil, model.alert == nil, !model.menuOpen else { return .elsewhere }
+        guard model.stack.primary != nil || model.metrics.floating, model.page == nil, model.alert == nil, !model.menuOpen else { return .elsewhere }
         let point = islandPoint
-        guard (-2...model.metrics.barHeight).contains(point.y), abs(point.x) <= (Self.screen?.frame.width ?? 0) / 2 else { return .elsewhere }
+        guard (-2...model.metrics.barHeight).contains(point.y), abs(point.x) <= (screen?.frame.width ?? 0) / 2 else { return .elsewhere }
         if pointerIsOnIsland { return .island }
         let left = model.bubbles.indices.map { model.bubbleRect($0).minX }.reduce(model.geometry.minX, min)
         return .menuBar(near: (left - Retreat.reach...left).contains(point.x), x: point.x)
@@ -244,16 +276,8 @@ final class IslandController: NSObject, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
 
-        let timers = NSMenu()
-        for minutes in [1, 3, 5, 10, 15, 25, 45, 60] {
-            timers.addItem(ActionItem(tr("\(minutes) Minute\(minutes == 1 ? "" : "s")", "\(minutes) \(minutes == 1 ? "minuut" : "minuten")")) { [model] in
-                model.timer.start(Double(minutes) * 60)
-            })
-        }
-        menu.addItem(submenu(tr("New Timer", "Nieuwe timer"), timers))
-        if model.timer.isActive {
-            menu.addItem(ActionItem(tr("Add a Minute to the Timer", "Minuut bij de timer")) { [model] in model.timer.addMinute() })
-        }
+        menu.addItem(submenu(model.timer.isActive ? "Timer" : tr("New Timer", "Nieuwe timer"), timerMenu()))
+        menu.addItem(submenu(model.awake.isOn ? model.awake.text : tr("Keep Awake", "Wakker houden"), awakeMenu()))
         // For whoever has a mouse, and so cannot swipe.
         if let id = pointedActivity {
             let name = model.name(of: id)
@@ -303,11 +327,117 @@ final class IslandController: NSObject, NSMenuDelegate {
         menu.addItem(ActionItem(tr("Icons Make Room", "Icoontjes maken ruimte"), on: model.preferences.makesRoom) { [model] in
             model.preferences.makesRoom.toggle()
         })
+        // The loose pill always stays away there.
+        if !model.metrics.floating {
+            menu.addItem(ActionItem(tr("Hide in Full Screen", "Verberg in volledig scherm"), on: model.preferences.hidesInFullScreen) { [model] in
+                model.preferences.hidesInFullScreen.toggle()
+            })
+        }
+        if NSScreen.screens.count > 1 { menu.addItem(submenu(tr("Show On", "Toon op"), screenMenu())) }
+        let keys = NSMenu()
+        keys.addItem(ActionItem(tr("None", "Geen"), on: model.preferences.shortcut == nil) { [model] in model.setShortcut(nil) })
+        for shortcut in Shortcut.allCases {
+            keys.addItem(ActionItem(shortcut.title, on: model.preferences.shortcut == shortcut) { [model] in if !model.setShortcut(shortcut) { NSSound.beep() } })
+        }
+        menu.addItem(submenu(tr("Open With the Keyboard", "Openen met het toetsenbord"), keys))
         menu.addItem(ActionItem(tr("Open at Login", "Start bij inloggen"), on: SMAppService.mainApp.status == .enabled) { Self.toggleLogin() })
         menu.addItem(ActionItem(tr("Show Demo", "Demo tonen")) { [model] in model.collapse(); model.demo() })
         menu.addItem(.separator())
+        menu.addItem(submenu("Eiland" + (Self.version.map { " " + $0 } ?? ""), aboutMenu()))
         menu.addItem(ActionItem(tr("Quit Eiland", "Stop Eiland")) { NSApp.terminate(nil) })
 
+        return menu
+    }
+
+    private func timerMenu() -> NSMenu {
+        let menu = NSMenu(), timer = model.timer
+        let name = { (minutes: Int) in tr("\(minutes) Minute\(minutes == 1 ? "" : "s")", "\(minutes) \(minutes == 1 ? "minuut" : "minuten")") }
+        guard timer.isActive else {
+            if let next = timer.upNext, let length = next.length {
+                let title = switch next {
+                case .focus(let round): tr("Focus, Round \(round)", "Focus, ronde \(round)")
+                default: tr("Break, ", "Pauze, ") + name(Int(length / 60))
+                }
+                menu.addItem(ActionItem(title) { timer.start(length, next) })
+            }
+            menu.addItem(ActionItem(tr("Focus, With Breaks", "Focus, met pauzes")) { timer.start(TimerKind.focus(round: 1).length ?? 0, .focus(round: 1)) })
+            menu.addItem(.separator())
+            for minutes in [1, 3, 5, 10, 15, 20, 25, 30, 45, 60, 90] {
+                menu.addItem(ActionItem(name(minutes)) { timer.start(Double(minutes) * 60) })
+            }
+            menu.addItem(.separator())
+            menu.addItem(ActionItem(tr("Other…", "Anders…")) { [weak self] in self?.askDuration() })
+            return menu
+        }
+        menu.addItem(ActionItem(timer.isPaused ? tr("Resume", "Ga verder") : tr("Pause", "Pauzeer")) { timer.togglePause() })
+        menu.addItem(ActionItem(tr("Stop", "Stop")) { timer.cancel() })
+        menu.addItem(.separator())
+        for minutes in [1, 5, 10, 15] {
+            menu.addItem(ActionItem(tr("Add ", "") + name(minutes) + tr("", " erbij")) { timer.add(Double(minutes) * 60) })
+        }
+        return menu
+    }
+
+    private func awakeMenu() -> NSMenu {
+        let menu = NSMenu(), awake = model.awake
+        if awake.isOn {
+            menu.addItem(ActionItem(tr("Turn Off", "Zet uit")) { awake.stop() })
+            menu.addItem(.separator())
+        }
+        for (title, hours) in [(tr("30 Minutes", "30 minuten"), 0.5), (tr("1 Hour", "1 uur"), 1), (tr("2 Hours", "2 uur"), 2), (tr("5 Hours", "5 uur"), 5)] {
+            menu.addItem(ActionItem(title) { if !awake.start(for: hours * 3600) { NSSound.beep() } })
+        }
+        menu.addItem(ActionItem(tr("Until I Turn It Off", "Tot ik het uitzet")) { if !awake.start(for: nil) { NSSound.beep() } })
+        return menu
+    }
+
+    /// Only here Eiland needs the keyboard, because someone asked for it. The app they came from gets it back.
+    private func askDuration() {
+        let last = NSWorkspace.shared.frontmostApplication
+        let field = NSTextField(frame: CGRect(x: 0, y: 0, width: 228, height: 24))
+        field.placeholderString = "40"
+        let alert = NSAlert()
+        alert.messageText = tr("How long?", "Hoe lang?")
+        alert.informativeText = tr("Minutes, or for example 1:30:00, 90s or 1h15.", "Minuten, of bijvoorbeeld 1:30:00, 90s of 1u15.")
+        alert.accessoryView = field
+        alert.addButton(withTitle: tr("Start", "Start"))
+        alert.addButton(withTitle: tr("Cancel", "Annuleer"))
+        alert.window.initialFirstResponder = field
+        NSApp.activate(ignoringOtherApps: true)
+        while alert.runModal() == .alertFirstButtonReturn {
+            if let seconds = parseDuration(field.stringValue) { model.timer.start(seconds); break }
+            NSSound.beep()
+            alert.informativeText = tr("“\(field.stringValue)” is not a time. Try 40, 1:30:00, 90s or 1h15.", "“\(field.stringValue)” is geen tijd. Probeer 40, 1:30:00, 90s of 1u15.")
+        }
+        if let last, last != .current, !last.isTerminated {
+            NSApp.yieldActivation(to: last)
+            last.activate(from: .current)
+        }
+    }
+
+    private func screenMenu() -> NSMenu {
+        let menu = NSMenu(), chosen = model.preferences.screen, ids = NSScreen.screens.map(\.id)
+        let show = { [weak self] (id: String?) in
+            self?.model.preferences.screen = id
+            self?.place()
+        }
+        // One that was chosen but is not connected now is remembered, and until then this is what happens.
+        menu.addItem(ActionItem(tr("Automatic", "Automatisch"), on: chosen == nil || !ids.contains(chosen ?? "")) { show(nil) })
+        menu.addItem(.separator())
+        for screen in NSScreen.screens { menu.addItem(ActionItem(screen.localizedName, on: chosen == screen.id) { show(screen.id) }) }
+        return menu
+    }
+
+    /// Nil for a build without a bundle around it.
+    private static var version: String? { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String }
+
+    /// Eiland never looks for a new version by itself, so this is the way to one.
+    private func aboutMenu() -> NSMenu {
+        let menu = NSMenu(), home = "https://github.com/Tomm-ich/MacOS-Dynamic-Island"
+        for (title, page) in [(tr("Guide", "Handleiding"), "/blob/main/docs/GUIDE.md"), (tr("Latest Version", "Nieuwste versie"), "/releases/latest"),
+                              (tr("Report a Problem", "Meld een probleem"), "/issues")] {
+            menu.addItem(ActionItem(title + "…") { URL(string: home + page).map { _ = NSWorkspace.shared.open($0) } })
+        }
         return menu
     }
 
@@ -339,6 +469,15 @@ final class IslandController: NSObject, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) { model.menuOpen = true; openMenu = menu }
     func menuDidClose(_ menu: NSMenu) { model.menuOpen = false }
+}
+
+private extension NSScreen {
+    /// Stays the same when a screen is connected again, which its number does not.
+    var id: String {
+        let number = deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID ?? 0
+        guard let uuid = CGDisplayCreateUUIDFromDisplayID(number)?.takeRetainedValue() else { return "\(number)" }
+        return CFUUIDCreateString(nil, uuid) as String
+    }
 }
 
 private final class ActionItem: NSMenuItem {

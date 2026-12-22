@@ -79,13 +79,16 @@ struct AlertView: View {
                 else if let progress = task.progress { Text("\(Int((progress * 100).rounded()))%").foregroundStyle(task.color) }
             }
             .font(.system(size: 20, weight: .medium)).monospacedDigit().oneLine((alert.face?.accessory ?? 0) - 4)
-        case .timerDone(let total):
+        // An ordinary timer from a while ago only has something to tell.
+        case .timerDone(let total, let kind),
+             .timerMissed(let total, _, let kind) where kind.next != nil:
             HStack(spacing: 8) {
-                Button { model.timer.start(total) } label: {
-                    Image(systemName: "arrow.clockwise").font(.system(size: 18, weight: .semibold)).foregroundStyle(.orange)
+                // Again, or on to what comes after it.
+                Button { model.timer.start(kind.next?.length ?? total, kind.next ?? .plain) } label: {
+                    Image(systemName: kind == .plain ? "arrow.clockwise" : "play.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(.orange)
                 }
                 .buttonStyle(RoundButton(background: .orange.opacity(0.25), size: 44))
-                .accessibilityLabel(tr("Again", "Opnieuw"))
+                .accessibilityLabel(kind.next.map { tr("Start \($0.name)", "Start \($0.name)") } ?? tr("Again", "Opnieuw"))
                 Button { model.dismiss(alert.id) } label: {
                     Image(systemName: "xmark").font(.system(size: 18, weight: .medium)).foregroundStyle(.white)
                 }

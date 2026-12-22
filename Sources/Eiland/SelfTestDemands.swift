@@ -41,6 +41,13 @@ extension SelfTest {
             return count
         }
 
+        /// How many pixels are not see-through, whatever their color.
+        func covered(_ area: CGRect) -> Int {
+            var count = 0
+            scan(area) { _, _, _, a in if a > 0.05 { count += 1 } }
+            return count
+        }
+
         /// How many pixels have such a color, and where the middle of them is.
         func spot(_ area: CGRect, _ fits: (_ red: Double, _ green: Double, _ blue: Double) -> Bool) -> (pixels: Int, x: CGFloat, y: CGFloat) {
             var count = 0, sum = CGPoint.zero

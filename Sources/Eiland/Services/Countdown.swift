@@ -13,10 +13,21 @@ final class Countdown {
 
     private(set) var state: State = .off
     private(set) var total: TimeInterval = 0
+    private(set) var kind = TimerKind.plain
+    /// When the last one ended by itself.
+    @ObservationIgnored private var ended: Date?
+    /// The round that comes now, for whoever missed the alert. After an hour that is over.
+    var upNext: TimerKind? {
+        guard !isActive, let ended, -ended.timeIntervalSinceNow < 3600 else { return nil }
+        return kind.next
+    }
     @ObservationIgnored var onChange: () -> Void = {}
-    @ObservationIgnored var onFinish: (TimeInterval) -> Void = { _ in }
+    /// With the moment at which it ended, because a Mac that sleeps rings too late.
+    @ObservationIgnored var onFinish: (_ total: TimeInterval, _ end: Date) -> Void = { _, _ in }
     @ObservationIgnored private var alarm: Timer?
-    @ObservationIgnored private var wakeObserver: NSObjectProtocol?
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    /// The same moment on two clocks. The second one also runs while the Mac sleeps, and nobody can set it.
+    @ObservationIgnored private var clocks = (wall: Date(), steady: ContinuousClock.now)
 
     var isActive: Bool { state != .off }
     var isPaused: Bool { if case .paused = state { true } else { false } }
@@ -38,12 +49,18 @@ final class Countdown {
 
     func restore() {
         // A Timer does not count time spent asleep, so check again after waking.
-        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.schedule() } }
+        observers = [
+            NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.schedule() }
+            },
+            NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.clockChanged() }
+            },
+        ]
 
         let defaults = UserDefaults.standard
         total = defaults.double(forKey: "timerTotal")
+        kind = TimerKind(stored: defaults.integer(forKey: "timerKind"))
         let paused = defaults.double(forKey: "timerPaused")
         if paused > 0 {
             total = max(total, paused)
@@ -54,14 +71,15 @@ final class Countdown {
                 set(.running(end: end))
             } else {
                 set(.off)
+                ended = end
                 // It ended while the app was closed. Better late than never, unless it is really old news.
-                if end.timeIntervalSinceNow > -3600 { onFinish(total) }
+                if end.timeIntervalSinceNow > -3600 { onFinish(total, end) }
             }
         }
     }
 
-    func start(_ seconds: TimeInterval) {
-        total = seconds
+    func start(_ seconds: TimeInterval, _ kind: TimerKind = .plain) {
+        (total, self.kind, ended) = (seconds, kind, nil)
         set(.running(end: Date().addingTimeInterval(seconds)))
     }
 
@@ -73,20 +91,35 @@ final class Countdown {
         }
     }
 
-    func addMinute() {
-        total += 60
+    /// A day is the most it can hold.
+    func add(_ seconds: TimeInterval) {
+        let more = min(seconds, 24 * 3600 - remaining(at: Date()))
+        guard isActive, more > 0 else { return }
+        total += more
         switch state {
         case .off: break
-        case .running(let end): set(.running(end: end.addingTimeInterval(60)))
-        case .paused(let remaining): set(.paused(remaining: remaining + 60))
+        case .running(let end): set(.running(end: end.addingTimeInterval(more)))
+        case .paused(let remaining): set(.paused(remaining: remaining + more))
         }
     }
 
-    func cancel() { set(.off) }
+    /// Someone set the clock, or it corrected itself. Five minutes stay five minutes.
+    func clockChanged(to now: Date = Date()) {
+        let steady = ContinuousClock.now
+        let passed = (steady - clocks.steady) / .seconds(1), jump = now.timeIntervalSince(clocks.wall) - passed
+        if case .running(let end) = state, abs(jump) > 0.5 { set(.running(end: end.addingTimeInterval(jump))) }
+        clocks = (now, steady)
+    }
+
+    func cancel() {
+        ended = nil
+        set(.off)
+    }
 
     private func set(_ new: State) {
         last = remaining(at: Date())
         state = new
+        clocks = (Date(), .now)
         let defaults = UserDefaults.standard
         defaults.removeObject(forKey: "timerEnd")
         defaults.removeObject(forKey: "timerPaused")
@@ -96,6 +129,7 @@ final class Countdown {
         case .paused(let remaining): defaults.set(remaining, forKey: "timerPaused")
         }
         defaults.set(total, forKey: "timerTotal")
+        defaults.set(kind.stored, forKey: "timerKind")
         schedule()
         onChange()
     }
@@ -118,6 +152,7 @@ final class Countdown {
         if end.timeIntervalSinceNow > 0.2 { return schedule() }
         let finished = total
         set(.off)
-        onFinish(finished)
+        ended = end
+        onFinish(finished, end)
     }
 }

@@ -129,6 +129,8 @@ struct IslandView: View {
             // Whoever pushes the pointer against the top of the screen means the loose island too.
             .contentShape(Rectangle().inset(by: -g.y))
             .gesture(press(IslandModel.mainTarget, size: CGSize(width: g.width, height: g.height)))
+            .opacity(model.isGone ? 0 : 1)
+            .animation(.easeOut(duration: 0.15), value: model.isGone)
             .offset(x: g.centerOffset, y: g.y)
     }
 
@@ -285,7 +287,7 @@ struct CompactView: View {
             Artwork(music: model.music, size: picture, radius: 6)
         case IslandModel.timerID where minimal: words { TimerText(timer: model.timer) }
         case IslandModel.timerID:
-            Image(systemName: model.timer.isPaused ? "pause.fill" : "timer")
+            Image(systemName: model.timer.isPaused ? "pause.fill" : model.timer.kind.symbol)
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(.orange)
         default:
             if let task {
@@ -337,10 +339,10 @@ extension View {
             [tr("Music", "Muziek"), model.music.track?.title ?? "", model.music.track?.artist ?? "",
              model.music.isPlaying ? tr("playing", "speelt") : tr("paused", "gepauzeerd")].joined(separator: ", ")
         case IslandModel.timerID:
-            tr("Timer, \(model.timer.text(at: .now)) left", "Timer, nog \(model.timer.text(at: .now))")
+            tr("\(model.name(of: id)), \(model.timer.text(at: .now)) left", "\(model.name(of: id)), nog \(model.timer.text(at: .now))")
         default:
             [model.name(of: id), model.tasks[id]?.detail ?? "", model.tasks[id]?.value ?? "",
-             model.tasks[id]?.progress.map { tr("\(Int($0 * 100)) percent", "\(Int($0 * 100)) procent") } ?? tr("in progress", "bezig")]
+             model.tasks[id]?.howFar ?? tr("in progress", "bezig")]
                 .filter { !$0.isEmpty }.joined(separator: ", ")
         }
         return accessibilityElement(children: .ignore)

@@ -13,6 +13,8 @@ final class PrivacyMonitor {
     private(set) var cameraInUse = false
     /// Everyone who uses sound, for recognising a call. Called on every look.
     @ObservationIgnored var onSound: ([CallTracker.User]) -> Void = { _ in }
+    /// Whether anyone wants to know. If not, there is no reason to keep looking.
+    @ObservationIgnored var isNeeded: () -> Bool = { true }
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var watchedProcesses: Set<AudioObjectID> = []
     @ObservationIgnored private var watchedCameras: Set<CMIOObjectID> = []
@@ -28,6 +30,9 @@ final class PrivacyMonitor {
         }
         updateCameras()
     }
+
+    /// After a change in what the user wants to see.
+    func look() { updateMicrophone() }
 
     private func updateMicrophone() {
         let processes = AudioProperty.system(kAudioHardwarePropertyProcessObjectList).objects()
@@ -47,7 +52,7 @@ final class PrivacyMonitor {
         }
         // macOS tells when an app starts with sound, but not when one that already plays turns to the microphone.
         // So as long as there is any sound, look every second.
-        keepLooking(!users.isEmpty)
+        keepLooking(!users.isEmpty && isNeeded())
         onSound(users)
         let unique = Array(Set(names)).sorted()
         if unique != microphoneUsers { microphoneUsers = unique }

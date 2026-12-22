@@ -15,6 +15,18 @@ struct Marquee: View {
     private var textWidth: CGFloat { ceil((text as NSString).size(withAttributes: [.font: font]).width) }
     private var overflows: Bool { width > 0 && textWidth > width + 1 && !reduceMotion }
 
+    /// Hebrew and Arabic begin on the right.
+    static func startsRight(_ text: String) -> Bool {
+        let first = text.unicodeScalars.first { scalar in
+            switch scalar.properties.generalCategory {
+            case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter: true
+            default: false
+            }
+        }
+        guard let first else { return false }
+        return (0x0590...0x08FF).contains(first.value) || (0xFB1D...0xFDFF).contains(first.value) || (0xFE70...0xFEFC).contains(first.value)
+    }
+
     var body: some View {
         // This line claims the height and as much of the width as there is; the moving copy is drawn over it.
         Text(text).font(Font(font as CTFont)).lineLimit(1).dimmed(opacity)
@@ -100,10 +112,14 @@ private struct Gliding: NSViewRepresentable {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             strip.frame = bounds
+            // The first copy shows its beginning, wherever that is, and the second one comes after its end.
+            let mirrored = Marquee.startsRight(line.string), side: CGFloat = mirrored ? -1 : 1
             for (i, copy) in copies.enumerated() {
-                copy.frame = CGRect(x: CGFloat(i) * (textWidth + gap), y: 0, width: textWidth + 2, height: bounds.height)
+                copy.frame = CGRect(x: (mirrored ? bounds.width - textWidth : 0) + side * CGFloat(i) * (textWidth + gap), y: 0, width: textWidth + 2, height: bounds.height)
             }
             fade.frame = bounds
+            fade.startPoint.x = mirrored ? 1 : 0
+            fade.endPoint.x = mirrored ? 0 : 1
             fade.locations = [0, NSNumber(value: 10 / bounds.width), NSNumber(value: 1 - 18 / bounds.width), 1]
             let black = CGColor.black, clear = CGColor.clear
             // At rest the first letter is fully visible.
@@ -115,7 +131,7 @@ private struct Gliding: NSViewRepresentable {
             let distance = textWidth + gap
             let round = rest + distance / speed
             let glide = CAKeyframeAnimation(keyPath: "transform.translation.x")
-            glide.values = [0, 0, -distance]
+            glide.values = [0, 0, -distance * side]
             glide.keyTimes = [0, NSNumber(value: rest / round), 1]
             let dim = CAKeyframeAnimation(keyPath: "colors")
             dim.values = [still, still, moving, moving, still]

@@ -150,13 +150,23 @@ extension SelfTest {
         await snap("buttons", on: [.light, .dark])
         check(toolPlaces.count == 3 && buttonsInSight == 3, "with it there are three: \(buttonsInSight)")
 
-        // The other activities, one after the other.
+        // The pages after this one, and whoever keeps clicking comes past all of them.
         for i in 0..<2 {
-            guard model.tools.count == 2, case .activity(let id) = model.tools[i] else { check(false, "another activity on button \(i + 1)"); continue }
+            guard model.tools.count == 2, !model.tools.contains(.activity(IslandModel.musicID)) || i > 0 else { check(false, "another page on button \(i + 1)"); continue }
+            let next = model.tools[i]
             await press(toolPlaces[i].x, toolPlaces[i].y)
-            check(model.page == .activity(id), "button \(i + 1) opens the other activity: \(id)")
+            check(model.page == next, "button \(i + 1) opens another page: \(next)")
             await snap("button-\(i + 1)")
         }
+        model.expand(.activity(IslandModel.musicID))
+        var seen: Set<IslandModel.Page> = []
+        for _ in 0..<4 {
+            move(0, top + 60)
+            await wait(0.6)
+            await press(toolPlaces[0].x, toolPlaces[0].y)
+            model.page.map { _ = seen.insert($0) }
+        }
+        check(seen.count == 4 && seen.contains(.home), "the first button leads past all three activities and the overview: \(seen.count)")
         _ = command(.stop, "build")
         model.expand(.activity(IslandModel.musicID))
         move(0, top + 60)

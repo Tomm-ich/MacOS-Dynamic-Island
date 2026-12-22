@@ -22,9 +22,17 @@ extension SelfTest {
             model.collapse()
         }
         await overview("plain")
+        model.audio.pretend(output: "AirPods Pro of someone with a long name", battery: 84)
+        await overview("headphones")
         model.privacy.pretend(microphone: ["Zoom"], camera: true)
         await overview("microphone")
         model.privacy.pretend(microphone: [])
+        model.awake.start(for: 2 * hour)
+        await overview("awake")
+        model.awake.stop()
+        model.timer.start(272)
+        await overview("more-time")
+        model.timer.cancel()
         song("Red Lights", "Maximum Love", 205, playing: false)
         await overview("paused-music")
         song(long, long, 205, playing: false)
@@ -51,6 +59,13 @@ extension SelfTest {
             model.expand(.activity(IslandModel.timerID))
             if name == "minutes" { model.timer.togglePause() }
             await look("timer-" + name)
+        }
+        for (name, kind) in [("focus", TimerKind.focus(round: 1)), ("break", .pause(after: 4))] {
+            model.timer.start(kind.length ?? 0, kind)
+            model.expand(.activity(IslandModel.timerID))
+            await look("timer-" + name)
+            model.collapse()
+            await snap("10-timer-\(name)-closed")
         }
         model.timer.cancel()
 
@@ -100,7 +115,13 @@ extension SelfTest {
         await news("offline") { model.network.onNews(.offline) }
         await news("hotspot") { model.network.onNews(.hotspot) }
         await news("downloaded") { model.downloads.onFinish("Annual report 2026 (final version 3).pdf", nil) }
-        await news("timer") { model.timer.onFinish(1500) }
+        await news("timer") { model.timer.start(1500); model.timer.cancel(); model.timer.onFinish(1500, Date()) }
+        await news("timer-focus") { model.timer.start(1500, .focus(round: 2)); model.timer.cancel(); model.timer.onFinish(1500, Date()) }
+        await news("timer-break") { model.timer.start(300, .pause(after: 2)); model.timer.cancel(); model.timer.onFinish(300, Date()) }
+        await news("timer-missed") { model.timer.onFinish(23 * hour + 90, Date(timeIntervalSinceNow: -7 * hour)) }
+        await news("timer-missed-break") { model.timer.start(300, .pause(after: 2)); model.timer.cancel(); model.timer.onFinish(300, Date(timeIntervalSinceNow: -900)) }
+        await news("link") { model.linkFailed(tr("unknown option colour", "onbekende optie colour")) }
+        await news("link-long") { model.linkFailed(long) }
         await news("done") { _ = startBuild(); _ = command(.stop, "build") { $0.outcome = .success } }
         await news("failed") { _ = startBuild(); _ = command(.stop, "build") { $0.outcome = .failure } }
         await news("update") { _ = command(.start, "match") { $0.title = "Ajax – PSV"; $0.detail = "Goal, 67th minute"; $0.symbol = "soccerball"; $0.color = "red"; $0.value = "3-1"; $0.alert = true } }
