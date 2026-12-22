@@ -60,7 +60,7 @@ Would you rather have it as on iPhone, where a click goes straight to the app an
 
 ## Menu bar icons
 
-**Closed, the island stays beside your icons.** Eiland looks where they begin and fits in the room beside the notch. With little room you see only the essence of an activity on the left of the notch, and the third circle moves to the left side too.
+**Closed, the island stays beside your icons.** Eiland looks where they begin and fits in the room beside the notch. With little room you see only the essence of an activity on the left of the notch, and the circle of a third activity moves to the left side too.
 
 **Open, the island lies over the menu bar.** Move the pointer away and the menu bar is free again.
 
@@ -319,7 +319,7 @@ Run the unit tests:
 swift test
 ```
 
-The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. The number at the end picks a part: 1, 2, 3, 6, 7 or 8. Without a number they all run. Only part 1, which opens a menu, asks you to leave the Mac alone. Part 6 checks that the closed island is never drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links.
+The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. The number at the end picks a part: 1, 2, 3, 6, 7, 8, 9 or 10. Without a number they all run. Only part 1, which opens a menu, asks you to leave the Mac alone. Part 6 checks that the closed island is never drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links. Part 9 checks that icons make room and that the island steps back for a menu, so your own menu bar icons may move for a moment. Part 10 takes a picture of every page and every alert.
 
 ```bash
 swift build && mkdir -p .build/pictures/downloads && EILAND_DOWNLOADS=.build/pictures/downloads .build/debug/Eiland --selftest .build/pictures 2
