@@ -2,8 +2,8 @@
 # Builds dist/Eiland.app for this Mac. EILAND_ARCHS="arm64 x86_64" makes one app for every Mac.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION=3.2
-BUILD=8
+VERSION=3.3
+BUILD=9
 # Sign outside Documents: iCloud adds file attributes there that codesign refuses.
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
@@ -48,11 +48,15 @@ cat > "$APP/Contents/Info.plist" <<P
     <key>CFBundleURLSchemes</key><array><string>eiland</string></array>
   </dict></array>
   <key>NSAppleEventsUsageDescription</key><string>Eiland shows the artwork and controls the music you play.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Eiland shows your events and tells you when one is about to start. It only reads them.</string>
 </dict></plist>
 P
-# The one text that macOS shows for us, in Dutch. The app itself keeps its languages in the code.
+# The texts that macOS shows for us, in Dutch. The app itself keeps its languages in the code.
 mkdir -p "$APP/Contents/Resources/nl.lproj"
-echo '"NSAppleEventsUsageDescription" = "Eiland toont de albumhoes en bedient de muziek die je afspeelt.";' > "$APP/Contents/Resources/nl.lproj/InfoPlist.strings"
+cat > "$APP/Contents/Resources/nl.lproj/InfoPlist.strings" <<P
+"NSAppleEventsUsageDescription" = "Eiland toont de albumhoes en bedient de muziek die je afspeelt.";
+"NSCalendarsFullAccessUsageDescription" = "Eiland toont je activiteiten en meldt wanneer er een begint. Het leest ze alleen.";
+P
 xattr -cr "$APP"
 # A real identity keeps macOS's permissions across rebuilds; without one, sign ad hoc.
 IDENTITY="${EILAND_IDENTITY:-$(security find-identity -v -p codesigning | awk '/Apple Development|Developer ID/ {print $2; exit}')}"
@@ -61,7 +65,10 @@ codesign --force --options runtime --sign "$IDENTITY" "$APP/Contents/Helpers/eil
 cat > "$STAGE/app.entitlements" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict><key>com.apple.security.automation.apple-events</key><true/></dict></plist>
+<plist version="1.0"><dict>
+  <key>com.apple.security.automation.apple-events</key><true/>
+  <key>com.apple.security.personal-information.calendars</key><true/>
+</dict></plist>
 P
 codesign --force --options runtime --entitlements "$STAGE/app.entitlements" --sign "$IDENTITY" "$APP"
 codesign --verify --strict --deep "$APP"
