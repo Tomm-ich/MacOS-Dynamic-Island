@@ -146,17 +146,17 @@ final class ModelTests: XCTestCase {
 
     func testTheKeysGoBackToWhoeverTypes() {
         let keys = ShortcutKeys()
-        var since: TimeInterval = 100
-        keys.sinceAnyKey = { since }
+        // A moment and not a number of seconds, because a busy machine sleeps longer than it was told to.
+        var pressed = Date(timeIntervalSinceNow: -100)
+        keys.sinceAnyKey = { Date().timeIntervalSince(pressed) }
+        pressed = Date()
         keys.touched(.open, down: true)
-        since = 0
         XCTAssertFalse(keys.isTypingElsewhere, "still holding the key that opened it")
         keys.touched(.open, down: false)
         XCTAssertFalse(keys.isTypingElsewhere)
         Thread.sleep(forTimeInterval: 0.15)
-        since = 0.15
         XCTAssertFalse(keys.isTypingElsewhere)
-        since = 0
+        pressed = Date()
         XCTAssertTrue(keys.isTypingElsewhere)
     }
 
