@@ -340,6 +340,8 @@ extension SelfTest {
     /// No line of light around the island, on whatever menu bar and screen, unless macOS is asked for more contrast.
     /// And no shadow around a closed one.
     private func noLine(_ name: String) {
+        // Glass has one, and that is what makes it glass.
+        guard !model.isGlass else { return }
         guard let shot = shot() else { return check(false, "a picture: \(name)") }
         let g = model.geometry, m = model.metrics
         var points = 0, lines = 0, shadows = 0

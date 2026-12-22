@@ -94,7 +94,7 @@ struct AlertView: View {
                 Button { model.dismiss(alert.id) } label: {
                     Image(systemName: "xmark").font(.system(size: 18, weight: .medium)).foregroundStyle(.white)
                 }
-                .buttonStyle(RoundButton(background: Color(white: 0.25), size: 44))
+                .buttonStyle(RoundButton(background: .white.opacity(0.25), size: 44))
                 .accessibilityLabel("Stop")
             }
         default: EmptyView()

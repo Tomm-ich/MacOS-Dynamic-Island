@@ -119,7 +119,8 @@ struct IslandView: View {
             .compositingGroup()
             .clipShape(shape)
             // On the menu bar a shadow would only look like dirt between the icons, so only an open island has one.
-            .background { shape.fill(.black).shadow(color: .black.opacity(g.isPanel ? 0.35 : 0), radius: g.isPanel ? 12 : 0, y: g.isPanel ? 8 : 0) }
+            .background { Surface(shape: shape, glass: model.isGlass, shadow: g.isPanel) }
+            .overlay { GlassEdge(shape: shape, glass: model.isGlass) }
             .overlay {
                 ContrastLine(shape: shape)
                     // Not along the top of the screen, and not around the notch itself.
@@ -140,7 +141,8 @@ struct IslandView: View {
         let camera = g.floating && model.privacy.cameraInUse, rest = model.restingGeometry
         let size: CGFloat = g.isPanel ? 6 : 7
         let x: CGFloat = if g.isPanel { g.floating ? 0 : -g.notchWidth / 2 - 10 }
-            else if g.floating { rest.width / 2 - (model.presentation == .idle ? 12.5 : 6.5) }
+            // In the smallest pill there is nothing else, so there it stands in the middle.
+            else if g.floating { model.presentation == .idle && rest.width < 60 ? 0 : rest.width / 2 - (model.presentation == .idle ? 12.5 : 6.5) }
             // Beside the bare notch it stands in the middle of its own room, or the camera would cover part of it.
             else if model.strip.dot == .leading { -rest.width / 2 + (rest.leading > 0 ? 4.5 : 0) }
             else { rest.width / 2 - (rest.trailing > 0 ? 4.5 : 0) }
@@ -395,7 +397,7 @@ struct BubbleView: View {
 
     private var circle: some View {
         ZStack {
-            Circle().fill(.black)
+            Surface(shape: Circle(), glass: model.isGlass)
             ContrastLine(shape: Circle())
         }
         .frame(width: size, height: size)
@@ -418,6 +420,8 @@ struct BubblePicture: View {
     var body: some View {
         content
             .frame(width: size, height: size)
+            // Here and not on the circle itself, where it would shine through the island while the circle is under it.
+            .overlay { GlassEdge(shape: Circle(), glass: model.isGlass) }
             .scaleEffect(model.pressed == id ? 0.92 : 1)
             .allowsHitTesting(false)
             .accessibilityHidden(true)

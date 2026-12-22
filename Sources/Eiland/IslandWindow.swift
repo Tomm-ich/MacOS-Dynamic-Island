@@ -6,6 +6,7 @@ import SwiftUI
 /// A transparent window over the menu bar. It only takes clicks while the pointer is on the island.
 final class IslandPanel: NSPanel {
     static let size = CGSize(width: 860, height: 400)
+    var onPress: () -> Void = {}
 
     init() {
         super.init(contentRect: CGRect(origin: .zero, size: Self.size),
@@ -33,7 +34,10 @@ final class IslandPanel: NSPanel {
     /// built with the SDK of macOS 26, as GitHub does, the SwiftUI view keeps a right click and never asks for the menu.
     override func sendEvent(_ event: NSEvent) {
         let asksForMenu = event.type == .rightMouseDown || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
-        guard asksForMenu, let view = contentView, let menu = view.menu(for: event) else { return super.sendEvent(event) }
+        guard asksForMenu, let view = contentView, let menu = view.menu(for: event) else {
+            if event.type == .leftMouseDown { onPress() }
+            return super.sendEvent(event)
+        }
         NSMenu.popUpContextMenu(menu, with: event, for: view)
     }
 }
@@ -57,6 +61,12 @@ final class IslandController: NSObject, NSMenuDelegate {
     private var monitors: [Any] = []
     private var pointerTimer: Timer?
     private(set) weak var openMenu: NSMenu?
+    /// The screens there are. Made up in the self test.
+    var displays: () -> [Display] = { NSScreen.screens.map(\.display) }
+    /// The one the island stands on.
+    private(set) var display: Display?
+    private var settling: Task<Void, Never>?
+    let film = FilmWatch()
     private let menuBarRoom = MenuBarRoom()
     private(set) lazy var menuRetreat = MenuRetreat { [weak self] in self?.placeInMenuBar ?? .elsewhere }
     private var swipe = (dx: CGFloat(0), dy: CGFloat(0), done: false)
@@ -74,16 +84,25 @@ final class IslandController: NSObject, NSMenuDelegate {
         menuBarRoom.onChange = { [weak model] in if model?.firstIcon != $0 { model?.firstIcon = $0 } }
         // On a second menu bar the same icons have room enough, and what pushes them aside would be a hole in between.
         menuBarRoom.need = { [weak model] in
-            NSScreen.screensHaveSeparateSpaces && NSScreen.screens.count > 1 ? nil : model?.iconNeed
+            // Always asked for, or a change would go unnoticed once the second screen is gone.
+            let need = model?.iconNeed
+            return NSScreen.screensHaveSeparateSpaces && NSScreen.screens.count > 1 ? nil : need
         }
         menuRetreat.onChange = { [weak model] in model?.retreated = $0 }
+        film.display = { [weak self] in self.flatMap { $0.staysOutOfFilms ? $0.display : nil } }
+        film.onChange = { [weak self] in self?.show() }
+        panel.onPress = { [weak self] in self?.pressed() }
         place()
         panel.orderFrontRegardless()
-        NotificationCenter.default.addObserver(self, selector: #selector(place),
+        NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
-        // After a night's sleep macOS does not always say that the screens are back in their place.
-        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
-            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(woke), name: name, object: nil)
+        // After a night's sleep macOS does not always say that the screens are back in their place. Nor does it when
+        // someone else used this Mac in the meantime.
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(screensChanged), name: name, object: nil)
+        }
+        for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(viewChanged), name: name, object: nil)
         }
         watchPointer()
         watchUrgency()
@@ -92,6 +111,7 @@ final class IslandController: NSObject, NSMenuDelegate {
 
     /// Not in the self test, which decides for itself how much room there is.
     func watchMenuBar() {
+        film.start()
         menuBarRoom.start()
         watchNeed()
     }
@@ -105,43 +125,63 @@ final class IslandController: NSObject, NSMenuDelegate {
     // MARK: Position
 
     private var screen: NSScreen? {
-        let all = NSScreen.screens
-        let screens = all.map { ScreenChoice.Screen(id: $0.id, hasNotch: $0.safeAreaInsets.top > 0 && $0.auxiliaryTopLeftArea != nil) }
-        return ScreenChoice.index(in: screens, chosen: model.preferences.screen).map { all[$0] }
+        ScreenChoice.pick(from: displays(), chosen: model.preferences.screen).flatMap { chosen in NSScreen.screens.first { $0.id == chosen.id } }
     }
 
-    @objc private func place() {
-        guard let screen else { return }
-        let forced = ProcessInfo.processInfo.environment["EILAND_FLOATING"] != nil
-        if !forced, screen.safeAreaInsets.top > 0,
-           let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
-            model.metrics = NotchMetrics(width: right.minX - left.maxX, height: screen.safeAreaInsets.top, floating: false,
-                                         barHeight: max(screen.safeAreaInsets.top, screen.frame.maxY - screen.visibleFrame.maxY))
-        } else {
-            let bar = max(24, screen.frame.maxY - screen.visibleFrame.maxY)
-            model.metrics = NotchMetrics(width: 100, height: min(bar - 6, 24), floating: true, topInset: 3, barHeight: bar)
-        }
+    /// - Parameter again: only to be sure. The menu bar icons are left alone when all is as it was.
+    func place(again: Bool = false) {
+        // For a moment there may be no screen at all. Then it stays as it is, and macOS tells when there is one.
+        guard let new = ScreenChoice.pick(from: displays(), chosen: model.preferences.screen) else { return }
+        let metrics = new.metrics(floating: ProcessInfo.processInfo.environment["EILAND_FLOATING"] != nil)
+        let frame = new.place(for: IslandPanel.size), changed = new != display || panel.frame != frame
+        display = new
+        if model.metrics != metrics { model.metrics = metrics }
         followFullScreen()
-        let size = IslandPanel.size
-        panel.setFrame(CGRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height,
-                              width: size.width, height: size.height), display: true)
+        if panel.frame != frame { panel.setFrame(frame, display: true) }
+        guard changed || !again else { return }
+        // A second menu bar decides whether icons can make room at all.
+        menuBarRoom.needChanged()
         menuBarRoom.measure(after: 1)
     }
 
-    @objc private func woke() {
+    /// Screens came, went or woke up. macOS tells before everything is in its place: an external screen takes a moment, its
+    /// menu bar comes after that, and windows of a screen that is gone are pushed around. So this looks a few times more.
+    @objc func screensChanged() {
         place()
-        Task { [weak self] in
-            // An external screen takes a moment.
-            try? await Task.sleep(for: .seconds(3))
-            self?.place()
-            if self?.panel.isVisible == true { self?.panel.orderFrontRegardless() }
+        settling?.cancel()
+        settling = Task { [weak self] in
+            for pause in [0.6, 1.4, 1] {
+                try? await Task.sleep(for: .seconds(pause))
+                guard !Task.isCancelled else { return }
+                // By the last time the icons are back in the menu bar too.
+                self?.place(again: pause != 1)
+                self?.show()
+            }
         }
     }
+
+    /// Another space or another app. macOS once in a while forgets a window that belongs in every space.
+    @objc private func viewChanged() {
+        film.look()
+        if !panel.isOnActiveSpace { show() }
+    }
+
+    /// Puts the window in front, or away while a film without a space of its own lies over the screen.
+    private func show() {
+        guard staysOutOfFilms, !model.isUrgent else { return panel.orderFrontRegardless() }
+        if film.isThere { return panel.orderOut(nil) }
+        // From a space in full screen macOS itself keeps it away. Asking for it there would put it over the film after all.
+        if !NSApp.currentSystemPresentationOptions.contains(.fullScreen) { panel.orderFrontRegardless() }
+    }
+
+    /// Except when it is urgent.
+    private var staysOutOfFilms: Bool { model.metrics.floating || model.preferences.hidesInFullScreen }
 
     /// In full screen the notch sits in a black bar anyway, unless someone wants nothing at all there. A loose pill would
     /// lie over the film, so it always stays away. Except for a timer that rings: that needs a button to stop it.
     private func followFullScreen() {
-        let shows = model.isUrgent || !(model.metrics.floating || model.preferences.hidesInFullScreen)
+        let shows = model.isUrgent || !staysOutOfFilms
+        if film.isThere, shows != panel.isVisible { show() }
         let wanted: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, shows ? .fullScreenAuxiliary : .fullScreenNone]
         guard panel.collectionBehavior != wanted else { return }
         panel.collectionBehavior = wanted
@@ -150,7 +190,7 @@ final class IslandController: NSObject, NSMenuDelegate {
 
     private func watchUrgency() {
         withObservationTracking { _ = model.isUrgent; _ = model.preferences.hidesInFullScreen } onChange: { [weak self] in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.followFullScreen(); self?.watchUrgency() } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.film.look(); self?.followFullScreen(); self?.watchUrgency() } }
         }
     }
 
@@ -209,9 +249,16 @@ final class IslandController: NSObject, NSMenuDelegate {
         return CGPoint(x: mouse.x - panel.frame.midX, y: panel.frame.maxY - mouse.y)
     }
 
+    /// Someone presses while the pointer counts as on the island. Where a button or a circle was before the island got
+    /// another shape, there is nothing now, so that is a click beside it.
+    private func pressed() {
+        guard model.page != nil, model.takesClicks, !model.menuOpen, !model.geometry.contains(islandPoint) else { return }
+        model.collapse()
+    }
+
     private var pointerIsOnIsland: Bool {
         let point = islandPoint, m = model.metrics, g = model.geometry
-        if model.isGone { return false }
+        if model.isGone || !panel.isVisible { return false }
         if g.contains(point) {
             (model.openedFrom, model.leftBehind) = (nil, nil)
             return true
@@ -230,7 +277,7 @@ final class IslandController: NSObject, NSMenuDelegate {
     private var placeInMenuBar: Retreat.Place {
         guard model.stack.primary != nil || model.metrics.floating, model.page == nil, model.alert == nil, !model.menuOpen else { return .elsewhere }
         let point = islandPoint
-        guard (-2...model.metrics.barHeight).contains(point.y), abs(point.x) <= (screen?.frame.width ?? 0) / 2 else { return .elsewhere }
+        guard (-2...model.metrics.barHeight).contains(point.y), abs(point.x) <= (display?.frame.width ?? 0) / 2 else { return .elsewhere }
         if pointerIsOnIsland { return .island }
         let left = model.bubbles.indices.map { model.bubbleRect($0).minX }.reduce(model.geometry.minX, min)
         return .menuBar(near: (left - Retreat.reach...left).contains(point.x), x: point.x)
@@ -328,6 +375,18 @@ final class IslandController: NSObject, NSMenuDelegate {
         menu.addItem(ActionItem(tr("Icons Make Room", "Icoontjes maken ruimte"), on: model.preferences.makesRoom) { [model] in
             model.preferences.makesRoom.toggle()
         })
+        menu.addItem(ActionItem(tr("Keep It Small", "Klein houden"), on: model.preferences.keepsSmall) { [model] in
+            model.preferences.keepsSmall.toggle()
+        })
+        // Not where it would stay black anyway.
+        let access = NSWorkspace.shared, less = access.accessibilityDisplayShouldReduceTransparency, more = access.accessibilityDisplayShouldIncreaseContrast
+        if Finish.isClear(model.metrics.floating && Finish.hasGlass, lessTransparency: less, moreContrast: more) {
+            let looks = NSMenu()
+            for finish in Finish.allCases {
+                looks.addItem(ActionItem(finish.title, on: model.preferences.finish == finish) { [model] in model.preferences.finish = finish })
+            }
+            menu.addItem(submenu(tr("Look", "Uiterlijk"), looks))
+        }
         // The loose pill always stays away there.
         if !model.metrics.floating {
             menu.addItem(ActionItem(tr("Hide in Full Screen", "Verberg in volledig scherm"), on: model.preferences.hidesInFullScreen) { [model] in
@@ -473,6 +532,14 @@ final class IslandController: NSObject, NSMenuDelegate {
 }
 
 private extension NSScreen {
+    var display: Display {
+        var notch: CGSize?
+        if safeAreaInsets.top > 0, let left = auxiliaryTopLeftArea, let right = auxiliaryTopRightArea {
+            notch = CGSize(width: right.minX - left.maxX, height: safeAreaInsets.top)
+        }
+        return Display(id: id, frame: frame, bar: frame.maxY - visibleFrame.maxY, notch: notch)
+    }
+
     /// Stays the same when a screen is connected again, which its number does not.
     var id: String {
         let number = deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID ?? 0

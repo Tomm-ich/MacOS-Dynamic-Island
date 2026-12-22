@@ -26,8 +26,9 @@ final class SelfTest {
     /// part 1 opens a menu, and macOS shows one menu at a time, so do not run that part twice at once.
     /// 6 is about the menu bar icons and downloads, 7 and 8 about what 2.2 added. 4 and 5 were about the notepad.
     /// 9 is about the menus, 10 pictures every page, 11 and 12 measure the shape, the dots and the round buttons of 3.0,
-    /// 13 is about what macOS shows as well.
-    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13]
+    /// 13 is about what macOS shows as well, 20 about how small the island is and what it is made of, and
+    /// 21 about screens that come and go.
+    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 20, 21]
     /// Without a number they all run, one after another.
     let part = CommandLine.arguments.compactMap(Int.init).first
     var count = 0
@@ -66,9 +67,13 @@ final class SelfTest {
         model.duplicates.system = .init(majorVersion: 14, minorVersion: 4, patchVersion: 0)
         // Whoever has Spotify in front must not change the outcome.
         model.playerInFront.frontApp = { nil }
+        // Nor does a film they watch.
+        controller.film.hidesMenuBar = { false }
         // Far below the screen, so nobody who works on this Mac is bothered. Only the menu of part 1 shows.
-        if ProcessInfo.processInfo.environment["EILAND_SHOW"] == nil {
-            controller.panel.setFrameOrigin(CGPoint(x: controller.panel.frame.minX, y: -4000))
+        if ProcessInfo.processInfo.environment["EILAND_SHOW"] == nil, var display = controller.display {
+            display.frame.origin.y = -4000 + IslandPanel.size.height - display.frame.height
+            controller.displays = { [display] }
+            controller.place()
         }
         // Room enough for everything; part 6 is about less.
         model.firstIcon = model.metrics.width / 2 + 140
@@ -76,6 +81,7 @@ final class SelfTest {
         let chosen = UserDefaults.standard.object(forKey: "expandMode") != nil, mode = model.preferences.expandMode
         model.preferences.disabled.forEach(model.preferences.toggle)
         model.preferences.makesRoom = true
+        (model.preferences.keepsSmall, model.preferences.finish) = (false, .black)
         opens(by: .click)
         Task { [self] in
             await wait(0.5)
@@ -87,10 +93,12 @@ final class SelfTest {
             if part == nil || part == 7 { await inTheRoomOfARealMac(); await clearSwaps() }
             if part == nil || part == 8 { await callsAndStates(); await yourOwn() }
             if part == nil || part == 9 { await besideTheMenus() }
-            if part == nil || part == 10 { await pages() }
+            if part == nil || part == 10 { await pages(); await smallPictures() }
             if part == nil || part == 11 { await shapeOnTheWay() }
             if part == nil || part == 12 { await asDrawn(); await dots(); await roundButtons(); await clicks() }
             if part == nil || part == 13 { await duplicates(); await levels() }
+            if part == nil || part == 20 { inTheMenu(); await small(); await glass() }
+            if part == nil || part == 21 { await screens(); await beside() }
             print(failures == 0 ? "SELF TEST PASSED" : "SELF TEST: \(failures) FAILED")
             exit(failures == 0 ? 0 : 1)
         }

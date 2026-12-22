@@ -19,8 +19,9 @@ public struct IconNeed: Equatable, Sendable {
 
 extension StripLayout {
     /// What a closed island needs on the right of the notch to show everything in full.
-    public static func wanted(trailing: CGFloat, bubbles: Int, bubbleSize: CGFloat, dot: Bool) -> CGFloat {
-        let used = trailing + (dot ? dotWidth : 0) + CGFloat(bubbles) * (bubbleSize + IslandGeometry.bubbleGap)
+    /// - Parameter share: how much of the dot and the circles is on the right. Half, for a pill that stays in the middle with them.
+    public static func wanted(trailing: CGFloat, bubbles: Int, bubbleSize: CGFloat, dot: Bool, share: CGFloat = 1) -> CGFloat {
+        let used = trailing + share * ((dot ? dotWidth : 0) + CGFloat(bubbles) * (bubbleSize + IslandGeometry.bubbleGap))
         return used == 0 ? 0 : used + margin
     }
 }

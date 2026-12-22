@@ -10,7 +10,7 @@ final class ModelTests: XCTestCase {
 
     override func setUp() async throws {
         folder = FileManager.default.temporaryDirectory.appendingPathComponent("eiland-\(UUID().uuidString)")
-        for key in ["timerEnd", "timerPaused", "timerTotal", "timerKind", "disabledFeatures", "shortcut", "screen"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["timerEnd", "timerPaused", "timerTotal", "timerKind", "disabledFeatures", "shortcut", "screen", "keepsSmall", "finish"] { UserDefaults.standard.removeObject(forKey: key) }
     }
     override func tearDown() async throws { try? FileManager.default.removeItem(at: folder) }
 
@@ -35,6 +35,71 @@ final class ModelTests: XCTestCase {
         (c.id, c.title) = (id, id.capitalized)
         change(&c)
         return c
+    }
+
+    // MARK: Look
+
+    func testSmallTakesLessRoomAndOpensAsWideAsEver() {
+        for floating in [false, true] {
+            let model = model(floating: floating)
+            model.privacy.pretend(microphone: [])
+            for id in ["one", "two", "three"] { XCTAssertTrue(model.handle(start(id)).ok) }
+            let wide = model.geometry.width, need = model.iconNeed
+            XCTAssertEqual(model.bubbles.count, 2)
+            model.preferences.keepsSmall = true
+            XCTAssertEqual(model.bubbles.count, 1)
+            XCTAssertTrue(model.strip.minimal)
+            XCTAssertLessThan(model.geometry.width, wide - 30)
+            XCTAssertLessThan(model.iconNeed?.right ?? .infinity, (need?.right ?? 0) - 30)
+            // What it asks of the icons is enough to show it like that.
+            let end = (model.bubbles.indices.map { model.bubbleRect($0).maxX } + [model.geometry.maxX]).max() ?? 0
+            XCTAssertLessThanOrEqual(end, model.iconNeed?.right ?? 0)
+            model.expand(.home)
+            let open = model.geometry
+            model.collapse()
+            model.preferences.keepsSmall = false
+            model.expand(.home)
+            XCTAssertEqual(model.geometry, open)
+            model.collapse()
+            for id in ["one", "two", "three"] { model.remove("task:" + id) }
+        }
+    }
+
+    func testSmallAsksNothingOfTheIconsForOneActivityBesideANotch() {
+        let model = model()
+        model.preferences.keepsSmall = true
+        XCTAssertNil(model.iconNeed)
+        XCTAssertTrue(model.handle(start("one")).ok)
+        XCTAssertNil(model.iconNeed, "its picture stands on the left")
+        XCTAssertTrue(model.handle(start("two")).ok)
+        XCTAssertNotNil(model.iconNeed)
+        model.preferences.keepsSmall = false
+        // A loose pill is always there, but then a small one.
+        let loose = self.model(floating: true)
+        XCTAssertEqual(loose.geometry.width, 100)
+        XCTAssertEqual(loose.iconNeed, IconNeed(right: 58, left: 58))
+        loose.preferences.keepsSmall = true
+        XCTAssertEqual(loose.geometry.width, 38)
+        XCTAssertEqual(loose.iconNeed, IconNeed(right: 27, left: 27))
+        loose.preferences.keepsSmall = false
+    }
+
+    func testLessTransparencyOrMoreContrastMeansBlack() {
+        XCTAssertTrue(Finish.isClear(true, lessTransparency: false, moreContrast: false))
+        XCTAssertFalse(Finish.isClear(true, lessTransparency: true, moreContrast: false))
+        XCTAssertFalse(Finish.isClear(true, lessTransparency: false, moreContrast: true))
+        XCTAssertFalse(Finish.isClear(false, lessTransparency: false, moreContrast: false))
+    }
+
+    func testGlassIsOnlyForALooseIsland() {
+        let model = model(floating: true)
+        XCTAssertFalse(model.isGlass, "black, until someone chooses otherwise")
+        model.preferences.finish = .glass
+        XCTAssertEqual(model.isGlass, Finish.hasGlass)
+        model.metrics = NotchMetrics(width: 185, height: 32, floating: false)
+        XCTAssertFalse(model.isGlass)
+        XCTAssertEqual(Preferences().finish, .glass, "remembered for when it applies again")
+        model.preferences.finish = .black
     }
 
     // MARK: Timer

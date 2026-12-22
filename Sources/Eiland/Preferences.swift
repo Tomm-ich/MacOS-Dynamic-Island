@@ -35,6 +35,19 @@ enum ExpandMode: String, CaseIterable {
     }
 }
 
+/// What a loose island is made of. Beside a notch it is always black, because the notch is.
+enum Finish: String, CaseIterable {
+    case black, glass
+
+    var title: String { self == .black ? tr("Black", "Zwart") : "Liquid Glass" }
+
+    /// Only macOS 26 and later can make it.
+    static var hasGlass: Bool { if #available(macOS 26.0, *) { true } else { false } }
+
+    /// Whoever asks macOS for less transparency or more contrast gets black.
+    static func isClear(_ glass: Bool, lessTransparency: Bool, moreContrast: Bool) -> Bool { glass && !lessTransparency && !moreContrast }
+}
+
 @MainActor @Observable
 final class Preferences {
     private(set) var disabled: Set<Feature>
@@ -45,6 +58,9 @@ final class Preferences {
     var takesLevels: Bool { didSet { defaults.set(takesLevels, forKey: "levelKeys") } }
     /// Nothing at all beside the notch while an app fills the screen.
     var hidesInFullScreen: Bool { didSet { defaults.set(hidesInFullScreen, forKey: "hidesInFullScreen") } }
+    /// The closed island takes as little room as it can.
+    var keepsSmall: Bool { didSet { defaults.set(keepsSmall, forKey: "keepsSmall") } }
+    var finish: Finish { didSet { defaults.set(finish.rawValue, forKey: "finish") } }
     /// The screen that was chosen in the menu. nil: the one with the notch.
     var screen: String? { didSet { defaults.set(screen, forKey: "screen") } }
     /// The user turned the calendar on. Until then Eiland does not even look whether it may.
@@ -63,6 +79,8 @@ final class Preferences {
         makesRoom = !defaults.bool(forKey: "iconsStay")
         takesLevels = defaults.bool(forKey: "levelKeys")
         hidesInFullScreen = defaults.bool(forKey: "hidesInFullScreen")
+        keepsSmall = defaults.bool(forKey: "keepsSmall")
+        finish = defaults.string(forKey: "finish").flatMap(Finish.init) ?? .black
         screen = defaults.string(forKey: "screen")
         showsCalendar = defaults.bool(forKey: "calendar")
         shortcut = defaults.string(forKey: "shortcut").flatMap(Shortcut.init)
