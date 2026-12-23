@@ -137,6 +137,14 @@ final class FileWorkTests: XCTestCase {
         XCTAssertNil(work.summary)
     }
 
+    func testAFolderThatIsGoneIsNotShut() async throws {
+        // The queue itself fails the test when it asks where to save.
+        let (work, reports) = queue()
+        work.start([file("gone/a.png")], .convert(.jpeg))
+        try await until("done") { !work.isBusy }
+        XCTAssertEqual(reports().last?.results.map(\.outcome), [.failed(.gone)])
+    }
+
     // MARK: The island
 
     private func model() -> IslandModel {

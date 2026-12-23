@@ -59,6 +59,8 @@ public struct CallLink: Equatable {
         guard let parts = URLComponents(string: text, encodingInvalidCharacters: false), let scheme = parts.scheme?.lowercased(),
               parts.user == nil, parts.password == nil, parts.port == nil || parts.port == 443, let url = parts.url else { return nil }
         let host = parts.encodedHost?.lowercased() ?? "", path = parts.path.split(separator: "/").map(String.init)
+        // A step back would lead to another page than the one that is checked here.
+        guard !path.contains(".."), !path.contains(".") else { return nil }
         for service in Service.allCases {
             let app = service.schemes.contains(scheme)
             guard app || scheme == "https" else { continue }

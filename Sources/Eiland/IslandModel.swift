@@ -410,7 +410,7 @@ final class IslandModel {
         ]
         restoreActivities()
         startPlanned()
-        if preferences.showsCalendar { Task { await agenda.turnOn(openSettings: false) } }
+        if preferences.showsCalendar { Task { await agenda.turnOn(asks: false) } }
         if preferences.consumeFirstLaunch() { show(.welcome) }
     }
 

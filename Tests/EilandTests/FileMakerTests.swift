@@ -35,20 +35,40 @@ enum Sample {
         return CGImageDestinationFinalize(d)
     }
 
-    static func film(_ file: URL, _ width: Int, _ height: Int, frames: Int = 20, turned: Bool = false, rate: Int = 20_000_000) async throws {
+    /// Where a film can say where it was made.
+    enum Place: CaseIterable { case film, onlyThat, phone, track, timed }
+
+    static func film(_ file: URL, _ width: Int, _ height: Int, frames: Int = 20, turned: Bool = false, rate: Int = 20_000_000, place where_: Place = .film) async throws {
         let writer = try AVAssetWriter(outputURL: file, fileType: file.pathExtension == "mov" ? .mov : .mp4)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height, AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: rate]])
         if turned { input.transform = CGAffineTransform(rotationAngle: .pi / 2) }
+        // The second is the way an Android phone does it.
+        let about: AVMetadataIdentifier = where_ == .phone ? .quickTimeUserDataLocationISO6709 : .quickTimeMetadataLocationISO6709
         let place = AVMutableMetadataItem(), day = AVMutableMetadataItem()
-        (place.identifier, place.dataType, place.value) = (.quickTimeMetadataLocationISO6709, kCMMetadataBaseDataType_UTF8 as String, "+52.3702+004.8952/" as NSString)
+        (place.identifier, place.dataType, place.value) = (about, kCMMetadataBaseDataType_UTF8 as String, "+52.3702+004.8952/" as NSString)
         (day.identifier, day.dataType, day.value) = (.quickTimeMetadataCreationDate, kCMMetadataBaseDataType_UTF8 as String, "2026-07-01T12:00:00+0200" as NSString)
-        writer.metadata = [place, day]
+        writer.metadata = where_ == .film ? [place, day] : [.onlyThat, .phone].contains(where_) ? [place] : [day]
+        if where_ == .track { input.metadata = [place] }
         let pixels: [String: Any] = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height]
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: pixels)
         writer.add(input)
+        var along: AVAssetWriterInputMetadataAdaptor?
+        if where_ == .timed {
+            let kind = [kCMMetadataFormatDescriptionMetadataSpecificationKey_Identifier: AVMetadataIdentifier.quickTimeMetadataLocationISO6709.rawValue,
+                        kCMMetadataFormatDescriptionMetadataSpecificationKey_DataType: kCMMetadataBaseDataType_UTF8 as String] as CFDictionary
+            var format: CMFormatDescription?
+            CMMetadataFormatDescriptionCreateWithMetadataSpecifications(allocator: nil, metadataType: kCMMetadataFormatType_Boxed, metadataSpecifications: [kind] as CFArray, formatDescriptionOut: &format)
+            let input = AVAssetWriterInput(mediaType: .metadata, outputSettings: nil, sourceFormatHint: format)
+            along = AVAssetWriterInputMetadataAdaptor(assetWriterInput: input)
+            writer.add(input)
+        }
         guard writer.startWriting() else { throw XCTSkip("this Mac cannot make a film: \(String(describing: writer.error))") }
         writer.startSession(atSourceTime: .zero)
+        if let along {
+            along.append(AVTimedMetadataGroup(items: [place], timeRange: CMTimeRange(start: .zero, duration: CMTime(value: CMTimeValue(frames), timescale: 30))))
+            along.assetWriterInput.markAsFinished()
+        }
         for frame in 0..<frames {
             while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(4)) }
             var buffer: CVPixelBuffer?
@@ -242,6 +262,26 @@ final class FileMakerTests: XCTestCase {
             XCTAssertEqual(new.pathExtension, (name as NSString).pathExtension)
             XCTAssertFalse(film.words.contains("52.37"), film.words)
             XCTAssertTrue(seen.all.allSatisfy { (0...1).contains($0) })
+        }
+    }
+
+    func testWhereAFilmWasMadeIsGone() async throws {
+        func tells(_ file: URL) throws -> Bool { try Data(contentsOf: file).range(of: Data("52.3702".utf8)) != nil }
+        for (index, place) in Sample.Place.allCases.enumerated() {
+            let film = file("place-\(index).mov"), phone = file("place-\(index).mp4")
+            try await Sample.film(film, 2560, 1440, place: place)
+            XCTAssertTrue(try tells(film), "\(place): the original does say it")
+            var jobs: [(URL, FileAction)] = [(film, .smaller), (film, .convert(.mp4))]
+            if place == .phone {
+                try FileManager.default.copyItem(at: film, to: phone)
+                jobs.append((phone, .smaller))
+            }
+            for (film, action) in jobs {
+                let folder = out.appendingPathComponent(UUID().uuidString)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let made = try await FileMaker.make(film, action, in: folder), new = try XCTUnwrap(made)
+                XCTAssertFalse(try tells(new), "\(place), \(film.pathExtension), \(action)")
+            }
         }
     }
 

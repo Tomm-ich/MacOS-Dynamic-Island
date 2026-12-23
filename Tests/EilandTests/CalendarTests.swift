@@ -129,9 +129,21 @@ final class CalendarTests: XCTestCase {
     func testAtTheStartItNeverOpensSystemSettings() async {
         let model = model()
         source.access = .refused
-        let on = await model.agenda.turnOn(openSettings: false)
+        let on = await model.agenda.turnOn(asks: false)
         XCTAssertFalse(on)
         XCTAssertEqual(opened, [])
+    }
+
+    func testAtTheStartItNeverAsks() async {
+        let model = model()
+        // It was on, but macOS forgot the answer after an update.
+        source.access = .unknown
+        let on = await model.agenda.turnOn(asks: false)
+        XCTAssertFalse(on || model.agenda.isOn)
+        XCTAssertEqual(source.asked, 0)
+        await model.agenda.turnOn()
+        XCTAssertTrue(model.agenda.isOn)
+        XCTAssertEqual(source.asked, 1, "a click in the menu does ask")
     }
 
     func testWhenThePermissionIsTakenBack() async throws {
@@ -223,7 +235,7 @@ final class CalendarTests: XCTestCase {
         model.agenda.turnOff()
         let second = self.model()
         now.addTimeInterval(180)
-        await second.agenda.turnOn(openSettings: false)
+        await second.agenda.turnOn(asks: false)
         await second.agenda.settled()
         XCTAssertNil(second.alert)
         XCTAssertEqual(second.stack.ids, [])

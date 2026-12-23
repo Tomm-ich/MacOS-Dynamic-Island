@@ -19,6 +19,8 @@ final class FileDrag {
     /// Read only when they are really above the island, and gone as soon as they are not.
     private var files: [URL] = []
     private var timer: Timer?
+    /// So many looks ago the button of the mouse went up.
+    private var released = 0
     /// Close enough for the window to take them.
     private(set) var isNear = false
 
@@ -31,7 +33,13 @@ final class FileDrag {
     func moved() {
         let point = pointer()
         guard isNear || (-2...120).contains(point.y) else { return }
-        guard isDown() || !isNear else { return end() }
+        guard isDown() || !isNear else {
+            // macOS tells only after this that the files were dropped. Without waiting for it they would be gone by then.
+            released += 1
+            if model.offer?.lit == nil || released > 6 { end() }
+            return
+        }
+        released = 0
         var near = panel?.isVisible == true && model.takesFiles && reaches(point)
         // Only up here does it matter what it is.
         if near { near = watch.isDraggingFiles(count: count, types: types) }
@@ -40,7 +48,8 @@ final class FileDrag {
 
     private func reaches(_ point: CGPoint) -> Bool {
         if model.offer != nil { return DropZone.stays(point, page: model.geometry) }
-        return DropZone.opens(point, closed: model.geometry, page: model.dropGeometry, barHeight: model.metrics.barHeight)
+        let page = model.dropGeometry, bar = model.metrics.barHeight
+        return DropZone.opens(point, closed: model.geometry, page: page, barHeight: bar)
     }
 
     private func begin() {

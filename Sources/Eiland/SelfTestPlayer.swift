@@ -104,13 +104,14 @@ extension SelfTest {
         check(model.music.extras.order == .init() && model.page != nil, "what a player does not allow does nothing")
 
         // The favorite is in the menu, only for Apple Music.
-        func item() -> NSMenuItem? { controller.menu().items.first { $0.title == tr("Add to Favorites", "Voeg toe aan favorieten") } }
+        let add = tr("Add to Favorites", "Voeg toe aan favorieten"), remove = tr("Remove from Favorites", "Verwijder uit favorieten")
+        func item() -> NSMenuItem? { controller.menu().items.first { [add, remove].contains($0.title) } }
         check(item() == nil, "no favorites for Spotify")
         play("Red Lights", "Maximum Love", order: .init(shuffles: false, repeats: .off))
-        for wanted in [NSControl.StateValue.on, .off] {
+        for wanted in [remove, add] {
             if let item = item(), let action = item.action { NSApp.sendAction(action, to: item.target, from: item) }
             await wait(0.2)
-            check(item()?.state == wanted && item()?.isEnabled == true, wanted == .on ? "a favorite gets a check mark" : "and loses it again")
+            check(item()?.title == wanted && item()?.isEnabled == true, wanted == remove ? "a favorite can be taken off again" : "and put back on")
         }
         model.collapse()
         model.music.stop()

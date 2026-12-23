@@ -32,6 +32,9 @@ final class CallLinkTests: XCTestCase {
             "https://zoom.us@evil.com/j/123", "https://zoom.us:pass@evil.com/j/123", "https://evil.com@zoom.us/j/123", "https://evil.com\\@zoom.us/j/123",
             // Letters from another alphabet, and hidden ones.
             "https://z\u{043E}\u{043E}m.us/j/123", "https://zoom%2Eus.evil.com/j/123", "https://zoom.us\u{200B}.evil.com/j/123", "https://zoom.us%00.evil.com/j/123",
+            // One step back, to a page of the same site that sends you on to any other.
+            "https://meet.google.com/abc-defg-hij/../linkredirect?dest=https://evil.com/", "https://meet.google.com/abc-defg-hij/%2e%2e/linkredirect?dest=https://evil.com/",
+            "https://meet.google.com/abc-defg-hij/%2E./linkredirect?dest=https://evil.com/", "https://zoom.us/j/1/../../signin", "https://zoom.us/j/./../signin",
             // Not safe, or not theirs.
             "http://zoom.us/j/123", "ftp://zoom.us/j/123", "javascript:alert(1)//zoom.us/j/1", "file:///Applications/zoom.us/j/1", "https://zoom.us:8443/j/123",
             "zoommtg://evil.com/join?confno=1", "zoommtg://zoom.us.evil.com/join", "zoommtg:join", "msteams://evil.com/l/meetup-join/1/0", "jitsi-meet://evil.com/Room",

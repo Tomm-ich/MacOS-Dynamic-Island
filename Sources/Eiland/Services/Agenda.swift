@@ -39,18 +39,19 @@ final class Agenda {
 
     // MARK: On and off
 
+    /// - Parameter asks: whether someone just chose it. When Eiland starts, nobody waits for a question or for System Settings.
     /// - Returns: whether it is on now. When it was refused before, only the user can change that, in System Settings.
     @discardableResult
-    func turnOn(openSettings: Bool = true, onceAllowed: @escaping () -> Void = {}) async -> Bool {
+    func turnOn(asks: Bool = true, onceAllowed: @escaping () -> Void = {}) async -> Bool {
         guard !isOn else { return true }
         let source = source ?? makeSource()
         self.source = source
         switch source.access {
         case .granted: break
         // Asked and answered with no. macOS may take a moment before it says so itself.
-        case .unknown: guard await source.ask() else { turnOff(); return false }
+        case .unknown: guard asks, await source.ask() else { turnOff(); return false }
         case .refused:
-            guard openSettings, let url = Self.settings else { turnOff(); return false }
+            guard asks, let url = Self.settings else { turnOff(); return false }
             openLink(url)
             wait(for: source, onceAllowed)
             return false

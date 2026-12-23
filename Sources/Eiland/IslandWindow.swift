@@ -448,7 +448,7 @@ final class IslandController: NSObject, NSMenuDelegate {
         guard let song = music.track, song.player == .music,
               model.stack.visible.contains(IslandModel.musicID) || model.page == .activity(IslandModel.musicID) else { return nil }
         let isOne = music.extras.favorite == true
-        let item = ActionItem(tr("Add to Favorites", "Voeg toe aan favorieten"), on: isOne) {
+        let item = ActionItem(isOne ? tr("Remove from Favorites", "Verwijder uit favorieten") : tr("Add to Favorites", "Voeg toe aan favorieten")) {
             Task { if !(await music.setFavorite(!isOne, for: song)) { NSSound.beep() } }
         }
         item.isEnabled = !music.controlDenied

@@ -3,7 +3,7 @@ import AppKit
 import EilandCore
 
 /// A drag from another app that does not exist. The window gets the same questions as from macOS.
-private final class PretendDrag: NSObject, NSDraggingInfo {
+final class PretendDrag: NSObject, NSDraggingInfo {
     let draggingPasteboard = NSPasteboard.withUniqueName()
     weak var window: NSWindow?
     var draggingLocation = CGPoint.zero
@@ -109,6 +109,8 @@ extension SelfTest {
         check(model.offer?.actions == [.airDrop, .convert(.m4a)] && model.offer?.lit == 1, "two targets for a sound")
         await look("drop-two")
         await letGo()
+        // It first waits whether macOS still tells of a drop.
+        await wait(0.5)
         check(model.offer == nil, "letting go without a drop closes it")
         away()
         await wait(0.4)
@@ -146,8 +148,10 @@ extension SelfTest {
         info = begin([photo as NSURL], file)
         _ = drag(0, 20, info)
         _ = drag(0, 60, info)
-        check(view.performDragOperation(info), "takes a photo to make it smaller")
+        // As macOS does it: first the button goes up, and then comes the drop.
         down = false
+        await wait(0.1)
+        check(view.performDragOperation(info), "takes a photo to make it smaller")
         for _ in 0..<100 where model.alert == nil { await wait(0.1) }
         let new = folder.appendingPathComponent("Holiday (" + tr("smaller", "kleiner") + ").jpg")
         check(FileManager.default.fileExists(atPath: new.path) && FileManager.default.fileExists(atPath: photo.path), "the smaller one is next to the original")

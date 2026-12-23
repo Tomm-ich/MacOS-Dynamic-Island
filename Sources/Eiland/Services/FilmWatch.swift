@@ -12,6 +12,7 @@ final class FilmWatch {
     var display: () -> Display? = { nil }
     private(set) var isThere = false
     private var timer: Timer?
+    private var runs = false
 
     // Replaceable, because a test must not fill the screen of the Mac it runs on.
     var hidesMenuBar: () -> Bool = {
@@ -22,8 +23,18 @@ final class FilmWatch {
     var windows: () -> [Window] = FilmWatch.windowsOnScreen
     var mainTop: () -> CGFloat = { NSScreen.screens.first?.frame.maxY ?? 0 }
 
-    /// macOS does not say so when it happens. A look takes a seventh of a millisecond.
+    var isLooking: Bool { timer != nil }
+
     func start() {
+        runs = true
+        look()
+    }
+
+    /// macOS does not say so when it happens. A look takes a seventh of a millisecond, and beside a notch there is mostly
+    /// nothing to look for.
+    private func keepLooking(_ on: Bool) {
+        guard on != (timer != nil) else { return }
+        guard on else { timer?.invalidate(); return timer = nil }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
         timer.tolerance = 0.4
         RunLoop.main.add(timer, forMode: .common)
@@ -31,6 +42,7 @@ final class FilmWatch {
     }
 
     func look() {
+        keepLooking(runs && display() != nil)
         let there = covers()
         guard there != isThere else { return }
         isThere = there

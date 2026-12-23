@@ -176,7 +176,11 @@ enum FileMaker {
             session.outputURL = new
             session.outputFileType = type
             session.shouldOptimizeForNetworkUse = true
-            if let about { session.metadata = about }
+            if let about {
+                session.metadata = about
+                // A place can also be in the track itself, or in one of its own. This takes it out there.
+                session.metadataItemFilter = .forSharing()
+            }
             await run(session, new, atMost: atMost, progress)
             try Task.checkCancellation()
             if session.status == .completed { return new }

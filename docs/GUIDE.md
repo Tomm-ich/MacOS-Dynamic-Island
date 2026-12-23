@@ -96,7 +96,7 @@ Works with Spotify and Apple Music. Drag the time bar to jump, or click the artw
 
 **Shuffle and repeat** are at both ends of the row with the large buttons. A dot under the button means that it is on. In Apple Music, Repeat goes from the whole list to one song and then off. Spotify only lets other apps turn it on and off. When a button is dim and does nothing, the player does not allow it now, as with live radio.
 
-**Add to Favorites.** While Apple Music plays, right-click the island and choose **Add to Favorites**. Choose it again to take the song off. Spotify has no way to do this from another app.
+**Add to Favorites.** While Apple Music plays, right-click the island and choose **Add to Favorites**. The same place then says **Remove from Favorites**. Spotify has no way to do this from another app.
 
 **Show New Songs.** Choose this in the menu, and the island opens for a moment when another song begins, with its cover, title and artist. It stays quiet when you skipped to the song in the island yourself. Off until you turn it on.
 
@@ -414,7 +414,7 @@ Eiland follows **Reduce motion**, **Reduce transparency** and **Increase contras
 
 **The music is not in the island.** While the player itself is in front with a window open, the music stays out of the island. Go to another app and it comes back.
 
-**No events in the calendar.** Allow Eiland in **System Settings** > **Privacy & Security** > **Calendars**. After an update macOS may ask again.
+**No events in the calendar.** Allow Eiland in **System Settings** > **Privacy & Security** > **Calendars**. After an update macOS may have forgotten your answer. Then choose **Calendar** in the menu again.
 
 **Nothing happens when I drag a file to the island.** Check that **Live Activities** > **Files You Drop** is on in the menu. While a timer rings, its buttons go first.
 

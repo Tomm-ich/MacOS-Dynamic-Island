@@ -106,6 +106,7 @@ final class FileWork: NSObject, NSSharingServiceDelegate {
             }
             var outcome = FileReport.Outcome.noSmaller
             do {
+                guard FileManager.default.fileExists(atPath: file.path) else { throw FileFailure.gone }
                 let workshop = try own[place.folder] ?? FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: place.folder, create: true)
                 own[place.folder] = workshop
                 workshops.insert(workshop)
@@ -170,7 +171,8 @@ final class FileWork: NSObject, NSSharingServiceDelegate {
     /// The folders where nothing can be added. Looking inside lets macOS ask now whether Eiland may, and not after a long film.
     nonisolated private static func shut(_ folders: Set<URL>) async -> Set<URL> {
         folders.filter { folder in
-            if let open = opendir(folder.path) { closedir(open) } else if errno == EPERM { return true }
+            // Gone is something else than shut.
+            if let open = opendir(folder.path) { closedir(open) } else if errno == EPERM { return true } else if errno == ENOENT { return false }
             return access(folder.path, W_OK) != 0
         }
     }
