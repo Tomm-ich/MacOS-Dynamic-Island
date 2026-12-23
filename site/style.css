@@ -649,6 +649,10 @@ footer a { color: #424245; }
   .event .round::before { inset: calc(13.5 * var(--u) - 22px); }
   .round::before, .keys button::before { content: ""; position: absolute; inset: -3px; }
   .keys button::before { inset: 0 min(-3px, 24 * var(--u) - 22px) min(-3px, 48 * var(--u) - 44px); }
+  .ready, .ways button { position: relative; }
+  .ready::before, .ways button::before { content: ""; position: absolute; inset: min(0px, 50% - 22px) 0; }
+  /* Not over the switch above it. */
+  .ready::before { top: max(-12 * var(--u), 50% - 22px); }
   .minutes button { position: relative; }
   .minutes button::before { content: ""; position: absolute; inset: min(0px, 26 * var(--u) - 22px); }
   #prompt { padding-bottom: 4px; }
@@ -713,6 +717,10 @@ footer a { color: #424245; }
   .island .view > * { animation-name: show; }
   .bars.play i, .turn.spin svg:not(.i), .roll.long span { animation: none; }
   .bars.play i { height: var(--p); }
+  .new .file { animation: none; }
+  .popup { transform: none; transition: opacity .25s; }
+  .popup i { transition: none; }
+  .told { transform: translate(-50%, 0); transition: opacity .25s; }
   .button, .chips button, .round, .keys button, .minutes button, .ways button, .ready, .setup button > i::after, summary::after, .toggle span::after { transition: none; }
 }
 @media (prefers-contrast: more) {

@@ -132,7 +132,19 @@ const TRY = {
   download: i => { i.close(); download(i); },
   goal: i => i.show(GOAL, 4),
 };
-$$('[data-try]').forEach(button => button.addEventListener('click', () => { play.listeners.forEach(call => call()); TRY[button.dataset.try](play); }));
+/// What someone hears who does not see it.
+const HEARD = {
+  music: i => `Now playing: ${i.track.title}, ${i.track.artist}`,
+  timer: () => 'A timer of 5 minutes has started',
+  download: i => `${i.tasks.download.title} is downloading`,
+  goal: () => `${GOAL.title}, ${GOAL.value}. ${GOAL.detail}`,
+};
+$$('[data-try]').forEach(button => button.addEventListener('click', () => {
+  const what = button.dataset.try;
+  play.listeners.forEach(call => call());
+  TRY[what](play);
+  say(HEARD[what](play));
+}));
 louder($('#turn-up'), play);
 
 // MARK: Focus
