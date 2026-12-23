@@ -323,17 +323,27 @@ final class VideoTests: XCTestCase {
     func testTheScriptsForFilms() {
         for player in Player.films {
             let script = PlayerScripts.script(player, PlayerScripts.reading(player))
-            XCTAssertTrue(script.hasPrefix("if application id \"\(player.rawValue)\" is running then"), "never starts a player")
+            if player != .vlc { XCTAssertTrue(script.hasPrefix("if application id \"\(player.rawValue)\" is running then"), "never starts a player") }
             XCTAssertTrue(script.contains("with timeout of 3 seconds"))
             XCTAssertTrue(script.contains("\"stopped\""))
         }
-        XCTAssertEqual(PlayerScripts.press(play: false, .vlc), "if playing is true then play", "there play is also pause")
-        XCTAssertEqual(PlayerScripts.press(play: true, .vlc), "if playing is false then play")
+        XCTAssertEqual(PlayerScripts.press(play: false, .vlc), "if «property AAPL» is true then «event VLC#VLC1»", "there play is also pause")
+        XCTAssertEqual(PlayerScripts.press(play: true, .vlc), "if «property AAPL» is false then «event VLC#VLC1»")
         XCTAssertEqual(PlayerScripts.press(play: false, .spotify), "pause")
         XCTAssertEqual(PlayerScripts.seek(to: 12, .music), "set player position to 12")
-        XCTAssertEqual(PlayerScripts.seek(to: 12, .vlc), "set current time to 12")
+        XCTAssertEqual(PlayerScripts.seek(to: 12, .vlc), "set «property AACT» to 12")
         XCTAssertTrue(PlayerScripts.seek(to: 12, .quickTime, file: "A").contains("set current time of f to 12"))
         XCTAssertEqual(PlayerScripts.quoted("a \"b\" \\ c"), "\"a \\\"b\\\" \\\\ c\"", "a title must never become part of the script")
+    }
+
+    /// Words of VLC, or its name in the wrong place, and making the script already opens VLC.
+    func testAScriptForVLCNeedsNoWordsFromVLC() {
+        for body in [PlayerScripts.reading(.vlc), PlayerScripts.press(play: true, .vlc), PlayerScripts.seek(to: 12, .vlc)] {
+            let script = PlayerScripts.script(.vlc, body)
+            XCTAssertTrue(script.hasPrefix("set player to \"org.videolan.vlc\"\nif application id player is running then"))
+            XCTAssertFalse(script.contains("application id \""))
+            for word in ["current item", "current time", "then play"] { XCTAssertFalse(script.contains(word), word) }
+        }
     }
 
     // MARK: Titles from every app

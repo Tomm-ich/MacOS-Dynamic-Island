@@ -220,16 +220,13 @@ extension SelfTest {
 
     /// The helper of macOS, for real. It is only asked about an app that does not exist, so it has nothing to tell.
     private func titles() async {
-        let every = EveryPlayer(), pretend = ProcessInfo.processInfo.environment["EILAND_PRETEND_PLAYER"]
+        let every = EveryPlayer()
         var news: [NowPlaying] = []
         every.onNews = { news.append($0) }
-        every.follow([pretend ?? "local.eiland.nobody"])
+        every.follow(["local.eiland.nobody"])
         for _ in 0..<50 where news.isEmpty { await wait(0.1) }
         check(every.isRunning && every.failures == 0, "the helper runs")
-        check(news.first.map { $0.app == pretend } == true, "and has nothing to say about someone who is not there: \(news.count)")
-        if pretend != nil {
-            for new in news { print("       ", new.title ?? "-", new.artist ?? "-", new.length, new.playing ?? false, new.can ?? [], new.picture?.count ?? 0) }
-        }
+        check(news.first == NowPlaying(), "and has nothing to say about someone who is not there: \(news.count)")
         every.follow([])
         check(!every.isRunning, "without anyone to follow it stops")
         await wait(2.5)

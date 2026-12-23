@@ -111,8 +111,19 @@ final class EveryPlayer {
             if (!request || request.isNil()) return
             const input = $.NSFileHandle.fileHandleWithStandardInput, output = $.NSFileHandle.fileHandleWithStandardOutput
             const center = $.NSNotificationCenter.defaultCenter, prefix = 'kMRMediaRemoteNowPlaying'
-            let apps = [], told = '', shown = '', going = true
+            let apps = [], told = '', shown = '', going = true, keeper = null
             function tell(what) { output.writeData($(what + '\n').dataUsingEncoding($.NSUTF8StringEncoding)) }
+            // The picture comes later than the title, and only to someone who waits for it.
+            function pictureOf(title) {
+                try {
+                    const queue = keeper.response.playbackQueue, all = queue.isNil() ? [] : queue.contentItems
+                    for (let i = 0; i < all.count; i++) {
+                        const item = all.objectAtIndex(i), art = item.artwork
+                        if (ObjC.unwrap(item.metadata.title) === title && !art.isNil() && !art.imageData.isNil()) return art.imageData
+                    }
+                } catch (e) {}
+                return null
+            }
             function look() {
                 let now = {}, picture = null
                 const path = request.localNowPlayingPlayerPath
@@ -131,8 +142,8 @@ final class EveryPlayer {
                         now = { app, playing: !!request.localIsPlaying, title: get('Title'), artist: get('Artist'), album: get('Album'),
                                 duration: get('Duration'), elapsed: get('ElapsedTime'), rate: get('PlaybackRate'), type: get('MediaType'),
                                 at: at.isNil() ? undefined : at.timeIntervalSince1970, can: can.sort((a, b) => a - b) }
-                        const data = raw('ArtworkData')
-                        if (!data.isNil()) picture = { name: [app, now.title, get('ArtworkIdentifier'), data.length].join(), data }
+                        const data = raw('ArtworkData').isNil() ? pictureOf(now.title) : raw('ArtworkData')
+                        if (data) picture = { name: [app, now.title, get('ArtworkIdentifier'), data.length].join(), data }
                     }
                 }
                 const text = JSON.stringify(now)
@@ -142,8 +153,10 @@ final class EveryPlayer {
                     tell(JSON.stringify({ app: now.app, title: now.title, picture: picture.data.base64EncodedStringWithOptions(0).js }))
                 }
             }
+            const later = { types: ['void', ['id', 'id']], implementation: look }
             ObjC.registerSubclass({ name: 'EilandEars', methods: {
                 'changed:': { types: ['void', ['id']], implementation: look },
+                'controller:didLoadResponse:': later, 'controller:didUpdateResponse:': later, 'controller:didLoadArtworkForContentItems:': later,
                 'asked:': { types: ['void', ['id']], implementation: () => {
                     const data = input.availableData
                     if (data.length == 0) { going = false; return }
@@ -161,8 +174,20 @@ final class EveryPlayer {
             center.addObserverSelectorNameObject(ears, 'asked:', 'NSFileHandleDataAvailableNotification', input)
             ObjC.bindFunction('MRMediaRemoteRegisterForNowPlayingNotifications', ['void', ['id']])
             $.MRMediaRemoteRegisterForNowPlayingNotifications($.NSOperationQueue.mainQueue.underlyingQueue)
+            try {
+                const queue = $.NSClassFromString('MRPlaybackQueueRequest').defaultPlaybackQueueRequest
+                queue.setArtworkWidth(256)
+                queue.setArtworkHeight(256)
+                const wish = $.NSClassFromString('MRNowPlayingControllerConfiguration').alloc
+                    .initWithDestination($.NSClassFromString('MRDestination').localDestination)
+                wish.setRequestPlaybackQueue(true)
+                wish.setPlaybackQueueRequest(queue)
+                keeper = $.NSClassFromString('MRNowPlayingController').alloc.initWithConfiguration(wish)
+                keeper.setDelegate(ears)
+                keeper.beginLoadingUpdates
+            } catch (e) { keeper = null }
             input.waitForDataInBackgroundAndNotify
-            while (going) {
+            while (going && ears) {
                 const waited = $.NSRunLoop.currentRunLoop.runModeBeforeDate($.NSDefaultRunLoopMode, $.NSDate.dateWithTimeIntervalSinceNow(60))
                 if (!waited) $.NSThread.sleepForTimeInterval(0.5)
             }
