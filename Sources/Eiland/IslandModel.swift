@@ -37,6 +37,8 @@ final class IslandModel {
     let audio = AudioMonitor()
     let liveSound = LiveSound()
     let downloads = DownloadMonitor()
+    /// What is coming in right now, the one that began first in front.
+    private(set) var downloading: [Download] = []
     let files = FileWork()
     let privacy = PrivacyMonitor()
     let network = NetworkMonitor()
@@ -340,7 +342,9 @@ final class IslandModel {
             // The artwork reaches up beside the notch.
             if !floating { size.width = max(size.width, metrics.width + 2 * 86) }
         case .activity(Self.timerID): size = floating ? PanelLayout.timerFloating : PanelLayout.timer
-        case .activity(let id): size.height += tasks[id].map(TaskPage.extraHeight) ?? 0
+        case .activity(let id):
+            size.height += tasks[id].map(TaskPage.extraHeight) ?? 0
+            if id == Self.downloadsID, showsEachDownload { size.height += DownloadList.height(downloading.count) }
         }
         // The round buttons have to fit beside the notch, which is wider on some screens.
         if !floating { size.width = max(size.width, metrics.width + 2 * PanelLayout.toolsWidth(tools.count + 1)) }
@@ -834,16 +838,22 @@ final class IslandModel {
         alerts[index].kind = .power(reading)
     }
 
-    private func downloadsChanged(_ summary: DownloadMonitor.Summary?) {
-        guard preferences.isOn(.downloads), let summary else { return remove(Self.downloadsID) }
-        let format = { (bytes: Int64) in ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
-        let title = summary.count > 1 ? "\(summary.count) downloads" : summary.name ?? "Download"
-        let detail = summary.total.map { tr("\(format(summary.received)) of \(format($0))", "\(format(summary.received)) van \(format($0))") }
-            ?? (summary.received > 0 ? format(summary.received) : nil)
-        tasks[Self.downloadsID] = TaskInfo(id: Self.downloadsID, title: title, detail: detail, symbol: "arrow.down", color: .blue,
-                                           progress: summary.progress, started: tasks[Self.downloadsID]?.started ?? Date(),
-                                           attached: true, file: summary.file ?? DownloadMonitor.folder)
+    private func downloadsChanged(_ now: [Download]) {
+        downloading = preferences.isOn(.downloads) ? now : []
+        guard let first = downloading.first else { return remove(Self.downloadsID) }
+        let isOne = downloading.count == 1
+        tasks[Self.downloadsID] = TaskInfo(id: Self.downloadsID, title: isOne ? first.shownName : "\(downloading.count) downloads", detail: Download.size(now.received, of: now.total),
+                                           symbol: "arrow.down", color: .blue, progress: now.progress, started: tasks[Self.downloadsID]?.started ?? Date(),
+                                           attached: true, file: (isOne ? first.file : nil) ?? DownloadMonitor.folder)
         stack.add(Self.downloadsID)
+    }
+
+    /// Underneath what they are together. One download has nothing more to tell.
+    var showsEachDownload: Bool { preferences.listsDownloads && downloading.count > 1 }
+    func show(_ download: Download) {
+        guard let file = download.file ?? DownloadMonitor.folder else { return }
+        reveal(file)
+        collapse()
     }
 
     private func downloaded(_ name: String?, _ file: URL?) {
@@ -1239,12 +1249,13 @@ final class IslandModel {
             self?.show(.connected(name: "AirPods (demo)", symbol: "airpods.pro", how: tr("Connected", "Verbonden"), battery: 92))
             guard await pause(4) else { return }
             let name = tr("Holiday photos (demo).zip", "Vakantiefoto's (demo).zip"), size: Int64 = 48_000_000
+            var download = Download(name: name, received: 0, total: size)
             for step in 0...20 {
-                self?.downloadsChanged(.init(count: 1, name: name, progress: Double(step) / 20,
-                                             received: size / 20 * Int64(step), total: size))
+                download.received = size / 20 * Int64(step)
+                self?.downloadsChanged([download])
                 guard await pause(0.3) else { break }
             }
-            self?.downloadsChanged(nil)
+            self?.downloadsChanged([])
             self?.downloaded(name, nil)
         }
     }

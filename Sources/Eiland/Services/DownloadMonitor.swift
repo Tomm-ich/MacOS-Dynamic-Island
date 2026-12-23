@@ -5,24 +5,13 @@ import Foundation
 /// Finder shows a bar under the file. Listening to that needs no access to the files themselves.
 @MainActor
 final class DownloadMonitor {
-    /// Everything that is coming in right now, as one activity.
-    struct Summary: Equatable {
-        var count: Int
-        /// nil when the browser has not settled on a name yet.
-        var name: String?
-        var file: URL?
-        /// nil when the server does not say how much there is to come.
-        var progress: Double?
-        var received: Int64
-        var total: Int64?
-    }
-
-    var onChange: (Summary?) -> Void = { _ in }
+    /// Everything that is coming in right now, the one that began first in front.
+    var onChange: ([Download]) -> Void = { _ in }
     var onFinish: (_ name: String?, _ file: URL?) -> Void = { _, _ in }
     private var active: [(id: UUID, progress: Progress, since: Date)] = []
     private var token: Any?
     private var timer: Timer?
-    private var shown: Summary?
+    private var shown: [Download] = []
 
     static var folder: URL? {
         if let other = ProcessInfo.processInfo.environment["EILAND_DOWNLOADS"] { return URL(fileURLWithPath: other, isDirectory: true) }
@@ -94,15 +83,10 @@ final class DownloadMonitor {
     private func refresh() {
         if active.isEmpty { timer?.invalidate(); timer = nil }
         // Something small is there before anyone could look at a progress bar.
-        let list = active.filter { Date().timeIntervalSince($0.since) > 0.5 }.map(\.progress)
-        var new: Summary?
-        if !list.isEmpty {
-            let sized = list.allSatisfy { $0.totalUnitCount > 0 }
-            let received = list.reduce(0) { $0 + max(0, $1.completedUnitCount) }, total = list.reduce(0) { $0 + $1.totalUnitCount }
-            let file = list.count == 1 ? Self.file(list[0]) : nil
-            new = Summary(count: list.count, name: file.flatMap { downloadName($0.lastPathComponent) }, file: file,
-                          progress: sized ? min(1, Double(received) / Double(total)) : nil,
-                          received: received, total: sized ? total : nil)
+        let new = active.filter { Date().timeIntervalSince($0.since) > 0.5 }.map { id, progress, _ in
+            let file = Self.file(progress)
+            return Download(id: id, name: file.flatMap { downloadName($0.lastPathComponent) }, file: file,
+                            received: progress.completedUnitCount, total: progress.totalUnitCount)
         }
         guard new != shown else { return }
         shown = new

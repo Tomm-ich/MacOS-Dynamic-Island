@@ -20,6 +20,24 @@ struct Ring: View {
     }
 }
 
+/// How far something is. As high as it is given room for.
+struct Bar: View {
+    var fraction: Double
+    var color: Color
+
+    var body: some View {
+        GeometryReader { space in
+            ZStack(alignment: .leading) {
+                Rectangle().fill(.white.opacity(0.28))
+                Rectangle().fill(color).frame(width: max(space.size.height, space.size.width * fraction))
+            }
+            .clipShape(Capsule())
+        }
+        .animation(.easeOut(duration: 0.3), value: fraction)
+        .accessibilityHidden(true)
+    }
+}
+
 struct TaskRing: View {
     var task: TaskInfo
     var size: CGFloat

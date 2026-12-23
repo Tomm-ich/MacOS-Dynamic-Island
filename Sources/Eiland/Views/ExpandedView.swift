@@ -22,7 +22,13 @@ struct ExpandedView: View {
                 case .activity(IslandModel.timerID): TimerPage(timer: model.timer).padding(.top, row)
                 case .activity(let id):
                     if let task = model.tasks[id] {
-                        TaskPage(task: task) { model.openFromPage(id) } end: { model.end(id) }.padding(.top, row)
+                        // Several downloads can be folded out.
+                        let isUnfolded = id == IslandModel.downloadsID && model.downloading.count > 1 ? model.preferences.listsDownloads : nil
+                        VStack(spacing: 0) {
+                            TaskPage(task: task, isUnfolded: isUnfolded) { model.preferences.listsDownloads.toggle() } openSource: { model.openFromPage(id) } end: { model.end(id) }
+                            if isUnfolded == true { DownloadList(downloads: model.downloading, show: model.show).transition(DownloadList.appears) }
+                        }
+                        .padding(.top, row)
                     }
                 }
             }
@@ -246,8 +252,13 @@ private struct TimerPage: View {
 /// The page of a call, a recording, a download, or something of your own.
 struct TaskPage: View {
     var task: TaskInfo
+    /// For one with a list underneath: whether that shows. A click on the words then does that.
+    var isUnfolded: Bool?
+    var unfold: () -> Void = {}
     var openSource: () -> Void
     var end: () -> Void
+
+    @State private var isTouched = false
 
     private static let detailFont = NSFont.systemFont(ofSize: 13), valueFont = NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .medium)
 
@@ -279,30 +290,43 @@ struct TaskPage: View {
                         if let detail = task.detail {
                             Text(detail).font(.system(size: 13)).dimmed(0.63).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                         }
-                        Marquee(text: task.title, font: .systemFont(ofSize: 17, weight: .bold))
+                        if let isUnfolded {
+                            HStack(spacing: 6) {
+                                Text(task.title).font(.system(size: 17, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+                                Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold)).dimmed(isTouched ? 1 : 0.63)
+                                    .rotationEffect(.degrees(isUnfolded ? 180 : 0))
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        } else { Marquee(text: task.title, font: .systemFont(ofSize: 17, weight: .bold)) }
                     }
                     right.font(.system(size: 17, weight: .medium)).monospacedDigit().oneLine(Self.rightWidth(task))
                 }
                 .contentShape(Rectangle())
-                .onTapGesture(perform: openSource)
+                .onTapGesture(perform: isUnfolded == nil ? openSource : unfold)
+                .onHover { isTouched = $0 }
+                .modifier(Unfolds(isUnfolded: isUnfolded, unfold: unfold))
                 if Self.hasButton(task) { button }
             }
             .frame(height: Self.wraps(task) ? 56 : 48)
             .padding(.leading, 22)
             .padding(.trailing, Self.hasButton(task) ? 20 : 26)
-            if let progress = task.progress {
-                GeometryReader { space in
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(.white.opacity(0.28))
-                        Rectangle().fill(task.color).frame(width: max(6, space.size.width * progress))
-                    }
-                    .clipShape(Capsule())
-                }
-                .frame(height: 6)
-                .padding(.horizontal, 28)
-                .animation(.easeOut(duration: 0.3), value: progress)
-                .accessibilityHidden(true)
-            }
+            if let progress = task.progress { Bar(fraction: progress, color: task.color).frame(height: 6).padding(.horizontal, 28) }
+        }
+    }
+
+    /// Says what a click on the words does, also to VoiceOver.
+    private struct Unfolds: ViewModifier {
+        var isUnfolded: Bool?
+        var unfold: () -> Void
+
+        func body(content: Content) -> some View {
+            if let isUnfolded {
+                content.help(isUnfolded ? tr("Hide the list", "Verberg de lijst") : tr("Show each download", "Toon elke download"))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityHint(isUnfolded ? tr("Hides the list", "Verbergt de lijst") : tr("Shows each download", "Toont elke download"))
+                    .accessibilityAction(.default, unfold)
+            } else { content }
         }
     }
 
