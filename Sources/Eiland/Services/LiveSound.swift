@@ -39,6 +39,8 @@ final class LiveSound {
     }
     @ObservationIgnored var openLink: (URL) -> Void = { NSWorkspace.shared.open($0) }
     @ObservationIgnored var now: () -> Date = { Date() }
+    /// How long it leaves macOS alone after that could not do it.
+    @ObservationIgnored var recess = 60.0
     @ObservationIgnored var sees: (NSWindow) -> Bool = { $0.isVisible && $0.occlusionState.contains(.visible) }
     @ObservationIgnored var savesPower: () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled }
 
@@ -238,9 +240,11 @@ final class LiveSound {
     }
 
     private func pause(_ time: Date) {
-        brokenUntil = time.addingTimeInterval(60)
+        brokenUntil = time.addingTimeInterval(recess)
         stalls = 0
         stop()
+        // Nothing else may happen for the rest of a long album.
+        lookSoon(after: recess + 0.5)
     }
 
     /// No sound now, but there may be some again soon, as between two songs.

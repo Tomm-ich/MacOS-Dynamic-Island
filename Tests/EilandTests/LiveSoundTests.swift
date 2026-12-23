@@ -316,6 +316,21 @@ final class LiveSoundTests: XCTestCase {
         XCTAssertNotNil(view.mode)
     }
 
+    func testAfterThatMinuteItTriesByItself() async {
+        let model = model(), view = bars(model), sound = model.liveSound
+        sound.recess = 0.2
+        play(model)
+        model.setFollowsSound(true)
+        source.failed = true
+        sound.look()
+        XCTAssertFalse(source.runs)
+        source.failed = false
+        clock += 1
+        for _ in 0..<200 where source.heard.count < 2 { try? await Task.sleep(for: .seconds(0.02)) }
+        XCTAssertEqual(source.heard.count, 2)
+        XCTAssertNotNil(view.mode)
+    }
+
     func testARecordingDoesNotFollowTheMusic() {
         let model = model(), view = Visualizer.BarsView(large: false)
         window.contentView = view
