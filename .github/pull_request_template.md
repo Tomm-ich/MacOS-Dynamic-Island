@@ -6,5 +6,5 @@
 
 - [ ] `swift test` passes
 - [ ] New texts are in English and in Dutch
-- [ ] It sends nothing anywhere, and uses only public API
+- [ ] It sends nothing anywhere, and uses public API where macOS has it
 - [ ] A picture, if it looks different

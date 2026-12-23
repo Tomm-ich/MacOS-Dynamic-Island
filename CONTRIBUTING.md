@@ -29,8 +29,8 @@ To send your change, make a fork on GitHub, put the change on a branch and open 
 ## The rules
 
 - **It looks like the Dynamic Island on an iPhone.** Black, calm, and one clear thing at a time. The way the island moves stays as it is.
-- **Nothing leaves the Mac.** No tracking, no account, no looking for updates. The only thing Eiland downloads is album artwork.
-- **Public API only.** There is one exception: the brightness of the screen, because macOS has no public way to change it.
+- **Nothing about you leaves the Mac.** No tracking and no account. Eiland only downloads artwork and its own updates.
+- **Public API first.** There are a few exceptions, for what macOS has no public way for. The guide [lists them all](docs/GUIDE.md#what-is-not-public). Each one is allowed to fail: Eiland then goes on without it. Anything that leans on such a way for more than a detail is off until someone turns it on.
 - **A permission only for what someone uses.** macOS asks when you turn on or use the feature that needs it, never at the start. Without the permission, everything else keeps working.
 - **Every text in English and Dutch**, side by side as `tr("English", "Nederlands")`.
 - **Everyone can use it.** Every button has a name for VoiceOver, and the island follows **Reduce motion** and **Increase contrast**.

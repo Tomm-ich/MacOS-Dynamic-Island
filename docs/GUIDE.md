@@ -425,13 +425,23 @@ Eiland follows **Reduce motion**, **Reduce transparency** and **Increase contras
 
 **`eiland: command not found`.** Open a new Terminal window, or repeat the step under [Terminal](#terminal).
 
-**macOS asks for permission again after an update.** Without a paid certificate, each version is a new app to macOS. If you build Eiland yourself with an Apple Development certificate in your keychain, the permission stays.
+**macOS asks for permission again after an update.** That happens once, when you come from version 3.3 or earlier. Since 3.4 every version carries the same signature, so macOS keeps your answers.
 
 ## Updating
 
-Right-click the island. Next to **Eiland** you see which version you have, and under it **Latest Version…** opens the [releases page](https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest). Eiland does not look for updates by itself.
+Since version 3.4, Eiland updates itself. Once a day it asks GitHub whether there is a new version. Is there one? Then Eiland fetches it, and puts it in place at a quiet moment: when the island is closed, nothing is going on in it, and you have not touched your Mac for a minute. The island tells you when it is done, and a click shows what is new. Your settings stay, and macOS does not ask you to allow the app again.
 
-Choose **Quit Eiland** in the menu (in version 2.2 a right click does nothing, so hold **Control** and click the island), download the new version and replace the app in Applications. Your settings stay. macOS checks the new version again, as it did the first time.
+Right-click the island and choose **Eiland**, next to the number of your version:
+
+- **Check for Updates…** looks right away.
+- **Update Automatically** turns this off or on. When it is off, the island only tells you that there is a new version, and a click installs it.
+- **What's New…** opens the page with what changed.
+
+**What it checks.** Every release is signed with the key of this project. Eiland only installs a version that has that signature, that is newer than the one you have, and that arrived in one piece. Does the new version not start? Then the old one comes back by itself.
+
+**When it cannot.** Eiland can only replace itself in a folder where you may change things, such as Applications. If you opened it from the disk image, it only tells you about the new version. Drag it to Applications first.
+
+**Coming from version 3.3 or earlier?** Then you replace the app by hand one last time. Choose **Quit Eiland** in the menu (in version 2.2 a right click does nothing, so hold **Control** and click the island), download the [latest version](https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest) and replace the app in Applications. macOS checks the new version again, as it did the first time.
 
 ## Coming from version 2
 
@@ -451,7 +461,7 @@ Do you have everything you need? Then you can move `notes.json` and `Attachments
 | Your own activities that run now | `running.json` in that same folder |
 | Notes from version 2 | `notes.json` and `Attachments` in that same folder |
 
-Eiland sends nothing. It keeps nothing of your calendar or of the files you drop. It fetches one thing from the internet: album artwork, from the address Spotify provides. It does not look for updates.
+Eiland sends nothing about you. It keeps nothing of your calendar, of the sound or of the files you drop. It fetches two things from the internet: artwork, from the address that the player provides, and its own updates from GitHub. GitHub then sees your IP address, as every website does.
 
 To uninstall, turn off **Open at Login**, choose **Quit Eiland**, and move the app to the Trash. To remove everything else, delete the `Eiland` folder above, including any notes from version 2, and run `defaults delete local.eiland`.
 
@@ -489,8 +499,18 @@ swift build && mkdir -p .build/pictures/downloads && EILAND_DOWNLOADS=.build/pic
 | `EILAND_SHOW=1` | Shows the self test on screen |
 | `EILAND_FILM=1` | Saves every frame that part 7 and 8 look at |
 | `EILAND_IDENTITY=-` | Makes the build script sign without a certificate |
+| `EILAND_CERTIFICATE` | The certificate of the releases, for the build script. On GitHub it is a secret |
 
-Eiland uses public APIs, with one exception: the brightness of the screen goes through `DisplayServices`, because macOS has no public way to change it. If that ever disappears, the brightness keys simply stay with macOS.
+### What is not public
+
+Eiland uses public APIs, except where macOS has none:
+
+| What | Through | If it ever disappears |
+|---|---|---|
+| The brightness of the screen | `DisplayServices` | The brightness keys stay with macOS |
+| Pausing what plays in a browser | `MediaRemote` | The button to pause goes away |
+| **Titles From Every App**, off until you turn it on | `MediaRemote`, asked by `osascript`, because macOS only answers its own programs | You see the icon of the app instead of the title |
+| Which app a helper process belongs to, such as that of a browser | `responsibility_get_pid_responsible_for_pid` | Eiland goes by where the process is on the disk |
 
 macOS treats an app by the SDK it was built with, and a local build can carry another SDK version than the download. A right click once worked in every local build and not in the download. So before a release, also run the self test on a copy that is marked the same way:
 
@@ -499,5 +519,7 @@ vtool -set-build-version macos 14.4 26.5 -replace -output .build/marked .build/d
 ```
 
 To make a release, raise `VERSION` and `BUILD` in `scripts/build-app.sh`, update `.github/release-notes.md` and `CHANGELOG.md`, and push to `main`. GitHub tests the code and builds the app for Apple Silicon and Intel, often with an older compiler than yours. When that went well, push a tag such as `v3.4` to publish it.
+
+GitHub signs each release with one certificate, which `scripts/make-certificate.sh` made. By that signature Eiland recognizes its own updates, and macOS keeps the permissions that someone gave. A fork needs its own: the script tells what to do with it. A copy that you build yourself does not update itself, so that it never replaces your work.
 
 Texts in the app are written as `tr("English", "Nederlands")`, so both languages stay together.

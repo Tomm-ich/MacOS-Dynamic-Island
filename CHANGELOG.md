@@ -1,6 +1,21 @@
 # What changed
 
-The newest version is on top. You download it from the [releases page](https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases), and [Updating](docs/GUIDE.md#updating) tells how to replace the one you have.
+The newest version is on top. Since 3.4, Eiland updates itself. Do you have an older one? [Updating](docs/GUIDE.md#updating) tells how to replace it.
+
+## 3.4 (23 December 2026)
+
+**New**
+
+- **Eiland updates itself.** New versions come from GitHub and install at a quiet moment. You can turn it off.
+- **Video and other sound.** Apple TV, QuickTime Player and VLC get a player in the island, with buttons to go ten seconds back or forward. Anything that plays in a browser shows too, with buttons to pause and to go there.
+- **Titles From Every App.** Also the title and picture of YouTube, Netflix and others. Off until you turn it on, because Apple has no official way for it.
+- **Bars Follow the Sound.** The bars move with the music that you hear. Off until you turn it on, because macOS asks permission.
+- **Set Up.** The choices that matter on one page, at the first start and in the menu.
+
+**Better**
+
+- The bar for volume and brightness glides while you hold the key, and keeps up when you press quickly.
+- macOS keeps the permissions you gave when a new version comes.
 
 ## 3.3 (23 December 2026)
 
