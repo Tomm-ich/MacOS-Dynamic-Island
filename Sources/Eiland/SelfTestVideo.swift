@@ -116,13 +116,13 @@ extension SelfTest {
             return .item(.init())
         }
         music.sounds.kindOf = { $0 == safari ? .web : $0 == tv ? .film : nil }
-        music.sounds.active = { loud.map { SoundProcess(object: 0, pid: 1, app: $0, plays: true, records: false) } }
+        music.sounds.active = { _ in loud.map { SoundProcess(object: 0, pid: 1, app: $0, plays: true, records: false) } }
         func hear(_ apps: Set<String>) { loud = apps; music.sounds.look() }
         music.followVideo(true)
         defer {
             music.followVideo(false)
             music.startOver()
-            music.sounds.active = { [] }
+            music.sounds.active = { _ in [] }
         }
 
         // A site.

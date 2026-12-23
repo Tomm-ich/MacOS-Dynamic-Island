@@ -370,9 +370,9 @@ final class IslandModel {
         audio.onMute = { [weak self] in self?.show(.status($0 ? .muted : .unmuted), feature: .sound) }
         accessories.onConnected = { [weak self] name, symbol in self?.connected(name, symbol, airPlay: false) }
         network.onNews = { [weak self] in self?.networkChanged($0) }
-        privacy.onSound = { [weak self] users in
-            self?.heard(users)
-            if self?.preferences.isOn(.video) == true { self?.music.sounds.look(users.contains(where: \.output)) }
+        privacy.onSound = { [weak self] processes in
+            self?.heard(processes.map { .init(bundle: $0.bundle, input: $0.records, output: $0.plays) })
+            if self?.preferences.isOn(.video) == true { self?.music.sounds.heard(processes) }
         }
         privacy.isNeeded = { [weak self] in self.map { model in [.calls, .privacy, .video].contains(where: model.preferences.isOn) } ?? false }
         playerInFront.onChange = { [weak self] in self?.playerMoved() }

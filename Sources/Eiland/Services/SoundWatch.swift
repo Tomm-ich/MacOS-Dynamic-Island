@@ -1,13 +1,15 @@
 import AppKit
 import EilandCore
 
-/// Knows which apps play sound that is worth showing. It only asks macOS who plays, and never listens itself.
+/// Knows which apps play sound that is worth showing. It only hears from macOS who plays, and never listens itself.
 @MainActor
 final class SoundWatch {
     /// Who shows, the one that began last at the end, and who makes sound at this very moment.
     var onChange: (_ playing: [String], _ sounding: Set<String>) -> Void = { _, _ in }
     /// Replaceable, because a test must not look at what plays on the Mac it runs on.
-    var active: () -> [SoundProcess] = SoundProcess.active
+    var active: ([SoundProcess]) -> [SoundProcess] = { $0 }
+    /// Who plays and who records, as macOS told last. While there is any sound, that is less than a second ago.
+    private var known: [SoundProcess] = []
     var kindOf: (String) -> SoundKind? = SoundWatch.kind
     /// What an app is does not change while it runs.
     private var kinds: [String: SoundKind?] = [:]
@@ -21,10 +23,14 @@ final class SoundWatch {
         return kind
     }
 
-    /// - Parameter someone: false when it is known that nobody plays, which saves asking.
-    func look(_ someone: Bool = true) {
+    func heard(_ processes: [SoundProcess]) {
+        known = processes
+        look()
+    }
+
+    func look() {
         next?.cancel()
-        let users = someone ? active().filter { !$0.app.isEmpty && $0.pid != getpid() } : []
+        let users = active(known).filter { !$0.app.isEmpty && $0.pid != getpid() }
         // Whoever records is busy with something else, such as a call in the browser.
         let recording = Set(users.filter(\.records).map(\.app))
         let apps = Set(users.filter(\.plays).map(\.app)).subtracting(recording).filter { kind($0) != nil }
@@ -40,7 +46,7 @@ final class SoundWatch {
 
     func forget() {
         next?.cancel()
-        tracker = SoundTracker()
+        (tracker, known) = (SoundTracker(), [])
     }
 
     private static func kind(_ app: String) -> SoundKind? {

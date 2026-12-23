@@ -11,13 +11,18 @@ final class PrivacyMonitor {
     /// Names of the apps that are recording sound.
     private(set) var microphoneUsers: [String] = []
     private(set) var cameraInUse = false
-    /// Everyone who uses sound, for recognising a call. Called on every look.
-    @ObservationIgnored var onSound: ([CallTracker.User]) -> Void = { _ in }
+    /// Everyone who uses sound, for recognising a call and for what plays. Called on every look.
+    @ObservationIgnored var onSound: ([SoundProcess]) -> Void = { _ in }
     /// Whether anyone wants to know. If not, there is no reason to keep looking.
     @ObservationIgnored var isNeeded: () -> Bool = { true }
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var watchedProcesses: Set<AudioObjectID> = []
     @ObservationIgnored private var watchedCameras: Set<CMIOObjectID> = []
+    private nonisolated static let background = DispatchQueue(label: "local.eiland.privacy", qos: .userInitiated)
+    /// Waiting for the answer of macOS.
+    @ObservationIgnored private var isLooking = false
+    /// Something changed in the meantime.
+    @ObservationIgnored private var again = false
 
     func start() {
         AudioProperty.system(kAudioHardwarePropertyProcessObjectList).listen { [weak self] in
@@ -35,28 +40,32 @@ final class PrivacyMonitor {
     func look() { updateMicrophone() }
 
     private func updateMicrophone() {
-        let processes = AudioProperty.system(kAudioHardwarePropertyProcessObjectList).objects()
+        guard !isLooking else { return again = true }
+        isLooking = true
+        Self.background.async { [weak self] in
+            // Without Eiland itself: listening to the sound for the bars counts as recording too, but that is no microphone.
+            let processes = SoundProcess.all(), active = SoundProcess.active(processes)
+            let names = Set(active.filter(\.records).compactMap(Self.appName)).sorted()
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.use(processes, active, names) } }
+        }
+    }
+
+    private func use(_ processes: [AudioObjectID], _ active: [SoundProcess], _ names: [String]) {
+        isLooking = false
         watchedProcesses.formIntersection(processes)
         for process in processes where watchedProcesses.insert(process).inserted {
             for selector in [kAudioProcessPropertyIsRunning, kAudioProcessPropertyIsRunningInput] {
                 AudioProperty(process, selector).listen { [weak self] in self?.updateMicrophone() }
             }
-        }
-        var names: [String] = [], users: [CallTracker.User] = []
-        for process in processes {
-            let input = AudioProperty(process, kAudioProcessPropertyIsRunningInput).uint32() == 1
-            let output = AudioProperty(process, kAudioProcessPropertyIsRunningOutput).uint32() == 1
-            // Listening to the sound for the bars counts as input too, but that is no microphone.
-            guard input || output, AudioProperty(process, kAudioProcessPropertyPID).uint32() != UInt32(getpid()) else { continue }
-            users.append(.init(bundle: AudioProperty(process, kAudioProcessPropertyBundleID).string() ?? "", input: input, output: output))
-            if input, let name = Self.appName(process) { names.append(name) }
+            // It may have begun between the look and this.
+            again = true
         }
         // macOS tells when an app starts with sound, but not when one that already plays turns to the microphone.
         // So as long as there is any sound, look every second.
-        keepLooking(!users.isEmpty && isNeeded())
-        onSound(users)
-        let unique = Array(Set(names)).sorted()
-        if unique != microphoneUsers { microphoneUsers = unique }
+        keepLooking(!active.isEmpty && isNeeded())
+        onSound(active)
+        if names != microphoneUsers { microphoneUsers = names }
+        if again { again = false; updateMicrophone() }
     }
 
     private func keepLooking(_ on: Bool) {
@@ -71,13 +80,12 @@ final class PrivacyMonitor {
     }
 
     /// nil for macOS's own background listeners, such as "Hey Siri".
-    private static func appName(_ process: AudioObjectID) -> String? {
-        let bundle = AudioProperty(process, kAudioProcessPropertyBundleID).string() ?? ""
-        let pid = AudioProperty(process, kAudioProcessPropertyPID).uint32().map { pid_t(bitPattern: $0) }
+    private nonisolated static func appName(_ process: SoundProcess) -> String? {
+        let bundle = process.bundle
         // These record on behalf of an app.
         if bundle.contains("avconferenced") { return "FaceTime" }
         if bundle.contains("replayd") { return tr("Screen Recording", "Schermopname") }
-        if let pid, let name = NSRunningApplication(processIdentifier: pid)?.localizedName {
+        if let name = NSRunningApplication(processIdentifier: process.pid)?.localizedName {
             return name.replacingOccurrences(of: " Graphics and Media", with: "")
         }
         if bundle.hasPrefix("com.apple.") { return nil }

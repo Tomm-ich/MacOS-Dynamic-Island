@@ -48,7 +48,7 @@ final class VideoTests: XCTestCase {
             guard script.contains("return") else { scripts.append(script); return .item(.init()) }
             return Player.films.first { script.contains($0.rawValue) }.flatMap { answers[$0] } ?? .failed(-1)
         }
-        music.sounds.active = { [] }
+        music.sounds.active = { _ in [] }
         music.sounds.kindOf = { $0 == "com.apple.podcasts" ? .podcast : .web }
         // Says nothing of use until its pipe closes: the tests answer for it.
         music.everyPlayer.command = ("/bin/cat", [])
@@ -489,7 +489,7 @@ final class VideoTests: XCTestCase {
         let watch = SoundWatch()
         var now: [SoundProcess] = [], shown: [String] = []
         func one(_ app: String, plays: Bool = true, records: Bool = false) -> SoundProcess { .init(object: 0, pid: 1, app: app, plays: plays, records: records) }
-        watch.active = { now }
+        watch.active = { _ in now }
         watch.kindOf = { $0 == "game" ? nil : .web }
         watch.onChange = { playing, _ in shown = playing }
         now = [one("site"), one("game"), one("caller"), one("caller", plays: false, records: true), one("")]

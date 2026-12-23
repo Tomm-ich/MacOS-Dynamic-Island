@@ -265,7 +265,7 @@ extension SelfTest {
         // The real thing, with a sound that nobody hears.
         var heard = Date.distantFuture
         let listen = model.privacy.onSound
-        model.privacy.onSound = { if $0.contains(where: \.output) { heard = min(heard, Date()) } }
+        model.privacy.onSound = { if $0.contains(where: \.plays) { heard = min(heard, Date()) } }
         model.privacy.start()
         await wait(1)
         heard = .distantFuture

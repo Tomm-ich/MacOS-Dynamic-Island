@@ -69,7 +69,7 @@ final class SelfTest {
         // Whoever has Spotify in front must not change the outcome.
         model.playerInFront.frontApp = { nil }
         // Nor what plays in their browser, and nothing here may pause that.
-        model.music.sounds.active = { [] }
+        model.music.sounds.active = { _ in [] }
         model.music.press = { _ in }
         // Nor does a film they watch.
         controller.film.hidesMenuBar = { false }
