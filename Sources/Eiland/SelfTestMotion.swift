@@ -135,15 +135,20 @@ struct BarFilm {
     }
     var late: Int { missed.count }
 
-    /// Points per second, between every two pictures of this stretch.
-    func speeds(_ part: ClosedRange<Double>) -> [(time: Double, speed: Double)] {
+    /// Points per second, between every two pictures of this stretch. Not exact is one between two pictures with a gap,
+    /// where the camera missed some, or whose time is off: that says how fast it went on the whole, and nothing about a
+    /// jolt. Does the bar itself freeze, then there are pictures of it that stand still, and those are exact.
+    func speeds(_ part: ClosedRange<Double>) -> [(time: Double, speed: Double, isExact: Bool)] {
         // With names of their own: the compiler of an older Xcode does not take `frames = frames.map { frames[$0] }`.
         let late: Set<Int> = missed
-        var seen: [Frame] = [], speeds: [(time: Double, speed: Double)] = []
+        var seen: [Frame] = [], speeds: [(time: Double, speed: Double, isExact: Bool)] = []
+        let gaps: [Double] = zip(frames, frames.dropFirst()).map { $1.time - $0.time }.sorted()
+        let usual: Double = gaps.isEmpty ? 0 : gaps[gaps.count / 2]
         for i in frames.indices where !late.contains(i) { seen.append(frames[i]) }
         for (a, b) in zip(seen, seen.dropFirst()) {
             guard part.contains(b.time), let from = a.front, let to = b.front, b.time > a.time else { continue }
-            speeds.append((time: b.time, speed: (to - from) / (b.time - a.time)))
+            let gap: Double = b.time - a.time, isExact = abs(gap - usual) < usual * 0.1
+            speeds.append((time: b.time, speed: (to - from) / gap, isExact: isExact))
         }
         return speeds
     }
@@ -170,7 +175,12 @@ struct BarFilm {
     /// The largest change of speed from one frame to the next.
     func jerk(_ part: ClosedRange<Double>) -> Double {
         let all = speeds(part)
-        return zip(all, all.dropFirst()).map { abs($1.speed - $0.speed) }.max() ?? 0
+        return zip(all, all.dropFirst()).filter { $0.isExact && $1.isExact }.map { abs($1.speed - $0.speed) }.max() ?? 0
+    }
+    /// How much of this stretch can be judged frame by frame.
+    func exact(_ part: ClosedRange<Double>) -> Double {
+        let all = speeds(part)
+        return all.isEmpty ? 0 : Double(all.filter { $0.isExact }.count) / Double(all.count)
     }
 
     /// How often it stands still, between the first and the last movement of this stretch.
@@ -314,10 +324,11 @@ extension SelfTest {
             let jerk = film.jerk(part), others = film.frames.map(\.others).max() ?? 0
             check(jerk < most, String(format: "no jolts, %@: at most %.0f pt/s from one frame to the next", film.name, jerk))
             check(film.late < 6, "hardly any frame comes late: \(film.late)")
+            check(film.exact(part) > 0.5, String(format: "and the camera saw enough of it to tell: %.0f%%", film.exact(part) * 100))
             check(others == 0, "and nothing else moves: \(film.name)" + (others > 0 ? " (\(others) pixels)" : ""))
         }
         func even(_ film: BarFilm, until end: Double) {
-            let speeds = film.speeds(start...end).map { abs($0.speed) }.sorted(), usual = speeds.isEmpty ? 0 : speeds[speeds.count / 2]
+            let speeds = film.speeds(start...end).filter { $0.isExact }.map { abs($0.speed) }.sorted(), usual = speeds.isEmpty ? 0 : speeds[speeds.count / 2]
             let wanted = keyboard.speed * (BarFilm.right - BarFilm.left)
             check(film.stops(start...end) == 0 && abs(usual - wanted) < wanted / 20 && (speeds.first ?? 0) > usual * 0.8 && (speeds.last ?? 0) < usual * 1.2,
                   String(format: "a held key goes on evenly, %@: %.0f...%.0f pt/s", film.name, speeds.first ?? 0, speeds.last ?? 0))
