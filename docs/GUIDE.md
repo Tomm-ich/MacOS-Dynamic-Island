@@ -484,7 +484,7 @@ Right-click the island and choose **Eiland**, next to the number of your version
 
 **What it checks.** Every release is signed with the key of this project. Eiland only installs a version that has that signature, that is newer than the one you have, and that arrived in one piece. Does the new version not start? Then the old one comes back by itself.
 
-**When it cannot.** Eiland can only replace itself in a folder where you may change things, such as Applications. If you opened it from the disk image, it only tells you about the new version. Drag it to Applications first.
+**When it cannot.** Eiland only replaces itself in a place where macOS lets it do that without a question, such as Applications. If the app is on another disk, still in the disk image, or in Desktop, Documents or Downloads, the island only tells you about the new version. Move the app to Applications first.
 
 **Coming from version 3.3 or earlier?** Then you replace the app by hand one last time. Choose **Quit Eiland** in the menu (in version 2.2 a right click does nothing, so hold **Control** and click the island), download the [latest version](https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest) and replace the app in Applications. macOS checks the new version again, as it did the first time.
 
@@ -505,6 +505,7 @@ Do you have everything you need? Then you can move `notes.json` and `Attachments
 | Activities that start later | `~/Library/Application Support/Eiland/scheduled.json` |
 | Your own activities that run now | `running.json` in that same folder |
 | When Eiland last looked for an update | `update.json` in that same folder |
+| How far an update is, only while it is put in place | `updating.json` in that same folder |
 | Notes from version 2 | `notes.json` and `Attachments` in that same folder |
 
 Eiland sends nothing about you. It keeps nothing of your calendar, of the sound or of the files you drop. It fetches two things from the internet: artwork, from the address that the player provides, and its own updates from GitHub. GitHub then sees your IP address, as every website does.
