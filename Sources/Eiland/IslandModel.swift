@@ -47,6 +47,7 @@ final class IslandModel {
     let awake = KeepAwake()
     let shortcut = ShortcutKeys()
     let agenda = Agenda()
+    let updater: Updater
     /// Events that were announced. Once is enough.
     @ObservationIgnored private var toldEvents: Set<String> = []
     let slide = TimeSlide()
@@ -69,12 +70,14 @@ final class IslandModel {
     init(folder: URL = SocketPath.folder) {
         schedule = Schedule(folder: folder)
         running = RunningActivities(folder: folder)
+        updater = Updater(folder: folder)
     }
 
     /// Nobody at the keyboard or the mouse, and no film either: that keeps the screen awake. Replaceable, for a test.
     @ObservationIgnored var isAway: () -> Bool = { Presence.isAway }
 
     @ObservationIgnored var mouseIsDown: () -> Bool = { false }
+    @ObservationIgnored var pointerIsNear: () -> Bool = { false }
     /// Behind the lock screen nobody sees an alert, so they wait.
     @ObservationIgnored private var locked = false
     private let alarm = NSSound(named: "Glass")
@@ -376,6 +379,9 @@ final class IslandModel {
         accessories.onAnything = { [weak self] in self?.keyboardsChanged() }
         duplicates.onSolved = { [weak self] in self?.show(.solved($0)) }
         agenda.onMoment = { [weak self] in self?.agendaChanged() }
+        updater.tell = { [weak self] in self?.updateChanged($0) }
+        updater.isOn = { [weak self] in self?.preferences.updatesItself == true }
+        updater.mayRestart = { [weak self] in self?.mayRestart(asked: $0) == true }
     }
 
     func start() {
@@ -412,6 +418,7 @@ final class IslandModel {
         startPlanned()
         if preferences.showsCalendar { Task { await agenda.turnOn(asks: false) } }
         if preferences.consumeFirstLaunch() { show(.welcome) }
+        updater.start()
     }
 
     // MARK: Activities
@@ -548,10 +555,44 @@ final class IslandModel {
 
     func setFollowsSound(_ on: Bool) { preferences.followsSound = on }
     func setReadsEveryPlayer(_ on: Bool) { preferences.readsEveryPlayer = on }
-    func setUpdatesItself(_ on: Bool) { preferences.updatesItself = on }
+    func setUpdatesItself(_ on: Bool) { preferences.updatesItself = on; updater.turned() }
 
     /// Whose sound the island shows right now, if it plays.
     var soundApp: String? { music.isPlaying ? music.track?.player.rawValue : nil }
+
+    // MARK: Updates
+
+    /// The answer takes the place of the question.
+    private func updateChanged(_ news: UpdateNews) {
+        guard let index = alerts.firstIndex(where: \.isUpdate) else { show(.update(news)); return }
+        alerts[index].kind = .update(news)
+        alerts[index].created = Date()
+        if index == 0 { runAlerts() }
+    }
+
+    private func clickUpdate(_ news: UpdateNews) {
+        switch news {
+        case .available: updater.ask()
+        case .done: updater.show(Update.news)
+        case .byHand, .ownBuild: updater.show(Update.page)
+        default: break
+        }
+    }
+
+    /// Whether Eiland may start again right now.
+    /// - Parameter asked: someone waits for it. Then it only matters that nothing gets lost.
+    func mayRestart(asked: Bool) -> Bool {
+        // These do not come back by themselves. A timer, plans and your own activities do.
+        guard !files.isBusy, offer == nil, !awake.isOn, ringing == nil, !menuOpen, !slide.isDragging else { return false }
+        guard calls.session == nil, privacy.microphoneUsers.isEmpty, !privacy.cameraInUse else { return false }
+        if asked { return true }
+        // Those do come back, but whoever looks sees them go. The next round and what still has to be told would be gone.
+        guard page == nil, alerts.isEmpty, !timer.isActive, timer.upNext == nil else { return false }
+        if let next = schedule.next, next.timeIntervalSinceNow < 120 { return false }
+        // Behind the lock screen nobody sees the music go and come back.
+        if locked { return stack.ids.allSatisfy { $0 == Self.musicID } }
+        return stack.ids.isEmpty && !hovering && !pointerIsNear() && isAway()
+    }
 
     // MARK: Volume and brightness
 
@@ -1342,6 +1383,8 @@ final class IslandModel {
         // With a call, the activity has the button for it. Joining takes a click on purpose.
         case .event(let event, _) where event.call != nil && stack.contains(Self.eventPrefix + event.id): return expand(.activity(Self.eventPrefix + event.id))
         case .event: agenda.openCalendar()
+        // First away, because the next news about it comes in its place.
+        case .update(let news): dismiss(alert.id); return clickUpdate(news)
         case .song where stack.contains(Self.musicID): return expand(.activity(Self.musicID))
         // Nothing to go to, so show the activity itself.
         case .taskNews(let task) where task.source == nil && stack.contains(task.id): return expand(.activity(task.id))
@@ -1477,6 +1520,7 @@ final class IslandModel {
         case .timerDone(_, let kind) where kind != .plain, .timerMissed(_, _, let kind) where kind != .plain: kind.news
         case .timerDone, .timerMissed: tr("Timer is done", "Timer is klaar")
         case .linkFailed(let why): tr("This link does not work", "Deze link werkt niet") + ". " + why
+        case .update(let news): news.face.title + ". " + news.face.detail
         case .downloaded(let name?, _): tr("\(name) downloaded", "\(name) gedownload")
         case .downloaded: tr("Your download is done", "Je download is klaar")
         case .files(let report): report.title + ", " + report.detail

@@ -132,6 +132,7 @@ extension SelfTest {
         await news("update-long") { _ = command(.start, "match") { $0.title = long; $0.detail = long; $0.symbol = "soccerball"; $0.color = "red"; $0.value = "3-1"; $0.alert = true } }
         _ = command(.stop, "match")
         await droppedFiles()
+        await updateAlerts()
     }
 
     private func song(_ title: String, _ artist: String, _ duration: Double, at position: Double = 56, playing: Bool, cover: Bool = true, denied: Bool = false) {

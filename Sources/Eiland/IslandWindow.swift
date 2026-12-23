@@ -125,6 +125,7 @@ final class IslandController: NSObject, NSMenuDelegate {
         watchPointer()
         watchUrgency()
         model.mouseIsDown = { [weak self] in self?.mouseIsDown() ?? false }
+        model.pointerIsNear = { [weak self] in self.map { abs($0.islandPoint.x) < 240 && (-2...120).contains($0.islandPoint.y) } ?? false }
     }
 
     /// Not in the self test, which decides for itself how much room there is.
@@ -539,13 +540,18 @@ final class IslandController: NSObject, NSMenuDelegate {
     /// Nil for a build without a bundle around it.
     private static var version: String? { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String }
 
-    /// Eiland never looks for a new version by itself, so this is the way to one.
     private func aboutMenu() -> NSMenu {
         let menu = NSMenu(), home = "https://github.com/Tomm-ich/MacOS-Dynamic-Island"
-        for (title, page) in [(tr("Guide", "Handleiding"), "/blob/main/docs/GUIDE.md"), (tr("Latest Version", "Nieuwste versie"), "/releases/latest"),
-                              (tr("Report a Problem", "Meld een probleem"), "/issues/new?template=problem.yml")] {
-            menu.addItem(ActionItem(title + "…") { URL(string: home + page).map { _ = NSWorkspace.shared.open($0) } })
+        for (title, page) in [(tr("Guide", "Handleiding"), home + "/blob/main/docs/GUIDE.md"), (tr("What's New", "Wat er nieuw is"), Update.news.absoluteString),
+                              (tr("Report a Problem", "Meld een probleem"), home + "/issues/new?template=problem.yml")] {
+            menu.addItem(ActionItem(title + "…") { URL(string: page).map { _ = NSWorkspace.shared.open($0) } })
         }
+        menu.addItem(.separator())
+        // The answer comes in the island, so an open page must not cover it.
+        menu.addItem(ActionItem(tr("Check for Updates…", "Zoek naar updates…")) { [model] in model.collapse(); model.updater.ask() })
+        menu.addItem(ActionItem(tr("Update Automatically", "Werk automatisch bij"), on: model.preferences.updatesItself) { [model] in
+            model.setUpdatesItself(!model.preferences.updatesItself)
+        })
         return menu
     }
 
