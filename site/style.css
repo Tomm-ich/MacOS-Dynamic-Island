@@ -435,10 +435,12 @@ footer a { color: #424245; }
 .keys button:hover { background: rgb(255 255 255 / .12); }
 .keys .big { font-size: calc(42 * var(--u)); }
 /* Shuffle and repeat stand at the ends, as wide apart as the times above them. */
-.keys .way { position: absolute; width: calc(36 * var(--u)); height: calc(36 * var(--u)); font-size: calc(20 * var(--u)); color: rgb(255 255 255 / .55); }
+.keys .way { position: absolute; width: calc(36 * var(--u)); height: calc(36 * var(--u)); font-size: calc(20 * var(--u)); }
+/* On the whole picture, or the lines and the heads of the arrows would shine through each other. */
+.keys .way .i { opacity: .55; }
 .keys .way:first-child { left: calc(-9 * var(--u)); }
 .keys .way:last-child { right: calc(-9 * var(--u)); }
-.keys .way[aria-pressed=true] { color: #fff; }
+.keys .way[aria-pressed=true] .i { opacity: 1; }
 .keys .way::after { content: ""; position: absolute; left: 50%; top: calc(29 * var(--u)); width: calc(4 * var(--u)); height: calc(4 * var(--u)); margin-left: calc(-2 * var(--u)); border-radius: 50%; background: currentColor; opacity: 0; transition: opacity .15s; }
 .keys .way[aria-pressed=true]::after { opacity: 1; }
 
