@@ -389,6 +389,15 @@ final class IslandController: NSObject, NSMenuDelegate {
                 model.toggle(feature)
             })
         }
+        // Not Apple's official way, so not for everyone, and only of use for what is above it.
+        let titles = ActionItem(tr("Titles From Every App", "Titels uit elke app"), on: model.preferences.readsEveryPlayer) { [model] in
+            model.setReadsEveryPlayer(!model.preferences.readsEveryPlayer)
+        }
+        titles.isEnabled = model.preferences.isOn(.video)
+        titles.toolTip = tr("Also shows the title and the picture of a video in your browser. Apple has no official way for this, so it can stop working after an update of macOS.",
+                            "Toont ook de titel en het plaatje van een video in je browser. Apple heeft hier geen officiële weg voor, dus na een update van macOS kan het stoppen.")
+        features.addItem(.separator())
+        features.addItem(titles)
         menu.addItem(submenu("Live Activities", features))
         menu.addItem(ActionItem(tr("Calendar", "Agenda"), on: model.agenda.isOn) { [model] in model.toggleCalendar() })
         let twice = Duplicate.allCases.filter { $0.exists(on: model.duplicates.system) }

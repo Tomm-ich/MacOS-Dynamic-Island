@@ -41,7 +41,7 @@ private struct MusicPage: View {
                 Artwork(music: music, size: 62, radius: 15)
                 VStack(alignment: .leading, spacing: 2) {
                     Marquee(text: music.track?.title ?? "", font: .systemFont(ofSize: 17, weight: .bold))
-                    Marquee(text: music.track?.artist ?? "", font: .systemFont(ofSize: 15), opacity: 0.63)
+                    Marquee(text: second, font: .systemFont(ofSize: 15), opacity: 0.63)
                 }
                 // Below the notch, which a long title would otherwise run into.
                 .padding(.top, 15)
@@ -54,21 +54,8 @@ private struct MusicPage: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: openPlayer)
             .help("Open \(music.track?.player.name ?? tr("the player", "de speler"))")
-            TimelineView(.periodic(from: .now, by: 0.5)) { context in
-                Scrubber(position: music.position(at: context.date), duration: music.track?.duration ?? 0) { music.seek(to: $0) }
-            }
-            .allowsHitTesting(!music.controlDenied)
-            .padding(.top, 16)
-            HStack(spacing: 32) {
-                button("backward.fill", size: 26, label: tr("Previous", "Vorige")) { music.previous() }
-                button(music.isPlaying ? "pause.fill" : "play.fill", size: music.isPlaying ? 42 : 38,
-                       label: music.isPlaying ? tr("Pause", "Pauze") : tr("Play", "Speel af")) { music.playPause() }
-                button("forward.fill", size: 26, label: tr("Next", "Volgende")) { music.next() }
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 34)
-            .overlay { OrderButtons(music: music) }
-            .padding(.top, 9)
+            // An app that only plays sound has no time to show, and gets buttons with words instead.
+            if kind == .sound { SoundButtons(music: music, open: openPlayer).padding(.top, 14).transition(Swap.fade()) } else { player.transition(Swap.fade()) }
             if music.controlDenied { PermissionHint(player: music.track?.player.name ?? tr("the player", "de speler")).padding(.top, 10) }
         }
         .padding(.horizontal, 24)
@@ -82,13 +69,47 @@ private struct MusicPage: View {
         }
     }
 
-    private func button(_ symbol: String, size: CGFloat, label: String, action: @escaping () -> Void) -> some View {
+    private var kind: MusicController.Track.Kind { music.track?.kind ?? .song }
+    /// Who made it, or what the app does.
+    private var second: String {
+        guard kind == .sound else { return music.track?.artist ?? "" }
+        return music.isPlaying ? tr("Playing sound", "Speelt geluid") : tr("Paused", "Gepauzeerd")
+    }
+
+    @ViewBuilder private var player: some View {
+        TimelineView(.periodic(from: .now, by: 0.5)) { context in
+            Scrubber(position: music.position(at: context.date), duration: music.track?.duration ?? 0) { music.seek(to: $0) }
+        }
+        .allowsHitTesting(music.canSeek)
+        .padding(.top, 16)
+        HStack(spacing: 32) {
+            if kind == .video {
+                button("gobackward.10", size: 25, label: tr("10 seconds back", "10 seconden terug"), works: music.canSeek) { music.jump(-10) }
+            } else {
+                button("backward.fill", size: 26, label: tr("Previous", "Vorige"), works: music.canSkip(false)) { music.previous() }
+            }
+            button(music.isPlaying ? "pause.fill" : "play.fill", size: music.isPlaying ? 42 : 38,
+                   label: music.isPlaying ? tr("Pause", "Pauze") : tr("Play", "Speel af"), works: music.takesPress) { music.playPause() }
+            if kind == .video {
+                button("goforward.10", size: 25, label: tr("10 seconds forward", "10 seconden vooruit"), works: music.canSeek) { music.jump(10) }
+            } else {
+                button("forward.fill", size: 26, label: tr("Next", "Volgende"), works: music.canSkip(true)) { music.next() }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 34)
+        // Only Spotify and Apple Music tell in what order they play.
+        .overlay { if music.icon == nil { OrderButtons(music: music) } }
+        .padding(.top, 9)
+    }
+
+    private func button(_ symbol: String, size: CGFloat, label: String, works: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: size)).foregroundStyle(.white).contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(RoundButton(size: 48))
-        .disabled(music.controlDenied)
-        .opacity(music.controlDenied ? 0.35 : 1)
+        .disabled(!works)
+        .opacity(works ? 1 : 0.35)
         .accessibilityLabel(label)
     }
 }
@@ -409,7 +430,7 @@ private struct HomePage: View {
 
     /// Music that went out of sight can go on from here.
     @ViewBuilder private var right: some View {
-        if let track = model.music.track, !model.stack.visible.contains(IslandModel.musicID), !model.music.controlDenied {
+        if let track = model.music.track, !model.stack.visible.contains(IslandModel.musicID), model.music.hasButton {
             Button { model.music.playPause() } label: {
                 Label(track.title, systemImage: model.music.isPlaying ? "pause.fill" : "play.fill").labelStyle(Tight())
                     .foregroundStyle(.white)
@@ -417,6 +438,7 @@ private struct HomePage: View {
             }
             .buttonStyle(.plain)
             .padding(.vertical, -6)
+            .disabled(!model.music.takesPress)
             .accessibilityLabel((model.music.isPlaying ? tr("Pause", "Pauze") : tr("Play", "Speel af")) + " " + track.title)
         } else if !model.audio.outputName.isEmpty, !(model.privacy.cameraInUse && !model.privacy.microphoneUsers.isEmpty) {
             // "MacBook Pro Speakers" is a long name for the Mac itself.

@@ -102,6 +102,7 @@ final class IslandModel {
     @ObservationIgnored private var collapseTask: Task<Void, Never>?
     @ObservationIgnored private var alertTask: Task<Void, Never>?
     @ObservationIgnored private var pauseTask: Task<Void, Never>?
+    @ObservationIgnored private var lastShown: MusicController.Playback?
     @ObservationIgnored private var ringTask: Task<Void, Never>?
     @ObservationIgnored private var expiryTask: Task<Void, Never>?
     @ObservationIgnored private var demoTask: Task<Void, Never>?
@@ -324,6 +325,7 @@ final class IslandModel {
         case .calendar: size = floating ? PanelLayout.calendarFloating : PanelLayout.calendar
         case .activity(Self.musicID):
             size = floating ? PanelLayout.musicFloating : PanelLayout.music
+            if music.track?.kind == .sound { size.height -= SoundButtons.lower }
             if music.controlDenied { size.height += 24 }
             // The artwork reaches up beside the notch.
             if !floating { size.width = max(size.width, metrics.width + 2 * 86) }
@@ -360,8 +362,11 @@ final class IslandModel {
         audio.onMute = { [weak self] in self?.show(.status($0 ? .muted : .unmuted), feature: .sound) }
         accessories.onConnected = { [weak self] name, symbol in self?.connected(name, symbol, airPlay: false) }
         network.onNews = { [weak self] in self?.networkChanged($0) }
-        privacy.onSound = { [weak self] in self?.heard($0) }
-        privacy.isNeeded = { [weak self] in self.map { $0.preferences.isOn(.calls) || $0.preferences.isOn(.privacy) } ?? false }
+        privacy.onSound = { [weak self] users in
+            self?.heard(users)
+            if self?.preferences.isOn(.video) == true { self?.music.sounds.look(users.contains(where: \.output)) }
+        }
+        privacy.isNeeded = { [weak self] in self.map { model in [.calls, .privacy, .video].contains(where: model.preferences.isOn) } ?? false }
         playerInFront.onChange = { [weak self] in self?.playerMoved() }
         duplicates.levelsAreOurs = { [weak self] in self?.preferences.takesLevels == true }
         levels.onKey = { [weak self] in self?.changeLevel($0, fine: $1, shift: $2) }
@@ -381,6 +386,8 @@ final class IslandModel {
     func start() {
         wire()
         if preferences.isOn(.music) { music.start() }
+        music.readTitles(preferences.readsEveryPlayer)
+        music.followVideo(preferences.isOn(.video))
         playerInFront.start()
         timer.restore()
         power.start()
@@ -420,7 +427,8 @@ final class IslandModel {
         playerMoved()
         newSongs.heard(music)
         pauseTask?.cancel()
-        guard preferences.isOn(.music), music.track != nil else { return remove(Self.musicID) }
+        guard preferences.isOn(music.shown.player.isSongs ? .music : .video), music.track != nil else { return remove(Self.musicID) }
+        playerTurned()
         if music.isPlaying {
             stack.add(Self.musicID)
             offer(.music, after: 5)
@@ -429,9 +437,20 @@ final class IslandModel {
             pauseTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(30))
                 guard !Task.isCancelled, let self else { return }
-                if self.page == .activity(Self.musicID) { self.musicChanged() } else { self.remove(Self.musicID) }
+                if self.page == .activity(Self.musicID) { self.musicChanged() } else { self.remove(Self.musicID); self.music.putAway() }
             }
         }
+    }
+
+    /// Swiping away is about one player. Another one that starts comes into view, and when that stops the first stays away.
+    private func playerTurned() {
+        let now = music.shown, last = lastShown
+        guard now !== last else { return }
+        lastShown = now
+        let hidden = stack.hidden.contains(Self.musicID)
+        last?.isAway = hidden
+        guard stack.contains(Self.musicID), now.isAway != hidden else { return }
+        if now.isAway { stack.hide(Self.musicID) } else { stack.remove(Self.musicID); stack.add(Self.musicID) }
     }
 
     /// The music steps aside while its own app is in view, and grows back out of the notch when you leave that app.
@@ -547,7 +566,7 @@ final class IslandModel {
     // MARK: Choices, in the menu and on the page for the first start
 
     func setFollowsSound(_ on: Bool) { preferences.followsSound = on }
-    func setReadsEveryPlayer(_ on: Bool) { preferences.readsEveryPlayer = on }
+    func setReadsEveryPlayer(_ on: Bool) { preferences.readsEveryPlayer = on; music.readTitles(on) }
     func setUpdatesItself(_ on: Bool) { preferences.updatesItself = on }
 
     /// Whose sound the island shows right now, if it plays.
@@ -835,6 +854,7 @@ final class IslandModel {
         preferences.toggle(feature)
         switch feature {
         case .music: if preferences.isOn(.music) { music.start() } else { music.stop() }
+        case .video: music.followVideo(preferences.isOn(.video)); privacy.look()
         case .tasks where !preferences.isOn(.tasks): ownTasks.forEach(remove)
         case .calls: privacy.look(); heard(sound)
         case .privacy: privacy.look()
@@ -1171,7 +1191,7 @@ final class IslandModel {
     /// What the most important button on this page does.
     private func pressPage() {
         switch page {
-        case .activity(Self.musicID): music.playPause()
+        case .activity(Self.musicID): if music.takesPress { music.playPause() }
         case .activity(Self.timerID): timer.togglePause()
         case .activity(let id): openFromPage(id)
         case .calendar: agenda.openCalendar(); collapse()
@@ -1182,7 +1202,7 @@ final class IslandModel {
     private func pageName(_ page: Page) -> String {
         if page == .calendar { return tr("Calendar", "Agenda") }
         guard case .activity(let id) = page else { return tr("Overview", "Overzicht") }
-        if id == Self.musicID, let track = music.track { return [track.title, track.artist].joined(separator: ", ") }
+        if id == Self.musicID, let track = music.track { return [track.title, track.artist].filter { !$0.isEmpty }.joined(separator: ", ") }
         return name(of: id)
     }
 
@@ -1458,7 +1478,7 @@ final class IslandModel {
     /// For the menu and VoiceOver.
     func name(of id: String) -> String {
         switch id {
-        case Self.musicID: tr("Music", "Muziek")
+        case Self.musicID: music.label
         case Self.timerID: timer.kind.name
         default: tasks[id]?.title ?? tr("Activity", "Activiteit")
         }

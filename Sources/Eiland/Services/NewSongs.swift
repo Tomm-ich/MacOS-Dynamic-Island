@@ -23,7 +23,8 @@ final class NewSongs {
     func skipped() { news.skipped(at: Date()) }
 
     func heard(_ music: MusicController) {
-        let song = music.track.map { SongNews.Song(title: $0.title, artist: $0.artist) }
+        // Not every video that comes by.
+        let song = music.track.flatMap { $0.kind == .song ? SongNews.Song(title: $0.title, artist: $0.artist) : nil }
         let decision = news.heard(song, playing: music.isPlaying, at: Date())
         guard decision != .same else { return }
         waiting?.cancel()

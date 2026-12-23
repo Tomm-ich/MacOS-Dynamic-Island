@@ -27,8 +27,8 @@ final class SelfTest {
     /// 6 is about the menu bar icons and downloads, 7 and 8 about what 2.2 added. 4 and 5 were about the notepad.
     /// 9 is about the menus, 10 pictures every page, 11 and 12 measure the shape, the dots and the round buttons of 3.0,
     /// 13 is about what macOS shows as well, 20 about how small the island is and what it is made of, and
-    /// 21 about screens that come and go.
-    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 20, 21]
+    /// 21 about screens that come and go. 23 is about video and other sound.
+    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 20, 21, 23]
     /// Without a number they all run, one after another.
     let part = CommandLine.arguments.compactMap(Int.init).first
     var count = 0
@@ -67,6 +67,9 @@ final class SelfTest {
         model.duplicates.system = .init(majorVersion: 14, minorVersion: 4, patchVersion: 0)
         // Whoever has Spotify in front must not change the outcome.
         model.playerInFront.frontApp = { nil }
+        // Nor what plays in their browser, and nothing here may pause that.
+        model.music.sounds.active = { [] }
+        model.music.press = { _ in }
         // Nor does a film they watch.
         controller.film.hidesMenuBar = { false }
         // Far below the screen, so nobody who works on this Mac is bothered. Only the menu of part 1 shows.
@@ -93,12 +96,13 @@ final class SelfTest {
             if part == nil || part == 7 { await inTheRoomOfARealMac(); await clearSwaps() }
             if part == nil || part == 8 { await callsAndStates(); await yourOwn() }
             if part == nil || part == 9 { await besideTheMenus() }
-            if part == nil || part == 10 { await pages(); await playerExtras(); await smallPictures() }
+            if part == nil || part == 10 { await pages(); await playerExtras(); await videoPages(); await smallPictures() }
             if part == nil || part == 11 { await shapeOnTheWay() }
             if part == nil || part == 12 { await asDrawn(); await dots(); await roundButtons(); await clicks() }
             if part == nil || part == 13 { await duplicates(); await levels() }
             if part == nil || part == 20 { inTheMenu(); await small(); await glass() }
             if part == nil || part == 21 { await screens(); await beside() }
+            if part == nil || part == 23 { await video() }
             print(failures == 0 ? "SELF TEST PASSED" : "SELF TEST: \(failures) FAILED")
             exit(failures == 0 ? 0 : 1)
         }

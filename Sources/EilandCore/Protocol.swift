@@ -104,7 +104,8 @@ public enum SocketPath {
 public struct LineBuffer {
     public static let maxLine = 64 * 1024
     private var data = Data()
-    public init() {}
+    private let limit: Int
+    public init(limit: Int = maxLine) { self.limit = limit }
 
     /// Returns nil when a line grows past the limit.
     public mutating func append(_ chunk: Data) -> [Data]? {
@@ -114,6 +115,6 @@ public struct LineBuffer {
             lines.append(Data(data[data.startIndex..<newline]))
             data = Data(data[data.index(after: newline)...])
         }
-        return data.count > Self.maxLine ? nil : lines
+        return data.count > limit ? nil : lines
     }
 }

@@ -64,9 +64,9 @@ struct Artwork: View {
 
     var body: some View {
         ZStack {
-            ZStack {
-                Rectangle().fill(Color(white: 0.2))
-                Image(systemName: "music.note").font(.system(size: size * 0.45, weight: .medium)).foregroundStyle(.white.opacity(0.7))
+            Group {
+                // A picture of its own needs no tile, and in a circle it has to fit.
+                if let app = music.icon { AppIcon(app: app, size: radius < size / 2 ? size : size * 0.84) { tile("play.fill") } } else { tile("music.note") }
             }
             // Gone as soon as a cover lies on top of it, or it would shine through when the two fade together.
             .opacity(music.artwork == nil ? 1 : 0)
@@ -81,6 +81,13 @@ struct Artwork: View {
         .compositingGroup()
         .animation(.easeOut(duration: 0.25), value: music.artwork)
         .accessibilityHidden(true)
+    }
+
+    private func tile(_ symbol: String) -> some View {
+        ZStack {
+            Rectangle().fill(Color(white: 0.2))
+            Image(systemName: symbol).font(.system(size: size * 0.45, weight: .medium)).foregroundStyle(.white.opacity(0.7))
+        }
     }
 }
 

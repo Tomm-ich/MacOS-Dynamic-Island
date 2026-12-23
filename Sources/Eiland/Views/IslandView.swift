@@ -342,8 +342,8 @@ extension View {
     func activityAccessibility(_ model: IslandModel, _ id: String) -> some View {
         let label = switch id {
         case IslandModel.musicID:
-            [tr("Music", "Muziek"), model.music.track?.title ?? "", model.music.track?.artist ?? "",
-             model.music.isPlaying ? tr("playing", "speelt") : tr("paused", "gepauzeerd")].joined(separator: ", ")
+            [model.music.label, model.music.track?.kind == .sound ? "" : model.music.track?.title ?? "", model.music.track?.artist ?? "",
+             model.music.isPlaying ? tr("playing", "speelt") : tr("paused", "gepauzeerd")].filter { !$0.isEmpty }.joined(separator: ", ")
         case IslandModel.timerID:
             tr("\(model.name(of: id)), \(model.timer.text(at: .now)) left", "\(model.name(of: id)), nog \(model.timer.text(at: .now))")
         default:
