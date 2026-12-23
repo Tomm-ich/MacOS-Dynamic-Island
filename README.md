@@ -62,7 +62,7 @@ That is all. Calls, downloads, alerts, sound from a browser and the keys for vol
 
 You do this once. After that, Eiland updates itself. macOS asks because Eiland is not notarized by Apple, which takes a paid developer account. GitHub builds every release from the source code you see here.
 
-The first time, a page in the island offers a few choices, such as bars that follow the sound. You find it back in the menu, under **Set Up…**.
+The first time, a page in the island offers a few choices, such as bars that follow the sound. Later you find it in the menu, under **Set Up…**.
 
 Works on Macs with Apple Silicon and with Intel, with and without a notch. The [release notes](https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest) tell what is new, and what is not tested yet.
 
@@ -138,7 +138,7 @@ Is there something it should do? [Make a suggestion](https://tomm-ich.github.io/
 
 **Does it work with YouTube, Netflix and other sites?** Yes. While something plays in a browser, you see its icon and moving bars, and you can pause it or go there. For the title and the picture you turn on [Titles From Every App](docs/GUIDE.md#titles-from-every-app).
 
-**Can I trust those updates?** Eiland only installs a version that is signed with the key of this project, and that GitHub built from this source code. Right-click the island and choose **Eiland** to turn it off. The guide tells [how it works](docs/GUIDE.md#updating).
+**Can I trust those updates?** Eiland only installs a version that is signed with the key of this project. GitHub builds it from the source code you see here. Rather decide yourself? Right-click the island, choose **Eiland**, and turn off **Update Automatically**. The guide tells [how it works](docs/GUIDE.md#updating).
 
 **How do I remove it?** Right-click the island, turn off **Open at Login** and choose **Quit Eiland**. Then move the app to the Trash. The guide tells [which files are left](docs/GUIDE.md#your-files-and-uninstalling).
 

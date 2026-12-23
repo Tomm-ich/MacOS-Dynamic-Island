@@ -15,8 +15,8 @@ The newest version is on top. Since 3.4, Eiland updates itself. Do you have an o
 **Better**
 
 - The bar for volume and brightness glides while you hold the key, and keeps up when you press quickly.
-- Click quickly, and the buttons, the time bar, the covers and the months of the calendar keep up without a jump.
-- macOS keeps the permissions you gave when a new version comes.
+- When you click quickly, the buttons, the time bar, the covers and the months of the calendar keep up without a jump.
+- From now on, macOS keeps the permissions you gave when a new version comes.
 
 ## 3.3 (23 December 2026)
 

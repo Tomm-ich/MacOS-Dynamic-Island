@@ -1,18 +1,18 @@
-Version 3.4 updates itself from now on, shows video and other sound, and lets the bars move with the music you hear.
+From now on, Eiland updates itself. Version 3.4 also shows video and other sound, and lets the bars move with what you hear.
 
 **New**
 
 - **Eiland updates itself.** Once a day it asks GitHub whether there is a new version, and puts it in place at a quiet moment. It only accepts a version that is signed with the key of this project, and the old version comes back if the new one does not start. You can turn it off: right-click the island and choose **Eiland**.
 - **Video and other sound.** Apple TV, QuickTime Player and VLC get a player in the island, with buttons to go ten seconds back or forward. Does something play in a browser? Then you see its icon and the moving bars, with buttons to pause and to go there.
 - **Titles From Every App.** Also shows the title and picture of YouTube, Netflix and other apps. Apple has no official way for this, so it can stop working after an update of macOS. That is why it is off until you turn it on.
-- **Bars Follow the Sound.** The bars beside the music move with what you hear. macOS asks permission for that. Eiland does not record, store or send the sound. Off until you turn it on.
+- **Bars Follow the Sound.** The bars beside the music move with what you hear. macOS asks permission for that as soon as something plays. Eiland does not record, store or send the sound. Off until you turn it on.
 - **Set Up.** These choices on one page, at the first start and later in the menu.
 
 **Better**
 
 - The bar for volume and brightness glides while you hold the key, and keeps up when you press quickly.
-- Click quickly, and the buttons, the time bar, the covers and the months of the calendar keep up without a jump.
-- macOS keeps the permissions you gave when a new version comes.
+- When you click quickly, the buttons, the time bar, the covers and the months of the calendar keep up without a jump.
+- From now on, macOS keeps the permissions you gave when a new version comes.
 
 The [guide](https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/docs/GUIDE.md) explains all of it.
 
