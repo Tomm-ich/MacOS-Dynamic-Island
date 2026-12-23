@@ -28,7 +28,7 @@ final class SelfTest {
     /// 9 is about the menus, 10 pictures every page, 11 and 12 measure the shape, the dots and the round buttons of 3.0,
     /// 13 is about what macOS shows as well, 20 about how small the island is and what it is made of, and
     /// 21 about screens that come and go.
-    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 20, 21]
+    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 20, 21, 22]
     /// Without a number they all run, one after another.
     let part = CommandLine.arguments.compactMap(Int.init).first
     var count = 0
@@ -93,12 +93,13 @@ final class SelfTest {
             if part == nil || part == 7 { await inTheRoomOfARealMac(); await clearSwaps() }
             if part == nil || part == 8 { await callsAndStates(); await yourOwn() }
             if part == nil || part == 9 { await besideTheMenus() }
-            if part == nil || part == 10 { await pages(); await playerExtras(); await smallPictures() }
+            if part == nil || part == 10 { await pages(); await playerExtras(); await smallPictures(); await soundHint() }
             if part == nil || part == 11 { await shapeOnTheWay() }
             if part == nil || part == 12 { await asDrawn(); await dots(); await roundButtons(); await clicks() }
             if part == nil || part == 13 { await duplicates(); await levels() }
             if part == nil || part == 20 { inTheMenu(); await small(); await glass() }
             if part == nil || part == 21 { await screens(); await beside() }
+            if part == nil || part == 22 { await followsSound() }
             print(failures == 0 ? "SELF TEST PASSED" : "SELF TEST: \(failures) FAILED")
             exit(failures == 0 ? 0 : 1)
         }
