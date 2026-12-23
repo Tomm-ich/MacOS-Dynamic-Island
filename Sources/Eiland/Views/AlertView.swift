@@ -111,9 +111,17 @@ private struct LevelView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            TurningSymbol(name: level.symbol) {
-                Image(systemName: $0, variableValue: level.value == nil ? 1 : Double(motion.waves) / 3)
-                    .font(.system(size: 17, weight: .medium)).foregroundStyle(.white)
+            TurningSymbol(name: level.symbol) { name in
+                // With any number of waves it is there from the start: drawing a new one while the bar moves takes longer than a
+                // frame. Added up, so that what they have in common stays as bright as it is while one fades into the other.
+                let shown = level.value == nil ? 3 : motion.waves
+                ZStack {
+                    ForEach(0..<4) { waves in
+                        Image(systemName: name, variableValue: Double(waves) / 3).opacity(waves == shown ? 1 : 0).blendMode(.plusLighter)
+                    }
+                }
+                .font(.system(size: 17, weight: .medium)).foregroundStyle(.white)
+                .animation(.easeOut(duration: 0.15), value: shown)
             }
             .frame(width: 28)
             if level.value != nil {

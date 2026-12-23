@@ -6,7 +6,8 @@ import QuartzCore
 /// Takes a picture of a part of our own window at every frame of the screen. On a thread of its own, so that looking does
 /// not slow down what it looks at.
 final class FrameCamera: NSObject, @unchecked Sendable {
-    struct Shot { var time: Double, image: CGImage }
+    /// One that took too long may show a later moment than the one it is for.
+    struct Shot { var time: Double, image: CGImage, isInTime = true }
     private let take: () -> CGImage?
     private let lock = NSLock()
     private var shots: [Shot] = []
@@ -41,7 +42,8 @@ final class FrameCamera: NSObject, @unchecked Sendable {
 
     @objc private func tick(_ link: CADisplayLink) {
         guard let image = take() else { return }
-        lock.withLock { shots.append(Shot(time: link.timestamp, image: image)) }
+        let shot = Shot(time: link.timestamp, image: image, isInTime: CACurrentMediaTime() < link.targetTimestamp + 0.0015)
+        lock.withLock { shots.append(shot) }
     }
 
     func stop() -> [Shot] {
@@ -68,6 +70,8 @@ struct BarFilm {
     var shots: [FrameCamera.Shot]
     /// When the keys went down.
     var presses: [Double]
+    /// How many pictures do not count, because the camera was too slow for them.
+    var skipped = 0
     /// The first picture shows the bar of before.
     var began: Double { presses.first ?? 0 }
 
@@ -79,7 +83,8 @@ struct BarFilm {
 
     /// - Parameter middle: of the bar, in points from the top.
     init(_ name: String, _ shots: [FrameCamera.Shot], middle: CGFloat, presses: [Double]) {
-        (self.name, self.shots, self.presses) = (name, shots, presses)
+        let all = shots.count, shots = shots.filter(\.isInTime)
+        (self.name, self.shots, self.presses, skipped) = (name, shots, presses, all - shots.count)
         var before: [UInt8] = []
         for shot in shots {
             let width = shot.image.width, height = shot.image.height, scale = Double(width) / Double(Self.size.width)
@@ -276,7 +281,8 @@ extension SelfTest {
             return film
         }
         func say(_ film: BarFilm, _ part: ClosedRange<Double>) {
-            print(String(format: "        %@: %d frames, moves after %.0f ms, most change of speed %.0f pt/s, %d stops, %d late, %d writes", film.name, film.frames.count, (film.delay ?? -1) * 1000, film.jerk(part), film.stops(part), film.late, writes))
+            print(String(format: "        %@: %d frames and %d skipped, moves after %.0f ms, most change of speed %.0f pt/s, %d stops, %d late, %d writes",
+                         film.name, film.frames.count, film.skipped, (film.delay ?? -1) * 1000, film.jerk(part), film.stops(part), film.late, writes))
         }
         model.alert.map { model.dismiss($0.id) }
         away()
@@ -294,6 +300,11 @@ extension SelfTest {
             let wanted = keyboard.speed * (BarFilm.right - BarFilm.left)
             check(film.stops(start...end) == 0 && abs(usual - wanted) < wanted / 20 && (speeds.first ?? 0) > usual * 0.8 && (speeds.last ?? 0) < usual * 1.2,
                   String(format: "a held key goes on evenly, %@: %.0f...%.0f pt/s", film.name, speeds.first ?? 0, speeds.last ?? 0))
+        }
+        /// How much the picture beside the bar changes at most between two frames, and how much light it has.
+        func picture(_ film: BarFilm) -> (step: Double, light: Double) {
+            let icons = film.frames.map(\.icon)
+            return (zip(icons, icons.dropFirst()).map { abs($1 - $0) }.max() ?? 0, icons.max() ?? 0)
         }
         func rests(_ film: BarFilm, at place: Double) { check(abs(film.rest - place) < 0.3, String(format: "%@ ends where it should: %.1f", film.name, film.rest)) }
 
@@ -313,6 +324,7 @@ extension SelfTest {
         even(one, until: delay + 0.6)
         rests(one, at: 16 * step)
         check(volume == 1 && writes < 75, "all the way, in \(writes) steps")
+        check(picture(one).step < 8, String(format: "the waves beside it fade in one after another: at most %.1f of %.0f from one frame to the next", picture(one).step, picture(one).light))
         one = await film("held-down", from: 0.875) { down(.volumeDown); await wait(delay + 1.4); up(.volumeDown) }
         say(one, start...delay + 0.6)
         liquid(one, 0...delay + 1.6)
@@ -335,8 +347,7 @@ extension SelfTest {
         check((one.frames.map(\.others).max() ?? 0) == 0 && one.frames.allSatisfy { $0.front.map { abs($0 - 10 * step) < 0.3 } ?? true }, "the bar stays where it is without sound")
         one = await film("mute-fast", from: 0.625) { await tap(.mute, times: 6, every: 0.12) }
         strip("24-mute-fast", one.shots.filter { $0.time - one.began > -0.02 && $0.time - one.began < 1 }, every: 4)
-        let icons = one.frames.map(\.icon), leap = zip(icons, icons.dropFirst()).map { abs($1 - $0) }.max() ?? 0
-        check(leap < (icons.max() ?? 0) * 0.45, String(format: "the picture beside it turns without jumping: at most %.0f of %.0f", leap, icons.max() ?? 0))
+        check(picture(one).step < picture(one).light * 0.45, String(format: "the picture beside it turns without jumping: at most %.0f of %.0f", picture(one).step, picture(one).light))
         light = 0.25
         one = await film("to-brightness", from: 0.75) { await tap(.brightnessUp); await wait(0.4); down(.brightnessUp); await wait(delay + 0.5); up(.brightnessUp) }
         say(one, 0...2)
