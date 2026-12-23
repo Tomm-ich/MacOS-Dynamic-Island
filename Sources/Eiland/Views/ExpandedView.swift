@@ -140,7 +140,7 @@ private struct SoundHint: View {
 
     var body: some View {
         Button { sound.openSettings() } label: {
-            Text(tr("Allow Eiland to hear the music…", "Sta Eiland toe de muziek te horen…")).font(.system(size: 12, weight: .medium)).foregroundStyle(.cyan)
+            Text(tr("Allow Eiland to hear the sound…", "Sta Eiland toe het geluid te horen…")).font(.system(size: 12, weight: .medium)).foregroundStyle(.cyan)
                 // Easier to hit, and it takes no more room.
                 .padding(6).contentShape(.rect)
         }

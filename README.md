@@ -44,7 +44,7 @@
 | Permission | What for, and when macOS asks | Without it |
 |---|---|---|
 | **Automation**, for Spotify, Apple Music, Apple TV, QuickTime Player or VLC | The artwork, the timeline and the buttons. When you first play something there | For music you still see the title and the artist, for video the name of the app and a button to pause |
-| **System Audio Recording** | To let the bars move with what you hear. Nothing is recorded, stored or sent. When you turn on **Bars Follow the Sound** | The bars move on their own |
+| **System Audio Recording** | To let the bars move with what you hear. Nothing is recorded, stored or sent. When something plays after you turned on **Bars Follow the Sound** | The bars move on their own |
 | **Calendars** | Your events, which Eiland only reads. macOS calls it full access, because it has no choice for reading alone. When you turn on **Calendar** in the menu | Everything else works |
 | **Desktop, Documents, Downloads** or another disk | To save a smaller or converted file next to the original. When you first drop a file from there | Eiland asks you where to save |
 

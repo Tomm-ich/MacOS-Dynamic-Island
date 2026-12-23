@@ -103,7 +103,7 @@ Works with Spotify and Apple Music. Drag the time bar to jump, or click the artw
 
 **Show New Songs.** Choose this in the menu, and the island opens for a moment when another song begins, with its cover, title and artist. It stays quiet when you skipped to the song in the island yourself. Off until you turn it on.
 
-**Bars Follow the Sound.** The bars beside the cover can move with what you hear: the low tones, the voices and the high tones each have their own. Choose this in the menu or on the page **Set Up**. macOS then asks whether Eiland may record the sound of your Mac, because it has no choice for listening along alone. Eiland measures how loud the sound is and forgets it right away. Nothing is recorded, stored or sent. It only listens to the app that shows in the island, and only while you can see the bars. Without the permission the bars move on their own.
+**Bars Follow the Sound.** The bars beside the cover can move with what you hear: the low tones, the voices and the high tones each have their own. Choose this in the menu or on the page **Set Up**. macOS then asks whether Eiland may record the sound of your Mac, because it has no choice for listening along alone. Eiland measures how loud the sound is and forgets it right away. Nothing is recorded, stored or sent. It only listens to the app that shows in the island, and only while you can see the bars. During that time macOS may show a purple dot in the menu bar, its sign that an app hears the sound of your Mac. Did you say no? Then the bars move on their own, and the open player has a line that brings you to the switch.
 
 While you look at the player itself, the music leaves the island. It grows back out of the notch as soon as you go to another app or close the window of the player.
 
@@ -185,7 +185,7 @@ During a call you see the icon of the app and how long the call has been going o
 
 A recording in Voice Memos or QuickTime Player shows in red. QuickTime uses the microphone as soon as its recording window is open, so the time counts from there.
 
-Eiland only sees which app uses the microphone and the speakers. It never listens, and it does not know who you are talking to. That is also why it cannot recognize a call in a browser. It does not show dictation or voice messages. A call ends in the island a few seconds after the sound stops.
+Eiland only sees which app uses the microphone and the speakers. It never listens to a call, and it does not know who you are talking to. That is also why it cannot recognize a call in a browser. It does not show dictation or voice messages. A call ends in the island a few seconds after the sound stops.
 
 ## Timer
 
@@ -268,6 +268,7 @@ These stay, because macOS has no switch for them that an app or you can use: the
 
 **How volume and brightness work.** While this is on, Eiland turns the keys for volume and brightness into F16 to F20 and sets the volume and the brightness itself. This needs no permission, and Eiland does not see what you type.
 
+- Press a key for one step. Hold it, and the level glides on until you let go, as fast as keys repeat on your Mac.
 - Hold **Option** and **Shift** for small steps. **Option** alone opens the settings for sound or displays, as you are used to. Not every version of macOS lets an app use these two combinations.
 - Behind the lock screen macOS has its keys again.
 - When Eiland quits or crashes, a small helper gives the keys back at once. Should a key ever stay silent, restart your Mac or run `/Applications/Eiland.app/Contents/Helpers/eiland give-back-keys`.

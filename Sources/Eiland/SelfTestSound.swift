@@ -239,7 +239,7 @@ extension SelfTest {
         playMusic()
         model.expand(.activity(IslandModel.musicID))
         await look("music-hint")
-        check(model.liveSound.isRefused, "the player says that Eiland may not hear the music")
+        check(model.liveSound.isRefused, "the player says that Eiland may not hear the sound")
         model.collapse()
         model.setFollowsSound(false)
         model.liveSound.forget()

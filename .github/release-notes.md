@@ -11,6 +11,7 @@ Version 3.4 updates itself from now on, shows video and other sound, and lets th
 **Better**
 
 - The bar for volume and brightness glides while you hold the key, and keeps up when you press quickly.
+- Click quickly, and the buttons, the time bar, the covers and the months of the calendar keep up without a jump.
 - macOS keeps the permissions you gave when a new version comes.
 
 The [guide](https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/docs/GUIDE.md) explains all of it.
