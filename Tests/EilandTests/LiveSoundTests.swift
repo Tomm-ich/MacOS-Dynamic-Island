@@ -8,7 +8,7 @@ import XCTest
 final class LiveSoundTests: XCTestCase {
     /// Counts what is asked of it, and hands over what it is told to.
     private final class Source: SoundSource, @unchecked Sendable {
-        var heard: [[AudioObjectID]] = [], stops = 0, runs = false, failed = false
+        var heard: [[AudioObjectID]] = [], stops = 0, runs = false, failed = false, isWaiting = false
         private(set) var meter: SoundMeter?
 
         func start(_ processes: [AudioObjectID], into meter: SoundMeter) { heard.append(processes); (runs, self.meter) = (true, meter) }
@@ -207,7 +207,10 @@ final class LiveSoundTests: XCTestCase {
         asking = true
         pass(30, sound)
         XCTAssertFalse(sound.isRefused, "while macOS asks nothing is refused")
-        asking = false
+        (asking, source.isWaiting) = (false, true)
+        pass(30, sound)
+        XCTAssertFalse(sound.isRefused, "nor while it still has to start")
+        source.isWaiting = false
         pass(10, sound)
         XCTAssertTrue(sound.isRefused)
         XCTAssertFalse(source.runs)

@@ -211,7 +211,7 @@ final class LiveSound {
         guard let now = tapped else { return }
         if source?.failed == true { return pause(time) }
         let sound = meter.heardSound
-        let advice = hearing.look(sound: sound, plays: sound || !asks, now: time)
+        let advice = hearing.look(sound: sound, plays: sound || !(asks || source?.isWaiting == true), now: time)
         switch advice {
         case .startAgain: listen(to: now.app, now.objects, now.route)
         case .giveUp:
