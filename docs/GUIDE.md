@@ -489,7 +489,7 @@ Right-click the island and choose **Eiland**, next to the number of your version
 - **Update Automatically** turns this off or on. When it is off, Eiland still looks once a day, but the island only tells you that there is a new version. A click installs it.
 - **What's New…** opens the page with what changed.
 
-**What it checks.** Every release since 3.4 is signed with the key of this project. Eiland only installs a version that has that signature, that is newer than the one you have, and that arrived in one piece. Does the new version not start, or does it stop within its first two minutes? Then the old one comes back by itself. After a week, Eiland tries that version once more.
+**What it checks.** Every release since 3.4 is signed with the key of this project. Eiland only installs a version that has that signature, that is newer than the one you have, and that arrived in one piece. Does the new version not start, or does it stop within its first two minutes? Then the old one comes back by itself. A week later, Eiland tries that version again, three times in all.
 
 **When it cannot.** Eiland only replaces itself in a place where macOS lets it do that without a question, such as Applications. If the app is on another disk, still in the disk image, or in Desktop, Documents or Downloads, the island only tells you about the new version. Move the app to Applications first.
 
