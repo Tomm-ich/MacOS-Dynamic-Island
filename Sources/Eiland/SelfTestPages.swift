@@ -152,7 +152,7 @@ extension SelfTest {
         guard g.isPanel, let shot = shot() else { return check(false, "\(name) is open") }
         if let whole = on(.plain, shot.image) {
             let middle = CGFloat(whole.width) / 2
-            save(whole.cropping(to: CGRect(x: middle - 420, y: 0, width: 840, height: 460)), "10-" + name)
+            save(whole.cropping(to: CGRect(x: middle - 420, y: 0, width: 840, height: max(460, 2 * g.height + 120))), "10-" + name)
         }
         await shape(name)
         if !m.floating {

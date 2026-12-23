@@ -28,8 +28,9 @@ final class SelfTest {
     /// 9 is about the menus, 10 pictures every page, 11 and 12 measure the shape, the dots and the round buttons of 3.0,
     /// 13 is about what macOS shows as well, 20 about how small the island is and what it is made of,
     /// 21 about screens that come and go, 22 about bars that follow the sound, 23 about video and other sound,
-    /// 24 about motion while keys and clicks keep coming, 25 about updates, and 26 about the page with choices.
-    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 20, 21, 22, 23, 24, 25, 26]
+    /// 24 about motion while keys and clicks keep coming, 25 about updates, 26 about the page with choices, and
+    /// 27 about several downloads at once.
+    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 20, 21, 22, 23, 24, 25, 26, 27]
     /// Without a number they all run, one after another.
     let part = CommandLine.arguments.compactMap(Int.init).first
     var count = 0
@@ -113,6 +114,7 @@ final class SelfTest {
             }
             if part == nil || part == 25 { await updates() }
             if part == nil || part == 26 { await setup() }
+            if part == nil || part == 27 { await severalDownloads() }
             print(failures == 0 ? "SELF TEST PASSED" : "SELF TEST: \(failures) FAILED")
             exit(failures == 0 ? 0 : 1)
         }

@@ -861,7 +861,7 @@ final class IslandModel {
     }
 
     /// In Finder, which may look at files that Eiland itself has no access to.
-    private func reveal(_ file: URL) {
+    @ObservationIgnored var reveal: (URL) -> Void = { file in
         if file == DownloadMonitor.folder { NSWorkspace.shared.open(file) } else { NSWorkspace.shared.activateFileViewerSelecting([file]) }
     }
 

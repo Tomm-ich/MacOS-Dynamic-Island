@@ -622,7 +622,7 @@ final class UpdaterTests: XCTestCase {
         not("the microphone", lost: true, { model.privacy.pretend(microphone: ["Zoom"]) }, { model.privacy.pretend(microphone: []) })
         not("the camera", lost: true, { model.privacy.pretend(microphone: [], camera: true) }, { model.privacy.pretend(microphone: []) })
         not("files above it", lost: true, { _ = model.offer([.airDrop]) }, { model.withdrawOffer() })
-        not("a download", { model.downloads.onChange(.init(count: 1, name: "a.zip", received: 1)) }, { model.downloads.onChange(nil) })
+        not("a download", { model.downloads.onChange([Download(name: "a.zip", received: 1, total: nil)]) }, { model.downloads.onChange([]) })
         var command = Command(.start), stop = Command(.stop)
         (command.id, stop.id) = ("pizza", "pizza")
         not("your own activity", { XCTAssertTrue(model.handle(command).ok) }, { XCTAssertTrue(model.handle(stop).ok) })

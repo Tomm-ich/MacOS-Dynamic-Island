@@ -156,6 +156,25 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(downloadName("Niet bevestigd 866618.crdownload"))
     }
 
+    func testDownloadsTogether() {
+        let film = Download(name: "Film.mp4", received: 300, total: 400), song = Download(name: "Song.m4a", received: 100, total: 100)
+        XCTAssertEqual(film.progress, 0.75)
+        XCTAssertEqual([film, song].received, 400)
+        XCTAssertEqual([film, song].total, 500)
+        XCTAssertEqual([film, song].progress, 0.8, "by their size, and not each as heavy as the other")
+        // Of one of them nobody knows how large it is, and then nobody knows it of all of them.
+        let stream = Download(name: nil, received: 50, total: -1)
+        XCTAssertNil(stream.total)
+        XCTAssertNil(stream.progress)
+        XCTAssertNil([film, stream].progress)
+        XCTAssertEqual([film, stream].received, 350)
+        XCTAssertNil([Download]().progress)
+        // A server that says zero, or sends more than it said.
+        XCTAssertNil(Download(name: nil, received: 5, total: 0).progress)
+        XCTAssertEqual(Download(name: nil, received: 500, total: 400).progress, 1)
+        XCTAssertEqual(Download(name: nil, received: -1, total: 400).progress, 0)
+    }
+
     func testClock() {
         XCTAssertEqual(clockText(272), "4:32")
         XCTAssertEqual(clockText(3730), "1:02:10")

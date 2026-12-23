@@ -10,7 +10,7 @@ final class ModelTests: XCTestCase {
 
     override func setUp() async throws {
         folder = FileManager.default.temporaryDirectory.appendingPathComponent("eiland-\(UUID().uuidString)")
-        for key in ["timerEnd", "timerPaused", "timerTotal", "timerKind", "disabledFeatures", "shortcut", "screen", "keepsSmall", "finish"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["timerEnd", "timerPaused", "timerTotal", "timerKind", "disabledFeatures", "shortcut", "screen", "keepsSmall", "finish", "listsDownloads"] { UserDefaults.standard.removeObject(forKey: key) }
     }
     override func tearDown() async throws { try? FileManager.default.removeItem(at: folder) }
 
@@ -405,6 +405,51 @@ final class ModelTests: XCTestCase {
         model.downloads.onFinish("film.mov", nil)
         XCTAssertTrue(try XCTUnwrap(model.alert).waitsForYou)
         XCTAssertFalse(try XCTUnwrap(model.alert).isStale)
+    }
+
+    func testSeveralDownloadsFoldOut() throws {
+        for floating in [false, true] {
+            let model = model(floating: floating)
+            var shown: [URL] = []
+            model.reveal = { shown.append($0) }
+            model.preferences.listsDownloads = false
+            let film = URL(fileURLWithPath: "/nowhere/Film.mp4.crdownload")
+            var list = [Download(name: "Film.mp4", file: film, received: 1_000_000, total: 4_000_000), Download(name: "Song.m4a", received: 1_000_000, total: 1_000_000)]
+            model.downloads.onChange(list)
+            let task = try XCTUnwrap(model.tasks[IslandModel.downloadsID])
+            XCTAssertEqual(task.title, "2 downloads")
+            XCTAssertEqual(task.progress, 0.4)
+            model.expand(.activity(IslandModel.downloadsID))
+            let closed = model.geometry
+            model.preferences.listsDownloads = true
+            XCTAssertTrue(model.showsEachDownload)
+            XCTAssertEqual(model.geometry.height, closed.height + DownloadList.height(2))
+            XCTAssertEqual(model.geometry.width, closed.width)
+            // More than there is room for does not make it higher and higher.
+            for number in 3...12 { list.append(Download(name: "\(number).zip", received: 0, total: 100)) }
+            model.downloads.onChange(list)
+            XCTAssertEqual(model.geometry.height, closed.height + DownloadList.height(12))
+            XCTAssertEqual(DownloadList.height(12), DownloadList.height(6))
+            XCTAssertLessThan(model.geometry.y + model.geometry.height + (floating ? 50 : 40), IslandPanel.size.height, "and it fits in the window, with the shadow or the round buttons")
+            model.show(list[0])
+            XCTAssertEqual(shown, [film])
+            XCTAssertNil(model.page)
+            // One download has a page of its own, also for whoever had the list open.
+            model.downloads.onChange([list[0]])
+            XCTAssertFalse(model.showsEachDownload)
+            XCTAssertEqual(model.tasks[IslandModel.downloadsID]?.title, "Film.mp4")
+            XCTAssertEqual(model.tasks[IslandModel.downloadsID]?.file, film)
+            model.downloads.onChange([])
+            XCTAssertNil(model.tasks[IslandModel.downloadsID])
+            XCTAssertTrue(model.downloading.isEmpty)
+            // It remembers, for the next time.
+            XCTAssertTrue(self.model(floating: floating).preferences.listsDownloads)
+            // Switched off nothing shows.
+            model.toggle(.downloads)
+            model.downloads.onChange(list)
+            XCTAssertNil(model.tasks[IslandModel.downloadsID])
+            model.toggle(.downloads)
+        }
     }
 
     func testAWrongLinkSaysSo() {
