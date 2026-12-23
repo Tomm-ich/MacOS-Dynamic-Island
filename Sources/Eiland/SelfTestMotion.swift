@@ -97,12 +97,16 @@ struct BarFilm {
             // White, or grey while the sound is off. Anything else is a bar that comes in or goes out.
             let dark = line.contains { abs($0 - Self.track) < 4 }, full = abs(white - 255) < 4 || abs(white - Self.off) < 4
             if full || abs(white - Self.track) < 4, let first = line.firstIndex(where: { $0 > 20 }), let last = line.lastIndex(where: { $0 > 20 }), last - first > 200 {
-                let ends = (Double(first) + 1 - min(1, line[first] / line[first + 1]), Double(last) + min(1, line[last] / line[last - 1]))
-                (frame.start, frame.end) = (ends.0 / scale - 8, ends.1 / scale - 8)
-                let covered = line[(first + 1)..<last].reduce(0) { $0 + max(0, $1 - Self.track) / (white - Self.track) } + Double(first) + 1
+                let left: Double = Double(first) + 1 - min(1, line[first] / line[first + 1])
+                let right: Double = Double(last) + min(1, line[last] / line[last - 1])
+                (frame.start, frame.end) = (left / scale - 8, right / scale - 8)
+                var covered: Double = Double(first) + 1
+                for value in line[(first + 1)..<last] { covered += max(0, value - Self.track) / (white - Self.track) }
                 frame.front = !full ? frame.start : dark ? covered / scale - 8 : frame.end
             }
-            let icon = (x: Int(30 * scale)..<Int(70 * scale), y: Int((Double(middle) - 12) * scale)..<Int((Double(middle) + 12) * scale))
+            let center = Double(middle), across: Range<Int> = Int(30 * scale)..<Int(70 * scale)
+            let down: Range<Int> = Int((center - 12) * scale)..<Int((center + 12) * scale)
+            let icon = (x: across, y: down)
             var sum = 0.0
             for y in icon.y { for x in icon.x { sum += Double(pixels[y * width + x]) } }
             frame.icon = sum / 255 / scale / scale
@@ -120,8 +124,14 @@ struct BarFilm {
 
     /// The frames that show the same as the one before, halfway a movement: the Mac was too late with its picture.
     private var missed: Set<Int> {
-        let front = frames.map { $0.front ?? -1 }
-        return Set(front.indices.dropFirst(2).dropLast().filter { front[$0] == front[$0 - 1] && abs(front[$0 - 1] - front[$0 - 2]) > 0.2 && abs(front[$0 + 1] - front[$0]) > 0.2 })
+        // In small steps, as in the rest of this file: the compiler of an older Xcode gives up on long sums.
+        let front: [Double] = frames.map { $0.front ?? -1 }
+        var missed: Set<Int> = []
+        for i in front.indices where i >= 2 && i + 1 < front.count {
+            let before: Double = abs(front[i - 1] - front[i - 2]), after: Double = abs(front[i + 1] - front[i])
+            if front[i] == front[i - 1], before > 0.2, after > 0.2 { missed.insert(i) }
+        }
+        return missed
     }
     var late: Int { missed.count }
 
@@ -142,10 +152,14 @@ struct BarFilm {
         return abs(step - step.rounded()) < 0.02 * steps / 16
     }
     /// How far the end gives way at most, above or below zero.
-    var give: Double { max((frames.map(\.end).max() ?? 0) - (Self.right - Self.left), -(frames.map(\.start).min() ?? 0)) }
+    var give: Double {
+        let end: Double = frames.map { $0.end }.max() ?? 0, start: Double = frames.map { $0.start }.min() ?? 0
+        return max(end - (Self.right - Self.left), -start)
+    }
     /// How often it does so.
     var gives: Int {
-        let out = frames.map { max($0.end - (Self.right - Self.left), -$0.start) > 2 }
+        let width: Double = Self.right - Self.left
+        let out: [Bool] = frames.map { frame in frame.end - width > 2 || -frame.start > 2 }
         return zip(out, out.dropFirst()).filter { !$0 && $1 }.count
     }
 
@@ -171,7 +185,10 @@ struct BarFilm {
     /// From the key to the first change that can be seen.
     var delay: Double? {
         guard let at = frames.lastIndex(where: { $0.time <= 0 && $0.front != nil }), let rest = frames[at].front else { return nil }
-        return frames[at...].first { $0.front.map { abs($0 - rest) > 0.15 } ?? false }?.time
+        for frame in frames[at...] {
+            if let front = frame.front, abs(front - rest) > 0.15 { return frame.time }
+        }
+        return nil
     }
 
     var text: String {
@@ -334,7 +351,8 @@ extension SelfTest {
         one = await film("held-part", from: 0.25) { down(.volumeUp); await wait(delay + 0.37); up(.volumeUp) }
         say(one, 0...delay + 1)
         liquid(one, 0...delay + 1)
-        check(one.isOnAStep(16) && volume.map { abs($0 * 16 - one.rest / step) < 0.05 } == true, String(format: "it lands softly on a whole step: %.2f", one.rest / step))
+        let landed: Double = one.rest / step, heard: Double = volume.map { Double($0) * 16 } ?? -9
+        check(one.isOnAStep(16) && abs(heard - landed) < 0.05, String(format: "it lands softly on a whole step: %.2f", one.rest / step))
         one = await film("turns", from: 0.5) { for _ in 0..<3 { await tap(.volumeUp, every: 0.09); await tap(.volumeDown, every: 0.09) } }
         say(one, 0...1)
         liquid(one, 0...1, most: 110)
@@ -359,7 +377,8 @@ extension SelfTest {
             one = await film(name, from: level) { await tap(key, times: 3, every: 0.3) }
             say(one, 0...1)
             strip("24-" + name, one.shots.filter { $0.time - one.began > -0.02 && $0.time - one.began < 0.3 }, every: 2)
-            check(one.gives == 3 && (3...7).contains(one.give) && one.frames.last.map { abs($0.start) < 0.3 && abs($0.end - 16 * step) < 0.3 } == true,
+            let last = one.frames.last, start: Double = last?.start ?? 99, end: Double = (last?.end ?? 99) - 16 * step
+            check(one.gives == 3 && one.give >= 3 && one.give <= 7 && abs(start) < 0.3 && abs(end) < 0.3,
                   String(format: "%@ it gives way once for every press: %d times, %.1f points", name, one.gives, one.give))
         }
         one = await film("held-at-the-top", from: 1) { down(.volumeUp); await wait(delay + 0.8); up(.volumeUp) }

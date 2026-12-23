@@ -258,7 +258,8 @@ extension SelfTest {
         for beat in drum {
             // With headphones the bar can be a hair early, because it knows what is coming.
             guard let before = all.last(where: { $0.time <= beat - 0.04 })?.heights[2] else { continue }
-            if let seen = all.first(where: { $0.time > beat - 0.04 && $0.heights[2] > before + view.size.height * 0.12 }) { delays.append(seen.time - beat) }
+            let from: Double = beat - 0.04, over = before + view.size.height * 0.12
+            if let seen = all.first(where: { $0.time > from && $0.heights[2] > over }) { delays.append(seen.time - beat) }
             if all.contains(where: { $0.time > beat && $0.time < beat + 0.2 && $0.heights[2] > view.size.height * 0.6 }) { tops += 1 }
         }
         let worst = Int((delays.max() ?? 9) * 1000), usual = Int((delays.sorted().dropFirst(delays.count / 2).first ?? 9) * 1000)
