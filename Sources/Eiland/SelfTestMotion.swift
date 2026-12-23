@@ -137,11 +137,15 @@ struct BarFilm {
 
     /// Points per second, between every two pictures of this stretch.
     func speeds(_ part: ClosedRange<Double>) -> [(time: Double, speed: Double)] {
-        let missed = missed, frames = frames.indices.filter { !missed.contains($0) }.map { frames[$0] }
-        return zip(frames, frames.dropFirst()).compactMap { a, b in
-            guard part.contains(b.time), let from = a.front, let to = b.front, b.time > a.time else { return nil }
-            return (b.time, (to - from) / (b.time - a.time))
+        // With names of their own: the compiler of an older Xcode does not take `frames = frames.map { frames[$0] }`.
+        let late: Set<Int> = missed
+        var seen: [Frame] = [], speeds: [(time: Double, speed: Double)] = []
+        for i in frames.indices where !late.contains(i) { seen.append(frames[i]) }
+        for (a, b) in zip(seen, seen.dropFirst()) {
+            guard part.contains(b.time), let from = a.front, let to = b.front, b.time > a.time else { continue }
+            speeds.append((time: b.time, speed: (to - from) / (b.time - a.time)))
         }
+        return speeds
     }
 
     /// Where it comes to rest.
