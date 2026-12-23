@@ -144,15 +144,20 @@ final class UpdateTests: XCTestCase {
 
     // MARK: What it remembers
 
-    func testABadVersionGetsNoSecondChance() throws {
+    func testABadVersionGetsThreeChances() throws {
         let bad = try XCTUnwrap(Update.release(in: answer(), newerThan: version("3.4")))
         var better = bad, memory = UpdateMemory()
         better.version = try version("3.5.1")
         XCTAssertFalse(memory.avoids(bad, now: start))
-        memory.isBad(bad.version)
-        // Also after a restart, and years later.
-        memory = try JSONDecoder().decode(UpdateMemory.self, from: JSONEncoder().encode(memory))
-        XCTAssertTrue(memory.avoids(bad, now: start.addingTimeInterval(1e8)))
+        for chance in 1...3 {
+            let now = start.addingTimeInterval(Double(chance) * 8 * 24 * hour)
+            memory.isBad(bad.version, now: now)
+            // Also after a restart.
+            memory = try JSONDecoder().decode(UpdateMemory.self, from: JSONEncoder().encode(memory))
+            XCTAssertTrue(memory.avoids(bad, now: now.addingTimeInterval(6 * 24 * hour)))
+            XCTAssertEqual(memory.avoids(bad, now: now.addingTimeInterval(8 * 24 * hour)), chance == 3, "it may have been bad luck, but not three times")
+        }
+        XCTAssertTrue(memory.avoids(bad, now: start.addingTimeInterval(1e8)), "and not years later either")
         XCTAssertFalse(memory.avoids(better, now: start))
     }
 
@@ -304,7 +309,58 @@ final class UpdateSwapTests: XCTestCase {
         XCTAssertEqual(stands, "old")
         XCTAssertEqual(names, ["Eiland.app"])
         XCTAssertEqual(UpdateSwap.read(state)?.state, .undone)
+        XCTAssertEqual(UpdateSwap.read(state)?.wasTried, true)
         XCTAssertEqual(opened, [], "the old one, which is this test, still runs")
+    }
+
+    /// The file about it, with something else in it than Eiland would write.
+    private func write(_ swap: UpdateSwap, _ change: (inout [String: Any]) -> Void) throws {
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(swap)) as? [String: Any])
+        change(&json)
+        try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: json).write(to: state.appendingPathComponent("updating.json"))
+    }
+
+    func testAVersionThatNeverGotItsTurnIsNotToBlame() throws {
+        // Someone else's process that is gone by now plays the old version, which stopped before anything changed places.
+        let gone = Process()
+        gone.executableURL = URL(fileURLWithPath: "/usr/bin/true")
+        try gone.run()
+        gone.waitUntilExit()
+        try write(swap()) { $0["old"] = Int(gone.processIdentifier) }
+        var opened: [URL] = []
+        XCTAssertFalse(UpdateSwap.watch(state) { opened.append($0) })
+        XCTAssertEqual(opened, [app], "the old one runs again")
+        XCTAssertEqual(stands, "old")
+        XCTAssertEqual(UpdateSwap.read(state)?.state, .undone)
+        XCTAssertEqual(UpdateSwap.read(state)?.wasTried, false)
+    }
+
+    /// The helper comes from the version before. A later one that wants to prove itself for longer must be able to.
+    func testAVersionThatRunsGetsItsTime() throws {
+        var swap = UpdateSwap(from: "3.4", to: "3.5", app: app, patience: 0.3)
+        try swap.replace(with: new, in: state) {}
+        try swap.move(to: .arrived, in: state)
+        let done = expectation(description: "the helper is done"), state = state!
+        DispatchQueue.global().async { XCTAssertFalse(UpdateSwap.watch(state) { _ in XCTFail() }); done.fulfill() }
+        usleep(2_000_000)
+        XCTAssertEqual(stands, "new")
+        XCTAssertEqual(names.count, 2, "and all that time the old one stands by")
+        swap.settle(in: state)
+        wait(for: [done], timeout: 60)
+        XCTAssertEqual(names, ["Eiland.app"])
+    }
+
+    func testTheHelperOnlyBringsBackWhatEilandPutThere() throws {
+        let strange = folder.appendingPathComponent("room/Eiland.app")
+        for place in [strange, folder.appendingPathComponent("Apps/Other"), folder.appendingPathComponent("room/.Eiland-3.4-12345678")] {
+            if place != strange { try FileManager.default.copyItem(at: strange, to: place) }
+            var failed = swap()
+            try failed.move(to: .failed, in: state)
+            try write(failed) { $0["backup"] = place.absoluteString }
+            XCTAssertFalse(UpdateSwap.watch(state) { _ in })
+            XCTAssertEqual(stands, "old", place.path)
+        }
     }
 
     func testTheHelperStopsWhenAllIsWell() throws {

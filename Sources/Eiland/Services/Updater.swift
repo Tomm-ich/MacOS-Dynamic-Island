@@ -33,8 +33,11 @@ final class Updater {
     var show: (URL) -> Void = { NSWorkspace.shared.open($0) }
     /// Not before the app has been there for a while. Someone may have opened it to do something with it.
     var settlesIn: TimeInterval = 5 * 60
-    /// The new version has to run this long before the old one is thrown away.
-    var proof: TimeInterval = 5
+    /// The new version has to run this long before the old one is thrown away. After that nobody can bring it back, and
+    /// something that goes wrong mostly does so in the first minutes. The helper of the version before waits ten minutes.
+    var proof: TimeInterval = 120
+    /// It tells sooner that it is there.
+    var greeting: TimeInterval = 4
     /// Long enough to read the question before the answer takes its place.
     var reading: TimeInterval = 0.9
     /// How often it looks for a quiet moment.
@@ -54,7 +57,7 @@ final class Updater {
 
     private let folder: URL
     private(set) var memory: UpdateMemory { didSet { if memory != oldValue { save() } } }
-    private(set) var ready: Ready?
+    var ready: Ready?
     private var began = Date()
     private let spread = Double.random(in: 0..<1)
     private var timer: Timer?
@@ -110,9 +113,14 @@ final class Updater {
         self.timer = timer
     }
 
-    private func wake() {
-        // After a day without a quiet moment there may be a newer one, and macOS cleans up temporary folders.
-        if let ready, -ready.since.timeIntervalSinceNow > 24 * 3600 { drop() }
+    func wake() {
+        if let ready {
+            let waits = -ready.since.timeIntervalSinceNow, day = 24 * 3600.0
+            // No quiet moment in a whole day, for example because an activity always shows. Then someone can choose one.
+            if waits > day, memory.tells(ready.release.version) { tell(.available(ready.release.version.text)) }
+            // By then there may be a newer one, and macOS cleans up temporary folders.
+            if waits > 7 * day { drop() }
+        }
         Task { await ready == nil ? look() : install() }
     }
 
@@ -290,10 +298,10 @@ final class Updater {
             return plan()
         }
         isBusy = true
+        // This one may be new itself, and then the version before it still stands by. That ends here.
+        settle()
         // It may have waited for hours, so look again at what is about to run.
-        let isGood = await Task.detached { [build, rule, identifier] in
-            (try? Self.check(ready.app, ready.release, build: build, rule: rule, identifier: identifier)) != nil
-        }.value
+        let isGood = await passes(ready.app, ready.release)
         // Someone may also have put another version there by hand.
         guard isGood, UpdateSwap.canReplace(app), Self.build(of: app) == build else {
             drop()
@@ -304,19 +312,29 @@ final class Updater {
         guard mayInstall else { isBusy = false; return plan() }
         var swap = UpdateSwap(from: version.text, to: name, app: app, patience: patience)
         do { try swap.replace(with: ready.app, in: folder) { try startHelper(folder) } } catch {
-            // Nothing changed, or the helper is about to put it back.
-            _ = await isBack(within: 5)
+            // Mostly nothing changed. But when only the file about it could not be written, the helper is about to put it back.
+            _ = await undone(within: Self.build(of: app) == build ? 1 : patience + 5)
             UpdateSwap.forget(folder)
             drop()
+            // The same will happen tomorrow, and it is a waste to fetch it for that every day.
+            memory.refuse(ready.release, now: Date())
             return over(isNews(ready.release) ? .byHand(name) : nil)
         }
         drop()
-        do { try await open(app) } catch { try? swap.move(to: .failed, in: folder) }
+        // Once more where it stands now, because that is what gets opened.
+        do { if await passes(app, ready.release) { try await open(app) } else { throw Update.Problem.refused } } catch { try? swap.move(to: .failed, in: folder) }
         // Now the new version ends this one. Whoever is still here after that has the old version back.
-        _ = await isBack(within: patience * 4)
-        memory.isBad(ready.release.version)
+        let last = await undone(within: patience * 5)
+        let wasTried = last?.wasTried != false
+        if wasTried { memory.isBad(ready.release.version, now: Date()) }
         UpdateSwap.forget(folder)
-        over(asked ? .byHand(name) : nil)
+        over(wasTried || asked ? .byHand(name) : nil)
+    }
+
+    private func passes(_ app: URL, _ release: Update.Release) async -> Bool {
+        await Task.detached { [build, rule, identifier] in
+            (try? Self.check(app, release, build: build, rule: rule, identifier: identifier)) != nil
+        }.value
     }
 
     private static func build(of app: URL) -> Int? {
@@ -331,12 +349,13 @@ final class Updater {
         plan()
     }
 
-    private func isBack(within seconds: TimeInterval) async -> Bool {
+    /// What the helper wrote down when it put the old version back.
+    private func undone(within seconds: TimeInterval) async -> UpdateSwap? {
         for _ in 0..<Int(seconds * 5) {
-            if UpdateSwap.read(folder)?.state == .undone { return true }
+            if let swap = UpdateSwap.read(folder), swap.state == .undone { return swap }
             try? await Task.sleep(for: .seconds(0.2))
         }
-        return false
+        return nil
     }
 
     /// Not in front of whatever someone is doing.
@@ -355,18 +374,23 @@ final class Updater {
     private func comeToLife() {
         guard var swap = UpdateSwap.read(folder) else { return }
         guard swap.to == version?.text, swap.state != .undone else {
-            if swap.state == .undone, let bad = AppVersion(swap.to) { memory.isBad(bad); UpdateSwap.forget(folder) }
+            if swap.state == .undone {
+                UpdateSwap.forget(folder)
+                guard swap.wasTried, let bad = AppVersion(swap.to) else { return }
+                memory.isBad(bad, now: Date())
+                tell(.byHand(swap.to))
             // Left behind when the Mac itself stopped halfway. Until then the helper is still at work.
-            else if -swap.began.timeIntervalSinceNow > 10 * 60 { UpdateSwap.forget(folder) }
+            } else if -swap.began.timeIntervalSinceNow > 15 * 60 { UpdateSwap.forget(folder) }
             return
         }
         guard swap.state != .settled, (try? swap.move(to: .arrived, in: folder)) != nil else { return swap.settle(in: folder) }
         arrived = swap
-        Task { [weak self, proof] in
-            try? await Task.sleep(for: .seconds(proof))
-            guard let self, self.arrived != nil else { return }
-            self.settle()
-            self.tell(.done(swap.to))
+        Task { [weak self, greeting, proof] in
+            try? await Task.sleep(for: .seconds(greeting))
+            self?.tell(.done(swap.to))
+            try? await Task.sleep(for: .seconds(proof - greeting))
+            // Unless a newer one took over already.
+            if self?.arrived?.id == swap.id { self?.settle() }
         }
     }
 

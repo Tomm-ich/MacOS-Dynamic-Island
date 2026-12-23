@@ -82,6 +82,8 @@ final class IslandModel {
 
     @ObservationIgnored var mouseIsDown: () -> Bool = { false }
     @ObservationIgnored var pointerIsNear: () -> Bool = { false }
+    /// Eiland itself asks something in a window, such as for the length of a timer.
+    @ObservationIgnored var hasQuestion: () -> Bool = { NSApplication.shared.modalWindow != nil }
     /// Behind the lock screen nobody sees an alert, so they wait.
     @ObservationIgnored private(set) var locked = false { didSet { liveSound.isAway = locked } }
     private let alarm = NSSound(named: "Glass")
@@ -598,6 +600,7 @@ final class IslandModel {
 
     /// The answer takes the place of the question.
     private func updateChanged(_ news: UpdateNews) {
+        if case .waiting(let name) = news, awake.isOn { return updateChanged(.awake(name)) }
         guard let index = alerts.firstIndex(where: \.isUpdate) else { show(.update(news)); return }
         alerts[index].kind = .update(news)
         alerts[index].created = Date()
@@ -616,6 +619,8 @@ final class IslandModel {
     /// Whether Eiland may start again right now.
     /// - Parameter asked: someone waits for it. Then it only matters that nothing gets lost.
     func mayRestart(asked: Bool) -> Bool {
+        // With that on the screen it would not quit for the new one, which then steps aside.
+        guard !hasQuestion() else { return false }
         // These do not come back by themselves. A timer, plans and your own activities do.
         guard !files.isBusy, offer == nil, !awake.isOn, ringing == nil, !menuOpen, !slide.isDragging else { return false }
         guard calls.session == nil, privacy.microphoneUsers.isEmpty, !privacy.cameraInUse else { return false }

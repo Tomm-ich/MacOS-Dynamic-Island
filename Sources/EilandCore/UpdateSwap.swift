@@ -28,6 +28,8 @@ public struct UpdateSwap: Codable, Equatable, Sendable {
     private var new: pid_t?
     public private(set) var state = State.replacing
     public private(set) var began = Date()
+    /// The new version really stood there before the old one came back. Without that nothing can be said about it.
+    public private(set) var wasTried = false
     /// How many seconds each step may take.
     var patience: Double
 
@@ -35,6 +37,17 @@ public struct UpdateSwap: Codable, Equatable, Sendable {
         (self.from, self.to, self.app, self.patience, old) = (from, to, app, patience, getpid())
         // Without .app at the end, so that macOS does not take it for a second Eiland.
         backup = app.deletingLastPathComponent().appendingPathComponent(".Eiland-\(from)-\(id.uuidString.prefix(8))", isDirectory: true)
+    }
+
+    /// How long the helper waits for the step after this one. The first start of an app can take an old and busy Mac a
+    /// while. And a new version only settles after it ran for some time, which one day may be longer than it is now: the
+    /// helper always comes from the version before.
+    private func seconds(after state: State) -> Double {
+        switch state {
+        case .replaced: patience * 3
+        case .arrived: patience * 30
+        default: patience
+        }
     }
 
     // MARK: On paper
@@ -114,13 +127,13 @@ public struct UpdateSwap: Codable, Equatable, Sendable {
     @discardableResult
     public static func watch(_ folder: URL, open: (URL) -> Void = open) -> Bool {
         guard let first = read(folder) else { return false }
-        var seen = first.state, left = first.patience
+        var seen = first.state, left = first.seconds(after: seen)
         // Counted and not read from the clock: a Mac that sleeps in between is not a version that hangs.
         while true {
             usleep(100_000)
             left -= 0.1
             guard let now = read(folder), now.id == first.id, now.state != .settled, now.state != .undone else { return false }
-            if now.state != seen { (seen, left) = (now.state, first.patience) }
+            if now.state != seen { (seen, left) = (now.state, first.seconds(after: now.state)) }
             let isLost = switch now.state {
             case .failed: true
             case .replacing: !isAlive(now.old)
@@ -136,7 +149,9 @@ public struct UpdateSwap: Codable, Equatable, Sendable {
 
     private func undo(_ folder: URL, _ open: (URL) -> Void) -> Bool {
         var now = self
-        let files = FileManager.default, moved = files.fileExists(atPath: backup.path)
+        // Only what Eiland itself put beside the app may take its place.
+        let isOurs = backup.lastPathComponent.hasPrefix(".Eiland-") && backup.deletingLastPathComponent().path == app.deletingLastPathComponent().path
+        let files = FileManager.default, moved = isOurs && files.fileExists(atPath: backup.path)
         if moved {
             // Stuck, or it would go on with files that are gone.
             Self.stop(everythingIn: app, except: old)
@@ -148,6 +163,7 @@ public struct UpdateSwap: Codable, Equatable, Sendable {
                 }
             } catch { return false }
         }
+        now.wasTried = moved
         try? now.move(to: .undone, in: folder)
         if !Self.isAlive(old) { open(app) }
         return moved

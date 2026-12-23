@@ -19,7 +19,7 @@ extension SelfTest {
         updater.isRelease = { false }
         defer { model.alert.map { model.dismiss($0.id) } }
         let answers: [(String, UpdateNews)] = [("looking", .looking("3.4")), ("up-to-date", .upToDate("3.4")), ("offline", .offline), ("failed", .failed), ("own-build", .ownBuild)]
-        let steps: [(String, UpdateNews)] = [("installing", .installing("3.5")), ("waiting", .waiting("3.5")), ("available", .available("3.5")), ("by-hand", .byHand("3.10")), ("done", .done("3.5"))]
+        let steps: [(String, UpdateNews)] = [("installing", .installing("3.5")), ("waiting", .waiting("3.5")), ("awake", .awake("3.5")), ("available", .available("3.5")), ("by-hand", .byHand("3.10")), ("done", .done("3.5"))]
         for (name, news) in answers + steps {
             updater.tell(news)
             check(model.alerts.filter(\.isUpdate).count == 1 && model.alert?.kind == .update(news), "one alert about updates: \(name)")
@@ -69,8 +69,9 @@ extension SelfTest {
         func offer(_ version: String, _ build: Int, _ behaviour: String) {
             do { try shop.publish(make(version, build, behaviour, in: place.appendingPathComponent("made-" + version)), as: version) } catch { check(false, "makes version \(version): \(error)") }
         }
-        /// What stands there now, and that nothing was left behind.
-        func stands(_ version: String) -> Bool {
+        /// What stands there now, and that nothing is left behind once it is content with itself.
+        func stands(_ version: String) async -> Bool {
+            for _ in 0..<30 where UpdateSwap.read(state) != nil { await wait(0.2) }
             let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
             let names = (try? FileManager.default.contentsOfDirectory(atPath: apps.path)) ?? []
             return info?["CFBundleShortVersionString"] as? String == version && names == ["Eiland.app"] && UpdateSwap.read(state) == nil
@@ -89,26 +90,28 @@ extension SelfTest {
         offer("3.5", 11, "good")
         check(await told("3.5 done 3.5", within: 20), "3.5 took its place, runs, and says so")
         check(PretendApp.log(state).contains("3.4 quits"), "the old version quit in an orderly way")
-        check(stands("3.5") && running().count == 1, "only the new version is left")
+        check(await stands("3.5") && running().count == 1, "only the new version is left")
 
         offer("3.6", 12, "dies")
         check(await told("3.6 starts", within: 20), "3.6 starts, and stops right away")
         check(await told("3.5 avoids 3.6", within: 25), "3.5 is back and leaves 3.6 alone")
-        check(stands("3.5") && running().count == 1, "nothing is left of 3.6")
+        check(await stands("3.5") && running().count == 1, "nothing is left of 3.6")
         let starts = PretendApp.log(state).filter { $0 == "3.6 starts" }.count
 
         offer("3.7", 13, "dies later")
         check(await told("3.7 runs", within: 20), "3.7 takes over, and stops after that")
         check(await told("3.5 is back", within: 25), "with nobody left, 3.5 is opened again")
-        check(await told("3.5 avoids 3.7", within: 10) && stands("3.5") && running().count == 1, "and it knows which one is bad")
+        check(await told("3.5 avoids 3.7", within: 10), "and it knows which one is bad")
+        check(await stands("3.5") && running().count == 1, "nothing is left of 3.7 either")
 
         offer("3.8", 14, "hangs")
         check(await told("3.8 starts", within: 20), "3.8 starts, and does nothing")
         check(await told("3.5 avoids 3.8", within: 30), "3.5 stays")
-        check(stands("3.5") && running().count == 1, "and 3.8 was stopped")
+        check(await stands("3.5") && running().count == 1, "and 3.8 was stopped")
 
         offer("3.10", 15, "good")
-        check(await told("3.10 done 3.10", within: 25) && stands("3.10") && running().count == 1, "a later version that works goes on from there")
+        check(await told("3.10 done 3.10", within: 25), "a later version that works goes on from there")
+        check(await stands("3.10") && running().count == 1, "and only that one is left")
         check(PretendApp.log(state).filter { $0 == "3.6 starts" }.count == starts, "a bad version got one chance")
         check(NSWorkspace.shared.frontmostApplication?.bundleIdentifier != PretendApp.identifier, "none of them came to the front (it is \(front?.localizedName ?? "nothing"))")
         print("       " + PretendApp.log(state).joined(separator: "\n       "))
@@ -307,7 +310,7 @@ final class PretendApp: NSObject, NSApplicationDelegate {
         updater.certificate = Self.text("EilandCertificate")
         updater.configuration = PretendGitHub.configuration
         updater.mayRestart = { _ in true }
-        (updater.settlesIn, updater.proof, updater.pause, updater.patience) = (0, 1.5, 0.5, 4)
+        (updater.settlesIn, updater.greeting, updater.proof, updater.pause, updater.patience) = (0, 1, 2, 0.5, 4)
         updater.tell = { [weak self] in if case .done(let version) = $0 { self?.write("done \(version)") } }
         updater.start()
         if wasUndone { write("is back") }

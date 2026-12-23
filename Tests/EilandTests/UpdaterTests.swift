@@ -40,7 +40,7 @@ final class UpdaterTests: XCTestCase {
         updater.configuration = PretendGitHub.configuration
         updater.isRelease = { true }
         updater.mayRestart = { _ in true }
-        (updater.settlesIn, updater.reading, updater.proof, updater.pause, updater.patience) = (0, 0, 0.1, 0.1, 1.5)
+        (updater.settlesIn, updater.reading, updater.greeting, updater.proof, updater.pause, updater.patience) = (0, 0, 0, 0.1, 0.1, 0.5)
         updater.tell = { [weak self] in self?.told.append($0) }
         updater.show = { [weak self] in self?.shown.append($0) }
         updater.startHelper = { folder in DispatchQueue.global().async { UpdateSwap.watch(folder) { _ in } } }
@@ -70,6 +70,8 @@ final class UpdaterTests: XCTestCase {
         await until("an answer: " + what) {
             switch told.last { case nil, .looking, .installing: false; default: true }
         }
+        // It says so first, and is content with itself a little later.
+        if case .done = told.last { await until("the old version is thrown away") { UpdateSwap.read(folder.appendingPathComponent("state")) == nil } }
         return told.last
     }
 
@@ -237,7 +239,132 @@ final class UpdaterTests: XCTestCase {
         XCTAssertEqual(opened, 0)
     }
 
+    func testADayWithoutAQuietMoment() async throws {
+        serve(try zip())
+        let updater = updater()
+        updater.mayRestart = { $0 }
+        await updater.look()
+        let room = try XCTUnwrap(updater.ready?.room), hour = 3600.0
+        updater.wake()
+        XCTAssertEqual(told, [], "the first day nobody has to know")
+        updater.ready?.since = Date(timeIntervalSinceNow: -25 * hour)
+        for _ in 0..<3 { updater.wake() }
+        XCTAssertEqual(told, [.available("3.5")], "and after that once")
+        XCTAssertEqual(updater.ready?.room, room, "what was fetched already is still good")
+        // By now there may be a newer one.
+        serve(try zip("3.6", build: 12), tag: "v3.6")
+        updater.ready?.since = Date(timeIntervalSinceNow: -8 * 24 * hour)
+        updater.wake()
+        await until("a new look") { updater.ready?.release.version == AppVersion("3.6") }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: room.path))
+        // A click on it.
+        let last = await ask(updater, "a click")
+        XCTAssertEqual(last, .done("3.6"))
+    }
+
+    func testWhatCannotBeReplacedIsNotFetchedEveryDay() async throws {
+        struct NoHelper: Error {}
+        let good = try zip(), answer = PretendGitHub.answer("v3.5", good), lock = NSLock()
+        var fetched = 0
+        PretendGitHub.replies { request in
+            if request.url != Update.feed { lock.withLock { fetched += 1 } }
+            return .init(body: request.url == Update.feed ? answer : good)
+        }
+        let updater = updater()
+        updater.startHelper = { _ in throw NoHelper() }
+        for _ in 0..<3 { await updater.look() }
+        XCTAssertEqual(fetched, 1)
+        XCTAssertEqual(told, [.byHand("3.5")])
+        XCTAssertEqual(stands, "3.4")
+        XCTAssertEqual(names, ["Eiland.app"])
+    }
+
     // MARK: A new version that does not work
+
+    /// With the numbers of the real thing: a version that stops in its first two minutes can still be undone.
+    func testTheOldVersionStandsByForTwoMinutes() async throws {
+        let new = try shop.app("3.5", build: 11, in: folder.appendingPathComponent("room")), state = folder.appendingPathComponent("state")
+        var swap = UpdateSwap(from: "3.4", to: "3.5", app: app)
+        try swap.replace(with: new, in: state) {}
+        let next = Updater(folder: state)
+        XCTAssertEqual(next.proof, 120)
+        next.app = app
+        (next.version, next.build, next.greeting) = (AppVersion("3.5"), 11, 0)
+        next.tell = { [weak self] in self?.told.append($0) }
+        next.start()
+        await until("it says that it is there") { told == [.done("3.5")] }
+        try? await Task.sleep(for: .seconds(0.5))
+        XCTAssertEqual(names.count, 2)
+        XCTAssertEqual(UpdateSwap.read(state)?.state, .arrived)
+        // Someone who quits it is content with it.
+        next.quit()
+        XCTAssertEqual(names, ["Eiland.app"])
+        XCTAssertEqual(stands, "3.5")
+        XCTAssertNil(UpdateSwap.read(state))
+    }
+
+    func testWhoeverDidNotAskHearsOfItToo() async throws {
+        serve(try zip())
+        let updater = updater(works: false)
+        await updater.look()
+        XCTAssertEqual(opened, 1)
+        XCTAssertEqual(stands, "3.4")
+        XCTAssertEqual(told, [.byHand("3.5")])
+        for _ in 0..<3 { await updater.look() }
+        XCTAssertEqual(told, [.byHand("3.5")], "once")
+        XCTAssertEqual(opened, 1)
+    }
+
+    /// The old one had to be opened again, because it was gone.
+    func testAfterAStartTheOldVersionKnowsWhatHappened() throws {
+        let release = Update.Release(version: AppVersion("3.5")!, file: PretendGitHub.file, size: 1, sha256: "")
+        for wasTried in [true, false] {
+            let state = folder.appendingPathComponent("state-\(wasTried)")
+            var swap = UpdateSwap(from: "3.4", to: "3.5", app: app)
+            try swap.move(to: .undone, in: state)
+            var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(swap)) as? [String: Any])
+            json["wasTried"] = wasTried
+            try JSONSerialization.data(withJSONObject: json).write(to: state.appendingPathComponent("updating.json"))
+            let old = Updater(folder: state)
+            old.version = AppVersion("3.4")
+            told = []
+            old.tell = { [weak self] in self?.told.append($0) }
+            old.start()
+            XCTAssertEqual(old.memory.avoids(release, now: Date()), wasTried, "one that never got its turn is not to blame")
+            XCTAssertEqual(told, wasTried ? [.byHand("3.5")] : [])
+            XCTAssertNil(UpdateSwap.read(state))
+        }
+    }
+
+    /// The disk is full, or here: the folder is locked, right after they changed places.
+    func testWhenNothingCanBeWrittenDownTheOldOneComesBack() async throws {
+        serve(try zip())
+        let updater = updater(), state = folder.appendingPathComponent("state")
+        updater.startHelper = { folder in
+            DispatchQueue.global().async { UpdateSwap.watch(folder) { _ in } }
+            usleep(200_000)
+            try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        }
+        await updater.look()
+        XCTAssertEqual(opened, 0)
+        XCTAssertEqual(stands, "3.4")
+        XCTAssertEqual(names, ["Eiland.app"])
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: state.path)
+    }
+
+    func testWhatWasChangedAtTheLastMomentIsNotOpened() async throws {
+        serve(try zip())
+        let updater = updater()
+        updater.startHelper = { [weak updater] folder in
+            // The check is behind us, and they change places after this.
+            if let new = updater?.ready?.app { try Data("Another picture".utf8).write(to: new.appendingPathComponent("Contents/Resources/picture.txt")) }
+            DispatchQueue.global().async { UpdateSwap.watch(folder) { _ in } }
+        }
+        await updater.look()
+        XCTAssertEqual(opened, 0)
+        XCTAssertEqual(stands, "3.4")
+        XCTAssertEqual(names, ["Eiland.app"])
+    }
 
     func testTheOldVersionComesBackAndTheNewOneIsBad() async throws {
         serve(try zip())
@@ -491,6 +618,7 @@ final class UpdaterTests: XCTestCase {
         not("news that waits", { model.downloads.onFinish("a.zip", nil) }, { model.alert.map { model.dismiss($0.id) } })
         not("keeping awake", lost: true, { model.awake.start(for: nil) }, { model.awake.stop() })
         not("an open menu", lost: true, { model.menuOpen = true }, { model.menuOpen = false })
+        not("a question", lost: true, { model.hasQuestion = { true } }, { model.hasQuestion = { false } })
         not("the microphone", lost: true, { model.privacy.pretend(microphone: ["Zoom"]) }, { model.privacy.pretend(microphone: []) })
         not("the camera", lost: true, { model.privacy.pretend(microphone: [], camera: true) }, { model.privacy.pretend(microphone: []) })
         not("files above it", lost: true, { _ = model.offer([.airDrop]) }, { model.withdrawOffer() })
@@ -504,6 +632,17 @@ final class UpdaterTests: XCTestCase {
         XCTAssertTrue(model.handle(command).ok)
         XCTAssertTrue(model.mayRestart(asked: false), "one for later is on disk")
         model.callOff("pizza")
+    }
+
+    func testItSaysWhyItWaits() {
+        let model = model()
+        model.updater.tell(.waiting("3.5"))
+        XCTAssertEqual(model.alert?.kind, .update(.waiting("3.5")))
+        XCTAssertTrue(model.awake.start(for: nil))
+        model.updater.tell(.waiting("3.5"))
+        XCTAssertEqual(model.alert?.kind, .update(.awake("3.5")), "Keep Awake can be on for days")
+        XCTAssertEqual(model.alerts.count, 1)
+        model.awake.stop()
     }
 
     func testBehindTheLockScreen() {

@@ -13,6 +13,8 @@ enum UpdateNews: Equatable {
     case installing(String)
     /// It is there, but right now something would get lost.
     case waiting(String)
+    /// The same, and that something is Keep Awake. It can be on for days, so then it helps to know why.
+    case awake(String)
     /// There is a new one, and the switch for doing it by itself is off.
     case available(String)
     /// Eiland cannot put it in place, so the user has to.
@@ -33,7 +35,7 @@ enum UpdateNews: Equatable {
         // Until the answer or the new version takes its place.
         case .looking, .installing: 90
         case .available, .byHand, .done: 8
-        case .upToDate, .offline, .failed, .ownBuild, .waiting: 5
+        case .upToDate, .offline, .failed, .ownBuild, .waiting, .awake: 5
         }
     }
 
@@ -54,6 +56,9 @@ enum UpdateNews: Equatable {
             return AlertFace(symbol: update, color: .blue, title: "Eiland " + new, detail: tr("Installing…", "Wordt geïnstalleerd…"))
         case .waiting(let new):
             return AlertFace(symbol: update, color: .blue, title: "Eiland " + new, detail: tr("Installs at a quiet moment", "Komt op een rustig moment"),
+                             state: .init(symbol: "clock", color: .blue))
+        case .awake(let new):
+            return AlertFace(symbol: update, color: .blue, title: "Eiland " + new, detail: tr("As soon as Keep Awake is off", "Zodra Wakker houden uit is"),
                              state: .init(symbol: "clock", color: .blue))
         case .available(let new):
             return AlertFace(symbol: update, color: .blue, title: "Eiland " + new, detail: tr("New version. Click to install it", "Nieuwe versie. Klik om te installeren"))

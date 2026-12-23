@@ -99,8 +99,9 @@ public struct UpdateMemory: Codable, Equatable {
     /// The last look, whether it worked or not.
     public private(set) var looked: Date?
     private var failures = 0
-    /// These did not start on this Mac, so the old version came back.
-    private var bad: [String] = []
+    /// When these did not work on this Mac, so that the old version came back. That can be bad luck, so they get another
+    /// chance after a week, and three in all.
+    private var bad: [String: [Date]] = [:]
     /// The checksum of a file that did not pass. The same file gets another chance later, because macOS may be newer by then.
     private var refused: String?
     private var refusedAt: Date?
@@ -124,16 +125,15 @@ public struct UpdateMemory: Codable, Equatable {
         failures = well ? 0 : failures + 1
     }
 
-    public mutating func isBad(_ version: AppVersion) {
-        if !bad.contains(version.text) { bad.append(version.text) }
-    }
+    public mutating func isBad(_ version: AppVersion, now: Date) { bad[version.text, default: []].append(now) }
 
     public mutating func refuse(_ release: Update.Release, now: Date) { (refused, refusedAt) = (release.sha256, now) }
 
     public func avoids(_ release: Update.Release, now: Date) -> Bool {
-        if bad.contains(where: { AppVersion($0) == release.version }) { return true }
+        let week = 7 * 24 * 3600.0, tries = bad.first { AppVersion($0.key) == release.version }?.value ?? []
+        if let last = tries.last { return tries.count > 2 || abs(now.timeIntervalSince(last)) < week }
         guard refused == release.sha256, let refusedAt else { return false }
-        return abs(now.timeIntervalSince(refusedAt)) < 7 * 24 * 3600
+        return abs(now.timeIntervalSince(refusedAt)) < week
     }
 
     /// True the first time for each version.
