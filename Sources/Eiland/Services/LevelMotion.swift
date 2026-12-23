@@ -34,6 +34,10 @@ final class LevelMotion {
 
     /// No faster than sixty times a second, and slower for a device that needs its time.
     static let pace = 1.0 / 60
+    /// A clock that is silent for this long belongs to a screen that is gone or asleep, and may never tick again.
+    static let patience = 0.5
+    @ObservationIgnored private var ticked = 0.0
+    private var isStuck: Bool { stop != nil && CACurrentMediaTime() - ticked > Self.patience }
 
     /// A key was pressed. It goes on from where the bar is, or from where the level was when the bar is not there yet.
     func go(to level: Double, from start: Double?) {
@@ -66,6 +70,7 @@ final class LevelMotion {
     func letGo(steps: Double) -> Double {
         glide.letGo(steps: steps)
         touched = CACurrentMediaTime()
+        run()
         return glide.goal
     }
 
@@ -77,12 +82,18 @@ final class LevelMotion {
         self.follow = nil
         // Not let go yet, so where it is now.
         if glide.pull != 0 { glide.go(to: written) }
+        // That was some time ago. The sound may be a lot softer by now, and must not jump back to that.
+        if isStuck { return nil }
         if written != glide.goal { _ = follow(glide.goal) }
         return glide.goal
     }
 
     private func run() {
-        if stop == nil, !glide.isResting { stop = everyFrame(screen()) { [weak self] in self?.frame($0) } }
+        if isStuck { stop?(); stop = nil }
+        if stop == nil, !glide.isResting {
+            ticked = CACurrentMediaTime()
+            stop = everyFrame(screen()) { [weak self] in self?.frame($0) }
+        }
         count()
     }
 
@@ -97,6 +108,7 @@ final class LevelMotion {
         write()
         if held, next.pull == 0 { onEnd() }
         if next.isResting { stop?(); stop = nil }
+        ticked = CACurrentMediaTime()
     }
 
     private func count() {

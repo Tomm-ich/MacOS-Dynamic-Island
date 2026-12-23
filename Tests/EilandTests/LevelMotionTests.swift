@@ -203,6 +203,53 @@ final class LevelMotionTests: XCTestCase {
         up(.volumeUp)
     }
 
+    /// Someone unplugs the screen of the island, or it falls asleep, while the bar moves. The clock of that screen never ticks again.
+    func testAScreenThatWentAwayDoesNotStopTheBarForGood() async {
+        var clocks = 0, ended = 0
+        model.levelMotion.everyFrame = { [unowned self] _, onFrame in
+            clocks += 1
+            self.onFrame = onFrame
+            return { ended += 1 }
+        }
+        await hold(.volumeUp)
+        frames(10)
+        up(.volumeUp)
+        XCTAssertNotEqual(volume, model.levelMotion.glide.goal, "still on its way")
+        onFrame = nil
+        try? await Task.sleep(for: .seconds(LevelMotion.patience + 0.1))
+        tap(.volumeUp)
+        XCTAssertEqual(clocks, 2, "another clock")
+        XCTAssertEqual(ended, 1, "and only one at a time")
+        frames(200)
+        XCTAssertEqual(model.levelMotion.glide.place, volume, "the bar is where the sound is")
+        XCTAssertEqual(ended, 2)
+        // It goes away while the key is down. Then letting go still brings it to a whole step.
+        await hold(.volumeDown)
+        frames(10)
+        onFrame = nil
+        try? await Task.sleep(for: .seconds(LevelMotion.patience + 0.1))
+        up(.volumeDown)
+        frames(200)
+        XCTAssertEqual((volume ?? 0) * 16, ((volume ?? 0) * 16).rounded())
+        XCTAssertEqual(shown?.value, volume)
+        XCTAssertEqual(clocks, 4)
+        XCTAssertEqual(ended, 4)
+    }
+
+    /// The same, and by the next key someone has turned the sound down in another way. It must not become loud all at once.
+    func testWhatWasOnItsWayLongAgoIsForgotten() async {
+        await hold(.volumeUp)
+        frames(20)
+        up(.volumeUp)
+        frames(2)
+        onFrame = nil
+        try? await Task.sleep(for: .seconds(LevelMotion.patience + 0.1))
+        volume = 0.125
+        written = []
+        tap(.volumeUp)
+        XCTAssertEqual(written, [0.1875], "one step from where the sound is now")
+    }
+
     func testItStaysAsLongAsTheKeyIsDown() async {
         await hold(.volumeUp)
         try? await Task.sleep(for: .seconds(2))
