@@ -154,6 +154,8 @@ final class IslandController: NSObject, NSMenuDelegate {
         let frame = new.place(for: IslandPanel.size), changed = new != display || panel.frame != frame
         display = new
         if model.metrics != metrics { model.metrics = metrics }
+        // Here it may have to make way for a film, and where it was it did not, or the other way round.
+        film.look()
         followFullScreen()
         if panel.frame != frame { panel.setFrame(frame, display: true) }
         guard changed || !again else { return }

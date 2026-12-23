@@ -140,7 +140,7 @@ You only see what works for all the files you drag. Drag them away again to call
 
 **Your original stays as it is.** The new file appears next to it, such as **Holiday (smaller).jpg**. Eiland never writes over another file. When a file would hardly get smaller, it makes nothing and says so. A film takes a while, so it shows its progress in the island. The button on its page calls it off.
 
-**Location.** Photos and films often hold the place where you made them. Eiland leaves that out of the new file. The date and the camera stay.
+**Location.** Photos and films often hold the place where you made them, and sound sometimes does. Eiland leaves that out of the new file. The date and the camera stay.
 
 **Permission.** The first time you drop a file from Desktop, Documents, Downloads or another disk, macOS may ask whether Eiland may use that folder. If you say no, Eiland asks you where to save instead. Everything happens on your Mac, and Eiland does not keep a list of your files.
 

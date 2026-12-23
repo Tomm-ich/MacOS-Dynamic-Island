@@ -86,6 +86,34 @@ enum Sample {
         guard writer.status == .completed else { throw XCTSkip("this Mac cannot make a film: \(String(describing: writer.error))") }
     }
 
+    /// A second of nothing, by someone, from a record.
+    static func tagged(_ file: URL, place: Bool) async throws {
+        func item(_ id: AVMetadataIdentifier, _ text: String) -> AVMetadataItem {
+            let item = AVMutableMetadataItem()
+            (item.identifier, item.dataType, item.value) = (id, kCMMetadataBaseDataType_UTF8 as String, text as NSString)
+            return item
+        }
+        let writer = try AVAssetWriter(outputURL: file, fileType: .m4a)
+        let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1])
+        writer.metadata = [item(.iTunesMetadataSongName, "My Song"), item(.iTunesMetadataArtist, "Paper Harbour"), item(.iTunesMetadataAlbum, "Record")]
+        if place { writer.metadata.append(item(.quickTimeUserDataLocationISO6709, "+52.3702+004.8952/")) }
+        writer.add(input)
+        XCTAssertTrue(writer.startWriting())
+        writer.startSession(atSourceTime: .zero)
+        let format = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 44_100, channels: 1, interleaved: true)), count = 44_100
+        var block: CMBlockBuffer?, sound: CMSampleBuffer?
+        CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: count * 2, blockAllocator: nil, customBlockSource: nil,
+                                           offsetToData: 0, dataLength: count * 2, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block)
+        let bytes = try XCTUnwrap(block)
+        CMBlockBufferFillDataBytes(with: 0, blockBuffer: bytes, offsetIntoDestination: 0, dataLength: count * 2)
+        CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: bytes, formatDescription: format.formatDescription, sampleCount: count,
+                                                             presentationTimeStamp: .zero, packetDescriptions: nil, sampleBufferOut: &sound)
+        XCTAssertTrue(input.append(try XCTUnwrap(sound)))
+        input.markAsFinished()
+        await writer.finishWriting()
+        XCTAssertEqual(writer.status, .completed)
+    }
+
     static func sound(_ file: URL, seconds: Double = 1, rate: Double = 44_100, bits: Int = 16) throws {
         let kind = FileKind(file)
         let settings: [String: Any] = [AVFormatIDKey: kind == .flac ? kAudioFormatFLAC : kAudioFormatLinearPCM, AVSampleRateKey: rate, AVNumberOfChannelsKey: 2,
@@ -265,22 +293,37 @@ final class FileMakerTests: XCTestCase {
         }
     }
 
+    /// In letters anywhere in the file, or as macOS itself reads it.
+    private func tells(_ file: URL) async throws -> Bool {
+        if try Data(contentsOf: file).range(of: Data("52.3702".utf8)) != nil { return true }
+        let asset = AVURLAsset(url: file)
+        var items = try await asset.load(.metadata)
+        for track in try await asset.load(.tracks) { items += try await track.load(.metadata) }
+        for item in items { if let words = try? await item.load(.stringValue), words.contains("52.37") { return true } }
+        return false
+    }
+
     func testWhereAFilmWasMadeIsGone() async throws {
-        func tells(_ file: URL) throws -> Bool { try Data(contentsOf: file).range(of: Data("52.3702".utf8)) != nil }
         for (index, place) in Sample.Place.allCases.enumerated() {
             let film = file("place-\(index).mov"), phone = file("place-\(index).mp4")
             try await Sample.film(film, 2560, 1440, place: place)
-            XCTAssertTrue(try tells(film), "\(place): the original does say it")
+            let known = try await tells(film)
+            XCTAssertTrue(known, "\(place): the original does say it")
             var jobs: [(URL, FileAction)] = [(film, .smaller), (film, .convert(.mp4))]
-            if place == .phone {
-                try FileManager.default.copyItem(at: film, to: phone)
+            if place == .phone { try FileManager.default.copyItem(at: film, to: phone) }
+            // Here it is not even in letters.
+            if place == .onlyThat { try await Sample.film(phone, 2560, 1440, place: place) }
+            if [.phone, .onlyThat].contains(place) {
+                let known = try await tells(phone)
+                XCTAssertTrue(known, "\(place): the original does say it")
                 jobs.append((phone, .smaller))
             }
             for (film, action) in jobs {
                 let folder = out.appendingPathComponent(UUID().uuidString)
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 let made = try await FileMaker.make(film, action, in: folder), new = try XCTUnwrap(made)
-                XCTAssertFalse(try tells(new), "\(place), \(film.pathExtension), \(action)")
+                let known = try await tells(new)
+                XCTAssertFalse(known, "\(place), \(film.pathExtension), \(action)")
             }
         }
     }
@@ -308,6 +351,24 @@ final class FileMakerTests: XCTestCase {
             let audio = try AVAudioFile(forReading: new)
             XCTAssertEqual(audio.fileFormat.streamDescription.pointee.mFormatID, kAudioFormatMPEG4AAC, name)
             XCTAssertEqual(Double(audio.length) / audio.processingFormat.sampleRate, 1, accuracy: 0.1, name)
+        }
+    }
+
+    /// The name of a song stays, and where it was recorded does not.
+    func testWhereSoundWasMadeIsGone() async throws {
+        let source = file("tagged.m4a"), plain = file("plain.m4a")
+        try await Sample.tagged(source, place: true)
+        try await Sample.tagged(plain, place: false)
+        let known = try await tells(source)
+        XCTAssertTrue(known, "the original does say it")
+        for file in [source, plain] {
+            let folder = out.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let made = try await FileMaker.make(file, .convert(.m4a), in: folder), new = try XCTUnwrap(made), known = try await tells(new)
+            XCTAssertFalse(known)
+            var words: [String] = []
+            for item in try await AVURLAsset(url: new).load(.commonMetadata) { if let text = try? await item.load(.stringValue) { words.append(text) } }
+            XCTAssertEqual(Set(words), ["My Song", "Paper Harbour", "Record"])
         }
     }
 

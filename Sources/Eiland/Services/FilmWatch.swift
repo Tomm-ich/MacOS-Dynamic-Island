@@ -30,6 +30,11 @@ final class FilmWatch {
         look()
     }
 
+    func stop() {
+        runs = false
+        look()
+    }
+
     /// macOS does not say so when it happens. A look takes a seventh of a millisecond, and beside a notch there is mostly
     /// nothing to look for.
     private func keepLooking(_ on: Bool) {

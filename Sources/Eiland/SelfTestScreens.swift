@@ -29,6 +29,8 @@ extension SelfTest {
 
         now([laptop])
         check(stands(on: laptop) && !model.metrics.floating, "one screen, in the notch")
+        await lidOverFilm(laptop, desk)
+        now([laptop])
         now([desk, laptop])
         check(stands(on: laptop), "stays in the notch when another screen becomes the main one")
         now([laptop, desk])
@@ -81,6 +83,27 @@ extension SelfTest {
         model.music.stop()
         await wait(3)
         await films()
+    }
+
+    /// Beside a notch it does not look for films at all. That has to begin as soon as it is a loose island on another screen.
+    private func lidOverFilm(_ laptop: Display, _ desk: Display) async {
+        let film = controller.film, panel = controller.panel, hides = model.preferences.hidesInFullScreen
+        let real = (film.hidesMenuBar, film.front, film.windows, film.mainTop)
+        defer { (film.hidesMenuBar, film.front, film.windows, film.mainTop) = real; model.preferences.hidesInFullScreen = hides; film.stop() }
+        model.preferences.hidesInFullScreen = false
+        film.mainTop = { 982 }
+        film.front = { 1 }
+        film.hidesMenuBar = { true }
+        let whole = CGRect(x: desk.frame.minX, y: 982 - desk.frame.maxY, width: desk.frame.width, height: desk.frame.height)
+        film.windows = { [(owner: pid_t(1), frame: whole)] }
+        film.start()
+        check(!film.isLooking && panel.isVisible, "beside a notch nothing looks for films")
+        controller.displays = { [desk] }
+        controller.screensChanged()
+        check(film.isLooking && film.isThere && !panel.isVisible, "the lid closes, and a film is on the other screen: the loose island makes way at once")
+        controller.displays = { [laptop] }
+        controller.screensChanged()
+        check(!film.isLooking && panel.isVisible, "the lid opens: back in the notch, and it stops looking")
     }
 
     /// A player that fills the screen without a space of its own.

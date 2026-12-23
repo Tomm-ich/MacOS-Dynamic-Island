@@ -164,7 +164,7 @@ enum FileMaker {
                              _ progress: @escaping @Sendable (Double) -> Void) async throws -> URL? {
         let asset = AVURLAsset(url: file)
         if try await asset.load(.hasProtectedContent) { throw FileFailure.locked }
-        let about = type == .m4a ? nil : try await harmless(asset)
+        let about = type == .m4a ? try await withoutPlace(asset) : try await harmless(asset)
         let suffix = type == .mov ? "mov" : type == .mp4 ? "mp4" : "m4a"
         var last: Error = FileFailure.unreadable
         for preset in presets {
@@ -216,5 +216,15 @@ enum FileMaker {
     private static func harmless(_ asset: AVAsset) async throws -> [AVMetadataItem] {
         let may: [AVMetadataKey] = [.commonKeyTitle, .commonKeyArtist, .commonKeyAlbumName, .commonKeyArtwork, .commonKeyCreationDate, .commonKeyMake, .commonKeyModel]
         return try await asset.load(.metadata).filter { $0.commonKey.map(may.contains) == true }
+    }
+
+    /// A song has more that is worth keeping, so there only the place goes. nil when it has none, and all may stay.
+    private static func withoutPlace(_ asset: AVAsset) async throws -> [AVMetadataItem]? {
+        let all = try await asset.load(.metadata)
+        let kept = all.filter { item in
+            let name = item.identifier?.rawValue.lowercased() ?? ""
+            return item.commonKey != .commonKeyLocation && !["loci", "xyz", "location"].contains { name.contains($0) }
+        }
+        return kept.count == all.count ? nil : kept
     }
 }
