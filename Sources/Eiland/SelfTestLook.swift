@@ -140,9 +140,11 @@ extension SelfTest {
         await look("task")
         model.expand(.home)
         await look("home")
+        down = true
         model.slide.moved(from: .init(x: 40, y: 26), to: .init(x: 130, y: 26), width: 290, inside: -20...60)
         await look("slider")
         model.slide.end()
+        down = false
         away()
         model.collapse()
         check(model.offer([.airDrop, .smaller, .convert(.png)]), "files can hang above the glass")

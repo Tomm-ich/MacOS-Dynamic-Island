@@ -21,6 +21,8 @@ extension SelfTest {
             await look("home-" + name)
             model.collapse()
         }
+        // Not the name of someone's own headphones in a picture.
+        model.audio.pretend(output: "MacBook Pro Speakers", symbol: "speaker.wave.2.fill", battery: nil)
         await overview("plain")
         model.audio.pretend(output: "AirPods Pro of someone with a long name", battery: 84)
         await overview("headphones")

@@ -49,6 +49,11 @@ cat > "$APP/Contents/Info.plist" <<P
   </dict></array>
   <key>NSAppleEventsUsageDescription</key><string>Eiland shows the artwork and controls the music you play.</string>
   <key>NSCalendarsFullAccessUsageDescription</key><string>Eiland shows your events and tells you when one is about to start. It only reads them.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>When you drop a file on Eiland, the smaller or converted copy is saved next to the original.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>When you drop a file on Eiland, the smaller or converted copy is saved next to the original.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>When you drop a file on Eiland, the smaller or converted copy is saved next to the original.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>When you drop a file on Eiland, the smaller or converted copy is saved next to the original.</string>
+  <key>NSNetworkVolumesUsageDescription</key><string>When you drop a file on Eiland, the smaller or converted copy is saved next to the original.</string>
 </dict></plist>
 P
 # The texts that macOS shows for us, in Dutch. The app itself keeps its languages in the code.
@@ -56,6 +61,11 @@ mkdir -p "$APP/Contents/Resources/nl.lproj"
 cat > "$APP/Contents/Resources/nl.lproj/InfoPlist.strings" <<P
 "NSAppleEventsUsageDescription" = "Eiland toont de albumhoes en bedient de muziek die je afspeelt.";
 "NSCalendarsFullAccessUsageDescription" = "Eiland toont je activiteiten en meldt wanneer er een begint. Het leest ze alleen.";
+"NSDesktopFolderUsageDescription" = "Als je een bestand op Eiland sleept, komt de kleinere of omgezette kopie naast het origineel.";
+"NSDocumentsFolderUsageDescription" = "Als je een bestand op Eiland sleept, komt de kleinere of omgezette kopie naast het origineel.";
+"NSDownloadsFolderUsageDescription" = "Als je een bestand op Eiland sleept, komt de kleinere of omgezette kopie naast het origineel.";
+"NSRemovableVolumesUsageDescription" = "Als je een bestand op Eiland sleept, komt de kleinere of omgezette kopie naast het origineel.";
+"NSNetworkVolumesUsageDescription" = "Als je een bestand op Eiland sleept, komt de kleinere of omgezette kopie naast het origineel.";
 P
 xattr -cr "$APP"
 # A real identity keeps macOS's permissions across rebuilds; without one, sign ad hoc.

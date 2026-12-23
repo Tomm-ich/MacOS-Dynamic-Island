@@ -189,7 +189,7 @@ final class AudioMonitor {
     }
 
     #if DEBUG
-    func pretend(output name: String, battery: Int?) { (outputName, outputSymbol, outputBattery, readsBattery) = (name, "airpods.pro", battery, false) }
+    func pretend(output name: String, symbol: String = "airpods.pro", battery: Int?) { (outputName, outputSymbol, outputBattery, readsBattery) = (name, symbol, battery, false) }
     @ObservationIgnored private var readsBattery = true
     #else
     private let readsBattery = true
