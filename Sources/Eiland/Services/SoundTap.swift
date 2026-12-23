@@ -7,6 +7,8 @@ protocol SoundSource: AnyObject {
     /// Hears these processes from now on, instead of the ones before.
     func start(_ processes: [AudioObjectID], into meter: SoundMeter)
     func stop()
+    /// macOS has not come back yet from starting, perhaps because of its question. Until then silence says nothing.
+    var isWaiting: Bool { get }
     /// macOS does not want to, for another reason than a missing permission.
     var failed: Bool { get }
     /// Waits until it has really stopped, but not for long.
@@ -14,6 +16,7 @@ protocol SoundSource: AnyObject {
 }
 
 extension SoundSource {
+    var isWaiting: Bool { false }
     var failed: Bool { false }
     func finish() {}
 }
@@ -31,8 +34,9 @@ final class SoundTap: SoundSource, @unchecked Sendable {
     private var tap = AudioObjectID(kAudioObjectUnknown), device = AudioObjectID(kAudioObjectUnknown)
     private var proc: AudioDeviceIOProcID?
     private let lock = NSLock()
-    private var broken = false
+    private var broken = false, waiting = 0
 
+    var isWaiting: Bool { lock.withLock { waiting > 0 } }
     var failed: Bool { lock.withLock { broken } }
 
     /// Only the real app. Without the sentence for its question macOS never asks, and a bare debug build has none.
@@ -50,12 +54,12 @@ final class SoundTap: SoundSource, @unchecked Sendable {
     deinit { close() }
 
     func start(_ processes: [AudioObjectID], into meter: SoundMeter) {
-        lock.withLock { broken = false }
+        lock.withLock { (broken, waiting) = (false, waiting + 1) }
         control.async { [self] in
             close()
-            guard !processes.isEmpty, !open(processes, meter) else { return }
-            close()
-            lock.withLock { broken = true }
+            let works = open(processes, meter)
+            if !works { close() }
+            lock.withLock { (broken, waiting) = (!works, waiting - 1) }
         }
     }
 
@@ -68,6 +72,7 @@ final class SoundTap: SoundSource, @unchecked Sendable {
     }
 
     private func open(_ processes: [AudioObjectID], _ meter: SoundMeter) -> Bool {
+        guard !processes.isEmpty else { return false }
         let wish = CATapDescription(monoMixdownOfProcesses: processes)
         wish.name = "Eiland"
         wish.isPrivate = true
@@ -79,7 +84,8 @@ final class SoundTap: SoundSource, @unchecked Sendable {
             kAudioAggregateDeviceUIDKey: "local.eiland.tap." + wish.uuid.uuidString,
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceIsStackedKey: false,
-            kAudioAggregateDeviceTapAutoStartKey: true,
+            // Otherwise the start waits for the first sound of the app, and stopping would have to wait for that as well.
+            kAudioAggregateDeviceTapAutoStartKey: false,
             kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: wish.uuid.uuidString, kAudioSubTapDriftCompensationKey: true] as [String: Any]],
         ]
         guard AudioHardwareCreateAggregateDevice(parts as CFDictionary, &device) == noErr else { return false }
