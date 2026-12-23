@@ -34,6 +34,7 @@ struct ExpandedView: View {
 private struct MusicPage: View {
     var music: MusicController
     var openPlayer: () -> Void
+    @Environment(LiveSound.self) private var sound: LiveSound?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -70,6 +71,7 @@ private struct MusicPage: View {
             .overlay { OrderButtons(music: music) }
             .padding(.top, 9)
             if music.controlDenied { PermissionHint(player: music.track?.player.name ?? tr("the player", "de speler")).padding(.top, 10) }
+            else if let sound, sound.isRefused { SoundHint(sound: sound).padding(.top, 10) }
         }
         .padding(.horizontal, 24)
         .padding(.top, 24)
@@ -105,6 +107,22 @@ private struct PermissionHint: View {
             Text(tr("Allow Eiland to control \(player)…", "Sta Eiland toe \(player) te bedienen…")).font(.system(size: 12, weight: .medium)).foregroundStyle(.cyan)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// For whoever wants the bars to follow the sound, while macOS does not let Eiland hear it.
+private struct SoundHint: View {
+    var sound: LiveSound
+
+    var body: some View {
+        Button { sound.openSettings() } label: {
+            Text(tr("Allow Eiland to hear the music…", "Sta Eiland toe de muziek te horen…")).font(.system(size: 12, weight: .medium)).foregroundStyle(.cyan)
+                // Easier to hit, and it takes no more room.
+                .padding(6).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(-6)
+        .onAppear { sound.reconsider() }
     }
 }
 

@@ -35,6 +35,7 @@ final class IslandModel {
     let timer = Countdown()
     let power = PowerMonitor()
     let audio = AudioMonitor()
+    let liveSound = LiveSound()
     let downloads = DownloadMonitor()
     let files = FileWork()
     let privacy = PrivacyMonitor()
@@ -76,7 +77,7 @@ final class IslandModel {
 
     @ObservationIgnored var mouseIsDown: () -> Bool = { false }
     /// Behind the lock screen nobody sees an alert, so they wait.
-    @ObservationIgnored private var locked = false
+    @ObservationIgnored private var locked = false { didSet { liveSound.isAway = locked } }
     private let alarm = NSSound(named: "Glass")
     /// What macOS plays after a key for the volume, for whoever wants to hear that.
     private let pop = NSSound(contentsOfFile: "/System/Library/LoginPlugins/BezelServices.loginPlugin/Contents/Resources/volume.aiff", byReference: true)
@@ -324,7 +325,7 @@ final class IslandModel {
         case .calendar: size = floating ? PanelLayout.calendarFloating : PanelLayout.calendar
         case .activity(Self.musicID):
             size = floating ? PanelLayout.musicFloating : PanelLayout.music
-            if music.controlDenied { size.height += 24 }
+            if music.controlDenied || liveSound.isRefused { size.height += 24 }
             // The artwork reaches up beside the notch.
             if !floating { size.width = max(size.width, metrics.width + 2 * 86) }
         case .activity(Self.timerID): size = floating ? PanelLayout.timerFloating : PanelLayout.timer
@@ -376,6 +377,9 @@ final class IslandModel {
         accessories.onAnything = { [weak self] in self?.keyboardsChanged() }
         duplicates.onSolved = { [weak self] in self?.show(.solved($0)) }
         agenda.onMoment = { [weak self] in self?.agendaChanged() }
+        liveSound.isOn = { [weak self] in self?.preferences.followsSound == true }
+        liveSound.app = { [weak self] in self?.soundApp }
+        liveSound.start()
     }
 
     func start() {
@@ -546,7 +550,7 @@ final class IslandModel {
 
     // MARK: Choices, in the menu and on the page for the first start
 
-    func setFollowsSound(_ on: Bool) { preferences.followsSound = on }
+    func setFollowsSound(_ on: Bool) { preferences.followsSound = on; liveSound.turned(on) }
     func setReadsEveryPlayer(_ on: Bool) { preferences.readsEveryPlayer = on }
     func setUpdatesItself(_ on: Bool) { preferences.updatesItself = on }
 

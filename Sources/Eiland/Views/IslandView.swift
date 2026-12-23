@@ -56,6 +56,7 @@ struct IslandView: View {
         .animation(spring, value: Look(presentation: model.presentation, geometry: g, bubbles: model.bubbles,
                                        left: model.strip.leftBubbles, dot: model.showsPrivacyDot))
         .environment(\.colorScheme, .dark)
+        .environment(model.liveSound)
         .symbolRenderingMode(.monochrome)
         .ignoresSafeArea()
     }
@@ -325,7 +326,7 @@ struct CompactView: View {
             if let task {
                 HStack(spacing: geometry.floating ? 6 : 2) {
                     if hasWords { words { TaskLabel(task: task) } }
-                    if task.records { Visualizer(color: task.color, playing: true) }
+                    if task.records { Visualizer(color: task.color, playing: true, follows: false) }
                     if task.label == nil { TaskRing(task: task, size: min(18, picture)) }
                 }
             }

@@ -46,7 +46,8 @@ final class PrivacyMonitor {
         for process in processes {
             let input = AudioProperty(process, kAudioProcessPropertyIsRunningInput).uint32() == 1
             let output = AudioProperty(process, kAudioProcessPropertyIsRunningOutput).uint32() == 1
-            guard input || output else { continue }
+            // Listening to the sound for the bars counts as input too, but that is no microphone.
+            guard input || output, AudioProperty(process, kAudioProcessPropertyPID).uint32() != UInt32(getpid()) else { continue }
             users.append(.init(bundle: AudioProperty(process, kAudioProcessPropertyBundleID).string() ?? "", input: input, output: output))
             if input, let name = Self.appName(process) { names.append(name) }
         }
