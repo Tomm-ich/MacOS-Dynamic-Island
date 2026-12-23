@@ -29,6 +29,10 @@ final class PowerMonitor {
         if let source { CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes) }
     }
 
+    #if DEBUG
+    func pretend(_ made: Reading) { reading = made }
+    #endif
+
     private func update() {
         guard let new = Self.read(), new != reading else { return }
         let old = reading

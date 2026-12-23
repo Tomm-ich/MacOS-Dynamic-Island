@@ -12,8 +12,8 @@ extension SelfTest {
         model.looksBehindCamera = true
         defer { model.looksBehindCamera = false }
         model.alert.map { model.dismiss($0.id) }
-        model.power.start()
-        model.audio.start()
+        // Made up, or the pictures would show the charger and the headphones of whoever runs this.
+        model.power.pretend(.init(level: 80, pluggedIn: false, charging: false))
 
         // The overview.
         func overview(_ name: String) async {
