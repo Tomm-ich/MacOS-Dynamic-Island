@@ -84,6 +84,12 @@ if [ -n "${EILAND_CERTIFICATE:-}" ]; then
   security import "$STAGE/certificate.p12" -k "$KEYS" -P "$PASS" -T /usr/bin/codesign > /dev/null
   security set-key-partition-list -S apple-tool:,apple: -s -k "$PASS" "$KEYS" > /dev/null 2>&1
   SIGN+=(--keychain "$KEYS")
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    # An older macOS, as on GitHub, only finds a certificate in a keychain that is on the list. That Mac is thrown away
+    # after this, so nobody's list changes.
+    security list-keychains -d user -s "$KEYS" login.keychain-db
+    security find-identity -p codesigning "$KEYS"
+  fi
 else
   # A real identity keeps macOS's permissions across rebuilds; without one, sign ad hoc.
   IDENTITY="${EILAND_IDENTITY:-$(security find-identity -v -p codesigning | awk '/Apple Development|Developer ID/ {print $2; exit}')}"
