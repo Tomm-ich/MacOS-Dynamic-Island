@@ -315,6 +315,26 @@ final class UpdaterTests: XCTestCase {
         XCTAssertEqual(opened, 1)
     }
 
+    /// On a busy Mac it comes late, and it can also be gone. A version that does not work must never stay there.
+    func testASlowHelperAndNone() async throws {
+        for delay in [3.2, nil] {
+            told = []
+            // It must not remember that this version is bad.
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent("state"))
+            let updater = updater(works: false)
+            updater.startHelper = { folder in
+                guard let delay else { return }
+                DispatchQueue.global().asyncAfter(deadline: .now() + delay) { UpdateSwap.watch(folder) { _ in } }
+            }
+            serve(try zip())
+            await updater.look()
+            XCTAssertEqual(stands, "3.4", "\(delay ?? 0)")
+            XCTAssertEqual(names, ["Eiland.app"])
+            XCTAssertEqual(told, [.byHand("3.5")])
+            XCTAssertNil(UpdateSwap.read(folder.appendingPathComponent("state")))
+        }
+    }
+
     /// The old one had to be opened again, because it was gone.
     func testAfterAStartTheOldVersionKnowsWhatHappened() throws {
         let release = Update.Release(version: AppVersion("3.5")!, file: PretendGitHub.file, size: 1, sha256: "")

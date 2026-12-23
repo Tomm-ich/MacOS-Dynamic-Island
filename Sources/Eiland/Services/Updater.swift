@@ -313,7 +313,7 @@ final class Updater {
         var swap = UpdateSwap(from: version.text, to: name, app: app, patience: patience)
         do { try swap.replace(with: ready.app, in: folder) { try startHelper(folder) } } catch {
             // Mostly nothing changed. But when only the file about it could not be written, the helper is about to put it back.
-            _ = await undone(within: Self.build(of: app) == build ? 1 : patience + 5)
+            _ = Self.build(of: app) == build ? await undone(within: 1) : await back(within: patience + 5)
             UpdateSwap.forget(folder)
             drop()
             // The same will happen tomorrow, and it is a waste to fetch it for that every day.
@@ -324,7 +324,7 @@ final class Updater {
         // Once more where it stands now, because that is what gets opened.
         do { if await passes(app, ready.release) { try await open(app) } else { throw Update.Problem.refused } } catch { try? swap.move(to: .failed, in: folder) }
         // Now the new version ends this one. Whoever is still here after that has the old version back.
-        let last = await undone(within: patience * 5)
+        let last = await back(within: patience * 5)
         let wasTried = last?.wasTried != false
         if wasTried { memory.isBad(ready.release.version, now: Date()) }
         UpdateSwap.forget(folder)
@@ -347,6 +347,19 @@ final class Updater {
         (isBusy, asked) = (false, false)
         if let news { tell(news) }
         plan()
+    }
+
+    /// Waits until the old version stands there again. On a busy Mac the helper can be a lot slower than expected, and
+    /// without its file it stops. So that must not go before this is over, or a version that does not work stays.
+    private func back(within seconds: TimeInterval) async -> UpdateSwap? {
+        if let last = await undone(within: seconds) { return last }
+        guard Self.build(of: app) != build, var swap = UpdateSwap.read(folder), swap.state != .arrived else { return nil }
+        // Nobody heard from the new version, so there is nothing left to wait for.
+        try? swap.move(to: .failed, in: folder)
+        if let last = await undone(within: patience * 5) { return last }
+        // Then the helper itself is gone.
+        await Task.detached { [folder] in _ = UpdateSwap.watch(folder) { _ in } }.value
+        return UpdateSwap.read(folder)
     }
 
     /// What the helper wrote down when it put the old version back.
