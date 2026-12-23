@@ -1,6 +1,6 @@
 // What this page does around its islands. Nothing here talks to a server.
-import { Island, perform, NOTCH, PILL, BELOW } from './island.js';
-import { call, CHARGED, BUDS, GOAL, MEETING, download, once, say } from './scenes.js';
+import { Island, perform, FILM, NOTCH, PILL, BELOW } from './island.js';
+import { call, CHARGED, BUDS, GOAL, MEETING, download, held, louder, once, say } from './scenes.js';
 import { files } from './files.js';
 
 const $ = selector => document.querySelector(selector), $$ = selector => [...document.querySelectorAll(selector)];
@@ -20,10 +20,11 @@ const intro = perform(hero, [
 
 const bar = new Island($('#bar-island'), { metrics: PILL, label: 'Eiland, on this page' });
 $('#bar-island').classList.add('away');
+bar.away = true;
 
 /// The page has one island at a time. What runs in the first one goes on in the bar while you read.
 function hand(from, to) {
-  Object.assign(to, { order: [...from.order], tasks: { ...from.tasks }, timer: from.timer, song: from.song, playing: from.playing, position: from.position, since: from.since, page: null, alert: null });
+  Object.assign(to, { order: [...from.order], tasks: { ...from.tasks }, timer: from.timer, song: from.song, film: from.film, playing: from.playing, position: from.position, since: from.since, page: null, alert: null });
   to.key = null;
   to.render();
 }
@@ -31,8 +32,8 @@ let above = true;
 new IntersectionObserver(([entry]) => {
   const now = entry.isIntersecting;
   if (now === above) return;
-  above = now;
-  if (now) hand(bar, hero); else hand(hero, bar);
+  above = bar.away = now;
+  if (now) { hand(bar, hero); bar.wind(); } else hand(hero, bar);
   $('#bar-island').classList.toggle('away', now);
 }, { rootMargin: '-52px 0px 0px 0px' }).observe($('#hero'));
 
@@ -88,21 +89,24 @@ for (const shot of $$('[data-shot]')) {
   const island = new Island(host, { label: shot.parentElement.querySelector('h3').textContent });
   shots[shot.dataset.shot] = island;
   const scene = () => { island.clear(); return perform(island, SHOTS[shot.dataset.shot]); };
-  let empty = 0;
+  let soon = 0;
   once(shot, () => {
+    // Nobody finds a bare notch where a call should be: a moment after it is over, the scene comes back.
+    island.onRender = () => {
+      clearTimeout(soon);
+      if (island.seen && !island.order.length && !island.page && !island.alert) soon = setTimeout(scene, 1800);
+    };
     scene();
-    // Nobody finds a bare notch where a call should be: once it is over, the scene comes back.
-    setInterval(() => {
-      empty = island.seen && !island.order.length && !island.page && !island.alert ? empty + 1 : 0;
-      if (empty === 3) scene();
-    }, 600);
   });
 }
 
 // Off until you turn it on. Then it shows what it does right away.
-const songs = $('#songs');
-songs.addEventListener('change', () => { const { music } = shots; music.listeners.forEach(call => call()); music.touched = true; music.setNewSongs(songs.checked); });
-shots.music.onChange = () => { songs.checked = shots.music.newSongs; };
+const songs = $('#songs'), watch = $('#watch'), { music } = shots;
+const take = () => { music.listeners.forEach(call => call()); music.touched = true; };
+music.onChange = () => { songs.checked = music.newSongs; watch.textContent = music.film ? 'Play a song' : 'Play a video'; };
+songs.addEventListener('change', () => { take(); music.setNewSongs(songs.checked); music.onChange(); });
+// The island has room for one of them. The video takes the place of the song.
+watch.addEventListener('click', () => { take(); if (music.film) music.play(); else music.watch(FILM); music.open('music'); music.onChange(); say(`Now playing: ${music.track.title}, ${music.track.artist}`); });
 
 // MARK: Files
 
@@ -126,10 +130,22 @@ const TRY = {
   music: i => { i.play(i.song + (i.playing ? 1 : 0)); i.open('music'); },
   timer: i => { i.start(300); i.open('timer'); },
   download: i => { i.close(); download(i); },
-  volume: i => i.setLevel('volume', i.level.volume >= 1 ? 0.25 : i.level.volume + 1 / 16),
   goal: i => i.show(GOAL, 4),
 };
-$$('[data-try]').forEach(button => button.addEventListener('click', () => { play.listeners.forEach(call => call()); TRY[button.dataset.try](play); }));
+/// What someone hears who does not see it.
+const HEARD = {
+  music: i => `Now playing: ${i.track.title}, ${i.track.artist}`,
+  timer: () => 'A timer of 5 minutes has started',
+  download: i => `${i.tasks.download.title} is downloading`,
+  goal: () => `${GOAL.title}, ${GOAL.value}. ${GOAL.detail}`,
+};
+$$('[data-try]').forEach(button => button.addEventListener('click', () => {
+  const what = button.dataset.try;
+  play.listeners.forEach(call => call());
+  TRY[what](play);
+  say(HEARD[what](play));
+}));
+louder($('#turn-up'), play);
 
 // MARK: Focus
 
@@ -143,16 +159,24 @@ $('#round').addEventListener('click', () => {
   say('A focus round of 25 minutes has started.');
   follow();
 });
-/// The first round on the page runs along with the island at the top.
+/// The first round on the page runs along with the island at the top, as long as someone can see it.
+let along = 0, near = false;
 function follow() {
+  // On the smallest screens there is no island at the top that would ring.
+  if (bar.timer?.name === 'Focus' && !bar.left()) return bar.tick();
   const runs = bar.timer?.name === 'Focus', left = runs ? bar.left() : 0, block = blocks[0];
   $('#rounds').classList.toggle('runs', runs);
   block.firstChild.textContent = runs ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '25';
   block.style.setProperty('--done', runs ? `${Math.max(3, (1 - left / bar.timer.total) * 100)}%` : '0%');
   $('#round').textContent = runs ? 'Stop the round' : 'Start a round';
   if (!runs) $('#round-note').textContent = 'It runs in the island at the top of this page, while you read on.';
+  const counts = near && left > 0 && bar.timer.left == null;
+  if (counts === !!along) return;
+  clearInterval(along);
+  along = counts ? setInterval(follow, 500) : 0;
 }
-setInterval(follow, 500);
+bar.onRender = follow;
+new IntersectionObserver(([entry]) => { near = entry.isIntersecting; follow(); }).observe($('#rounds'));
 
 // MARK: Menu bar icons
 
@@ -201,18 +225,25 @@ layTray();
 
 // MARK: Volume
 
-const loud = new Island($('#volume-island'));
-$('#once').addEventListener('change', louder);
-$('#louder').addEventListener('click', louder);
-function louder() {
-  const value = loud.level.volume >= 1 ? 0.25 : loud.level.volume + 1 / 16, popup = $('#volume .popup'), only = $('#once').checked;
-  if (only) loud.setLevel('volume', value); else loud.level.volume = value;
-  popup.querySelector('i').style.width = `${value * 100}%`;
-  popup.classList.toggle('on', !only);
-  clearTimeout(louder.over);
-  louder.over = setTimeout(() => popup.classList.remove('on'), 1400);
+const loud = new Island($('#volume-island')), popup = $('#volume .popup'), only = $('#once');
+let leaving, steps;
+/// The pop-up of macOS goes from step to step, also while the key is held.
+function step() {
+  if (loud.volume >= 1 && !popup.classList.contains('on')) loud.volume = 0.25;
+  loud.volume = Math.min(1, loud.volume + 1 / 16);
+  popup.querySelector('i').style.width = `${loud.volume * 100}%`;
+  popup.classList.add('on');
+  clearTimeout(leaving);
+  leaving = setTimeout(() => popup.classList.remove('on'), 1400);
 }
-once($('#volume'), louder);
+const press = () => { if (only.checked) { popup.classList.remove('on'); loud.louder(); } else step(); };
+held($('#louder'), {
+  press,
+  hold: () => { if (only.checked) loud.hold(); else steps = setInterval(step, 100); },
+  release: () => { clearInterval(steps); loud.letGo(); say(`Volume ${Math.round(loud.volume * 100)}%`); },
+});
+only.addEventListener('change', () => { loud.dismiss(); press(); });
+once($('#volume'), press);
 
 // MARK: Terminal
 
@@ -325,7 +356,7 @@ function run(line) {
       });
       return print(lines.join('\n') || 'Nothing in the island right now');
     }
-    case 'version': case '--version': return print('Eiland 3.3');
+    case 'version': case '--version': return print('Eiland 3.4');
     case 'help': case '--help': case '-h': case undefined: return print('eiland run, start, update, stop, timer, status, demo');
     case 'demo': return perform(desk, [[0, i => i.play(0)], [900, i => i.open('music')], [2200, i => i.show(BUDS, 2.5)], [2900, i => i.show(GOAL, 3)]]);
     default: return print(`unknown command '${verb}'. Try: eiland help`);

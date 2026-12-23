@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>What’s New – Eiland</title>
-<meta name="description" content="New in Eiland 3.3: your calendar, files that you drag to the island, a slider for the timer, Liquid Glass and more. And what came before.">
+<meta name="description" content="New in Eiland 3.4: a player for video, any other sound, bars that follow the music, and updates that install themselves. And what came before.">
 <meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://tomm-ich.github.io/MacOS-Dynamic-Island/whats-new.html">
 <meta property="og:type" content="website">
-<meta property="og:title" content="What’s new in Eiland 3.3.">
-<meta property="og:description" content="Your calendar and your files, in the notch of your Mac.">
+<meta property="og:title" content="What’s new in Eiland 3.4.">
+<meta property="og:description" content="Your videos, in the notch of your Mac. And it updates itself.">
 <meta property="og:url" content="https://tomm-ich.github.io/MacOS-Dynamic-Island/whats-new.html">
 <meta property="og:image" content="https://tomm-ich.github.io/MacOS-Dynamic-Island/images/share.jpg">
 <meta property="og:image:width" content="1200">
@@ -42,37 +42,37 @@
 <section class="ask" aria-labelledby="new">
   <div class="wrap">
     <div class="center">
-      <h1 id="new">New in&nbsp;3.3.</h1>
-      <p class="lead">Your day and your files, in the notch.</p>
+      <h1 id="new">New in&nbsp;3.4.</h1>
+      <p class="lead">Your videos in the notch. And it updates itself.</p>
       <p class="small"><time datetime="2026-12-23">23 December 2026</time></p>
     </div>
     <div class="field dusk" id="try"><div class="edge" aria-hidden="true"></div><div id="try-island"></div>
       <div class="chips" role="group" aria-label="Try what is new">
-        <button type="button" data-try="calendar">See your day</button><button type="button" data-try="meeting">Join a call</button><button type="button" data-try="file">Drop a file</button><button type="button" data-try="minutes">Slide to a time</button><button type="button" data-try="music">Shuffle the music</button><button type="button" data-try="songs">Show new songs</button><button type="button" data-try="small">Keep it small</button><button type="button" data-try="glass">Liquid Glass</button>
+        <button type="button" data-try="video">Play a video</button><button type="button" data-try="sound">Play in Safari</button><button type="button" data-try="titles">Show the title</button><button type="button" data-try="beat">Follow the sound</button><button type="button" data-try="setup">Set Up</button><button type="button" id="louder">Turn up the volume</button><button type="button" data-try="update">Get an update</button>
       </div>
     </div>
-    <ul class="limits fresh">
-      <li><h3>Your calendar</h3><p>Your month on the left, your day on the right. Off until you turn it on.</p></li>
-      <li><h3>Join a call</h3><p>Five minutes before something starts, the island tells you. Is it a call in Zoom, Meet, Teams, Webex or FaceTime? Then one click takes you there.</p></li>
-      <li><h3>Files</h3><p>Drag a file to the island. Send it with AirDrop, make a photo or video smaller, or convert it to JPEG, PNG, MP4 or M4A. On your Mac itself, and the original stays as it is.</p></li>
-      <li><h3>Slide to a time</h3><p>Drag sideways over the row of minutes in the overview, and let go at any time up to three hours. While a timer runs, it adds time.</p></li>
-      <li><h3>Shuffle, repeat and favorites</h3><p>Shuffle and repeat are at both ends of the row of buttons in the player. In Apple Music, right‑click the island and choose Add to Favorites.</p></li>
-      <li><h3>Show New Songs</h3><p>When another song begins, the island shows its cover, its title and who made it. For a moment, and then gone. Off until you turn it on.</p></li>
-      <li><h3>Keep It Small</h3><p>A closed island that takes as little room as it can: a cover or a clock, and at most one circle beside it.</p></li>
-      <li><h3>Liquid Glass</h3><p>For the island that floats, on macOS 26 or later. Right‑click it and choose Look. Dark enough to read every word. Beside a notch, the island stays black.</p></li>
+    <ul class="limits fresh" id="fresh" tabindex="-1" aria-label="What is new">
+      <li><h3>Video</h3><p>Apple TV, QuickTime Player and VLC get a full player. Pause, jump ahead, or go ten seconds back or forward. A film that you stream may show only the icon.</p></li>
+      <li><h3>Any other sound</h3><p>Something plays in your browser, or in another app for video, music or podcasts? You see its icon and moving bars. Pause it, or go there with one click. This needs no permission.</p></li>
+      <li><h3>Titles From Every App</h3><p>The title and the picture of YouTube, Netflix and others too. Off until you turn it on. Apple has no official way for this, so it can stop working after an update of macOS.</p></li>
+      <li><h3>Bars Follow the Sound</h3><p>The bars move with what you hear. Off until you turn it on. macOS asks for your permission as soon as something plays. The sound is not recorded, stored or sent.</p></li>
+      <li><h3>Each download apart</h3><p>Several downloads at once? Click the words in the open island. A list folds out with every file and how far it is.</p></li>
+      <li><h3>Set Up</h3><p>The choices that matter, on one page. You see it when Eiland starts for the first time, and later in the menu.</p></li>
+      <li><h3>Smoother</h3><p>The bar for volume and brightness glides while you hold the key. When you click quickly, the buttons, the covers and the calendar keep up without a jump.</p></li>
+      <li><h3>It updates itself</h3><p>Once a day, Eiland asks GitHub for a new version and installs it at a quiet moment. It only accepts one that is signed with the key of this project. If the new one does not start, the old one comes back. Rather decide yourself? Right‑click the island, choose Eiland, and turn off Update Automatically. Then the island only tells you about a new version.</p></li>
+      <li><h3>Permissions stay</h3><p>From now on, macOS keeps the permissions that you gave when a new version comes.</p></li>
     </ul>
-    <div class="fixed"><h3>Fixed</h3><ul>
-      <li>The island comes back after sleep, after you connect a screen and after you switch users.</li>
-      <li>Without a notch, it makes way for films and games that fill the screen.</li>
-      <li>A click where a round button was a moment ago now closes the island.</li>
-    </ul></div>
     <p class="actions"><a class="button" href="./#install">Get Eiland</a></p>
-    <p class="small center">Already have it? Right‑click the island and choose Latest Version. Your settings stay.</p>
+    <p class="small center">Already have it? <a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/docs/GUIDE.md#updating">Replace the app one last time</a>. From 3.4 on, Eiland updates itself. Your settings stay.</p>
   </div>
 </section>
 
 <section class="gray" aria-label="Earlier versions">
   <div class="wrap">
+    <article class="version" aria-labelledby="v3-3">
+      <header><h2 id="v3-3">3.3</h2><p><time datetime="2026-12-23">23 December 2026</time></p></header>
+      <div><p class="about">Your day and your files, in the notch.</p><ul class="points"><li><h3>Your calendar</h3><p>Your month on the left, your day on the right, and five minutes before a call one click to join it. Off until you turn it on.</p></li><li><h3>Files</h3><p>Drag a file to the island to send it with AirDrop, make it smaller or convert it. The original stays as it is.</p></li><li><h3>Slide to a time</h3><p>Drag sideways over the row of minutes, and let go at any time up to three hours.</p></li><li><h3>More for your music</h3><p>Shuffle and repeat, favorites in Apple Music, and Show New Songs: a card when another song begins.</p></li><li><h3>Keep It Small</h3><p>A closed island that takes as little room as it can.</p></li><li><h3>Liquid Glass</h3><p>For the island that floats, on macOS 26 or later.</p></li></ul></div>
+    </article>
     <article class="version" aria-labelledby="v3-2">
       <header><h2 id="v3-2">3.2</h2><p><time datetime="2026-12-22">22 December 2026</time></p></header>
       <div><p class="about">Rounds of focus, and much more dependable.</p><ul class="points"><li><h3>Focus, with breaks</h3><p>25 minutes of work, a break of 5, and a long break after four rounds. You decide when the next step starts.</p></li><li><h3>Keep Awake</h3><p>Your Mac and its screen stay on for as long as you choose. It stops by itself when the battery runs low.</p></li><li><h3>Open With the Keyboard</h3><p>Choose a shortcut, go through the pages with the arrows, and press Space to pause.</p></li><li><h3>Screens</h3><p>Choose which screen has the island, and whether it shows beside the notch in full screen.</p></li><li><h3>More dependable</h3><p>Your own activities survive a restart of Eiland and of your Mac. Alerts that matter wait until you are back.</p></li></ul></div>
@@ -93,8 +93,8 @@
 
 <footer>
   <div class="wrap">
-    <p>The island on this page is a re-creation in your browser, with the shape, the sizes and the motion of the app. Songs, events and files are made up.</p>
-    <p>Eiland is an independent project, not made or endorsed by Apple. Dynamic Island, Mac, MacBook, AirPods, AirDrop, FaceTime and Finder are trademarks of Apple Inc. Other names belong to their owners.</p>
+    <p>The island on this page is a re-creation in your browser, with the shape, the sizes and the motion of the app. Songs, videos and version 3.5 are made up.</p>
+    <p>Eiland is an independent project, not made or endorsed by Apple. Dynamic Island, Mac, MacBook, AirPods, AirDrop, Apple TV, FaceTime, Finder, QuickTime and Safari are trademarks of Apple Inc. Other names belong to their owners.</p>
     <p class="last"><span>This page sets no cookies and does not track you.</span><a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/docs/GUIDE.md">Guide</a><a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island">Source code</a><a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/LICENSE">MIT License</a><a href="./">Home</a><a href="suggestions.html">Suggestions</a><a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/issues">Report a problem</a></p>
   </div>
 </footer>

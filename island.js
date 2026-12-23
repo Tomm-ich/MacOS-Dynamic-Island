@@ -20,6 +20,10 @@ const stroke = (d, width = 2) => `<path d="${d}" fill="none" stroke="currentColo
 const solid = d => `<path d="${d}" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>`;
 /// The head of an arrow, with soft corners.
 const head = d => `<path d="${d}" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>`;
+/// Ten seconds back or forward: nearly a circle, the head of an arrow on top, and the number in it.
+const ten = (from, way, to, top) => stroke(`M${from} 4.28A9 9 0 1 ${way} ${to} 5.35`, 1.75) + head(top) + stroke('M7.2 11.35l2.15-1.05v6.4', 1.35) + '<ellipse cx="14.2" cy="13.5" rx="2.05" ry="3.2" fill="none" stroke="currentColor" stroke-width="1.35"/>';
+/// Four points, with sides that go in.
+const star = (x, y, r) => `M${x} ${y - r}q${[0.14, 0.86, 1, 1, -0.86, 0.14, -1, 1, -0.14, -0.86, -1, -1, 0.86, -0.14, 1, -1].map(k => +(k * r).toFixed(2)).join(' ')}z`;
 const PICTURES = {
   play: solid('M7 4.5v15l12.5-7.5z'),
   pause: '<rect x="4.9" y="2.3" width="5.7" height="19.4" rx="1.4"/><rect x="13.4" y="2.3" width="5.7" height="19.4" rx="1.4"/>',
@@ -30,6 +34,12 @@ const PICTURES = {
   repeat: stroke('M3.5 12.4v-1.2c0-2.1 1.2-3.4 3.4-3.4H14M21.3 12.6v1.3c0 2.1-1.2 3.4-3.4 3.4h-7', 2.2) + head('M14.5 4.9v5.8l4-2.9zM10.3 14.4v5.8l-4-2.9z'),
   once: stroke('M3.5 12.4v-1.2c0-2.1 1.2-3.4 3.4-3.4h5M21.4 13.2v.7c0 2.1-1.2 3.4-3.4 3.4h-7', 2.2) + head('M12.4 4.9v5.8l4-2.9zM10.3 14.4v5.8l-4-2.9z') + stroke('M18.9 5.7l2.4-1.4v5.6', 1.9),
   calendar: '<path fill-rule="evenodd" d="M4.5 2.4h15a3 3 0 0 1 3 3v13.2a3 3 0 0 1-3 3h-15a3 3 0 0 1-3-3V5.4a3 3 0 0 1 3-3zm0 5a1 1 0 0 0-1 1v10.3a1 1 0 0 0 1 1h15a1 1 0 0 0 1-1V8.4a1 1 0 0 0-1-1z"/><path d="M9.45 9.35h1.7v1.7h-1.7zM12.75 9.35h1.7v1.7h-1.7zM16.15 9.35h1.7v1.7h-1.7zM6.05 12.65h1.7v1.7h-1.7zM9.45 12.65h1.7v1.7h-1.7zM12.75 12.65h1.7v1.7h-1.7zM16.15 12.65h1.7v1.7h-1.7zM6.05 16h1.7v1.7h-1.7zM9.45 16h1.7v1.7h-1.7zM12.75 16h1.7v1.7h-1.7z"/>',
+  rewind: ten(13.2, 1, 7.6, 'M9.9 4.2l3.6-2.5v5z'), ahead: ten(10.8, 0, 16.4, 'M14.1 4.2l-3.6-2.5v5z'),
+  film: '<path fill-rule="evenodd" d="M4.6 4h14.8a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H4.6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zm5.1 4.7v6.6c0 .5.5.8.9.5l5.2-3.3c.4-.2.4-.8 0-1l-5.2-3.3c-.4-.3-.9 0-.9.5z"/>',
+  waveform: stroke('M2.4 10.4v3.2M6.2 7.4v9.2M10 2.6v18.8M13.8 6v12M17.6 3.8v16.4M21.4 10v4', 1.9),
+  compass: stroke('M12 21.6a9.6 9.6 0 1 0 0-19.2 9.6 9.6 0 0 0 0 19.2z', 1.9) + '<path fill-rule="evenodd" d="M17.4 6.6l-3.2 7.6-7.6 3.2 3.2-7.6zM12 10.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/>',
+  sparkles: `<path d="${star(13.4, 15.5, 8.1)}${star(6, 8.9, 3.7)}${star(11.2, 2.8, 2.7)}"/>`,
+  loud: '<path d="M1 9.7v4.6c0 .5.4.9.9.9h2.5l3.8 3.3c.5.4 1.3.1 1.3-.6V6.1c0-.7-.8-1-1.3-.6L4.4 8.8H1.9c-.5 0-.9.4-.9.9z"/>' + [['12.4 9.8', 3.4, 4.4], ['15.4 7.5', 6.7, 9], ['18.4 5.2', 10.2, 13.6]].map(([from, r, h]) => `<path class="wave" d="M${from}a${r} ${r} 0 0 1 0 ${h}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>`).join(''),
   back: stroke('M15 5l-7 7 7 7', 3), forth: stroke('M9 5l7 7-7 7', 3),
   camera: '<rect x="2.3" y="5.2" width="14.7" height="14" rx="2.9"/><path d="M17.9 10.3c0-.4.2-.8.5-1l3.2-2.4c.6-.4 1.4 0 1.4.8v9.4c0 .8-.8 1.2-1.4.8l-3.2-2.4c-.3-.2-.5-.6-.5-1z"/>',
   waves: '<circle cx="12" cy="12" r="2"/>' + stroke('M9.04 16.08a5.04 5.04 0 1 1 5.92 0M7.2 18.6a8.16 8.16 0 1 1 9.6 0M5.48 20.98a11.1 11.1 0 1 1 13.04 0', 1.68),
@@ -50,7 +60,6 @@ const PICTURES = {
   buds: '<path d="M4 7.5a3.7 3.7 0 0 1 7.2-1.2c.2.8.2 1.6.2 2.5V19a1.7 1.7 0 0 1-3.4 0v-6.2c-2.2.3-4-1.9-4-5.3z"/><path d="M20 7.5a3.7 3.7 0 0 0-7.2-1.2c-.2.8-.2 1.6-.2 2.5V19a1.7 1.7 0 0 0 3.4 0v-6.2c2.2.3 4-1.9 4-5.3z"/>',
   bolt: '<path d="M13.6 2L5 13.4h5.6L9.4 22 19 10.2h-6z"/>',
   speaker: '<path d="M3 9.3v5.4c0 .6.4 1 1 1h3l4.5 3.9c.6.5 1.5.1 1.5-.7V5.1c0-.8-.9-1.2-1.5-.7L7 8.3H4c-.6 0-1 .4-1 1z"/>' + stroke('M16 9.3a4 4 0 0 1 0 5.4M18.7 6.7a7.7 7.7 0 0 1 0 10.6', 1.9),
-  sun: '<circle cx="12" cy="12" r="4.2"/>' + stroke('M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4', 2.1),
   terminal: '<path fill-rule="evenodd" d="M5 3.5h14a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-11a3 3 0 0 1 3-3zM5.7 8a1 1 0 0 0 0 1.4L8.3 12l-2.6 2.6a1 1 0 1 0 1.4 1.4l3.3-3.3a1 1 0 0 0 0-1.4L7.1 8a1 1 0 0 0-1.4 0zM12 14.5a1 1 0 0 0 0 2h5a1 1 0 0 0 0-2z"/>',
   check: stroke('M12 21.2a9.2 9.2 0 1 0 0-18.4 9.2 9.2 0 0 0 0 18.4zM8.2 12.6l2.6 3 5-7', 2.3),
   ball: stroke('M12 21.5a9.5 9.5 0 1 0 0-19 9.5 9.5 0 0 0 0 19zM12 3v4M20.6 9.3l-3.9 1.2M17.4 19.5l-2.5-3.3M6.6 19.5l2.5-3.3M3.4 9.3l3.9 1.2', 1.7) + '<path d="M12 7.3l4.5 3.2-1.7 5.3H9.2l-1.7-5.3z"/>',
@@ -61,18 +70,54 @@ const picture = name => `<svg class="i" viewBox="0 0 24 24" fill="currentColor" 
 
 // MARK: Music
 
-/// Covers of our own, in flat colours. The first one is also in the film.
+/// Covers of our own, in flat colours. The first one is also in the film. The last two are of videos.
 const COVERS = [
   `<path fill="#5B3A8E" d="M0 0h200v30H0z"/><path fill="#9A4597" d="M0 30h200v24H0z"/><path fill="#D9557F" d="M0 54h200v24H0z"/><path fill="#F57A5F" d="M0 78h200v24H0z"/><path fill="#FDA651" d="M0 102h200v28H0z"/><circle fill="#FFE3A1" cx="100" cy="104" r="34"/><path fill="#8A3A78" d="M0 130V96C23 96 23 116 46 116S69 122 92 122s29-14 58-14 25-20 50-20v42z"/><path fill="#552A66" d="M0 130v-10c20 0 20-8 40-8s28 17 56 17 32-3 64-3 20-16 40-16v20z"/><path fill="#35215A" d="M0 130h200v70H0z"/><g fill="#FDA651"><rect x="69" y="136" width="62" height="6" rx="3"/><rect x="77" y="149" width="46" height="6" rx="3"/><rect x="84" y="162" width="32" height="6" rx="3"/><rect x="91" y="175" width="18" height="6" rx="3"/></g>`,
   `<path fill="#0E2A47" d="M0 0h200v200H0z"/><circle cx="146" cy="50" r="22" fill="#F4F1DE"/><path fill="#17406B" d="M0 78h30v-22h34v34h26V44h30v52h32V70h48v130H0z"/><path fill="#F2CC8F" d="M12 92h8v10h-8zM40 72h8v10h-8zM40 92h8v10h-8zM98 60h8v10h-8zM98 82h8v10h-8zM162 84h8v10h-8zM180 104h8v10h-8z"/><path fill="#0A1B30" d="M0 150h200v50H0z"/><rect x="34" y="112" width="132" height="50" rx="12" fill="#3FC1C9"/><path fill="#0E2A47" d="M46 122h22v18H46zM76 122h22v18H76zM106 122h22v18h-22zM136 122h20v18h-20z"/><path fill="#F4F1DE" d="M34 148h132v5H34z"/><circle cx="64" cy="164" r="8" fill="#F4F1DE"/><circle cx="136" cy="164" r="8" fill="#F4F1DE"/>`,
   `<path fill="#DCEBF2" d="M0 0h200v200H0z"/><path fill="#B9D6E3" d="M0 120l52-58 40 44 38-60 70 84v70H0z"/><path fill="#fff" d="M52 62l16 18-10 6-8-5-9 7-8-5zM130 46l19 23-12 8-9-7-11 8-7-7z"/><path fill="#7FB2C8" d="M0 150c40-24 70-6 104-8s60-26 96-12v70H0z"/><path fill="#E4572E" d="M88 128h34v36H88z"/><path fill="#8C2F1B" d="M82 130l23-22 23 22z"/><path fill="#FFE8A3" d="M99 142h12v22H99z"/><g fill="#fff"><circle cx="24" cy="30" r="4"/><circle cx="84" cy="24" r="3"/><circle cx="172" cy="34" r="4"/><circle cx="150" cy="104" r="3"/><circle cx="32" cy="104" r="4"/></g>`,
+  `<path fill="#1D2A5E" d="M0 0h200v200H0z"/><path fill="#34418A" d="M0 74h200v40H0z"/><path fill="#6A5FA8" d="M0 106h200v50H0z"/><path fill="#FFE3A1" opacity=".42" d="M118 54L0 12v76zM118 54l82-26v52z"/><path fill="#F4F1DE" d="M104 72h28l9 88H95z"/><path fill="#E4572E" d="M102.2 90h31.6l2 20h-35.6zM98 132h40l2 20H96z"/><path fill="#FFF3CF" d="M107 44h22v20h-22z"/><path fill="#8C2F1B" d="M102 45l16-15 16 15z"/><path fill="#101736" d="M98 63h40v10H98zM56 164c14-16 30-10 44-13s42-3 56 13l16 14H40z"/><path fill="#0B1130" d="M0 168c22-10 42 3 66 1s46-11 72-4 42 6 62 0v35H0z"/><path fill="#6A5FA8" d="M18 182h34v4H18zM84 178h46v4H84zM150 188h30v4h-30z"/>`,
+  `<path fill="#F6C27A" d="M0 0h200v200H0z"/><circle cx="100" cy="92" r="66" fill="#FBDCA8"/><path fill="#fff" d="M100 34l42 76h-42z"/><path fill="#E8DCCB" d="M100 34l-42 76h42z"/><path fill="#fff" d="M22 104h156l-34 52H56z"/><path fill="#E8DCCB" d="M22 104l78 22 78-22-34 52H56z"/><path fill="#2F86AE" d="M0 150c18-10 32-10 50 0s32 10 50 0 32-10 50 0 32 10 50 0v50H0z"/><path fill="#1F6A90" d="M0 176c18-10 32-10 50 0s32 10 50 0 32-10 50 0 32 10 50 0v24H0z"/>`,
 ];
 const SONGS = [
   { title: 'Last Light on the Bay', artist: 'Paper Harbour', length: 214, tint: '#ff9f5a' },
   { title: 'Night Tram', artist: 'Kite Season', length: 187, tint: '#3fc1c9' },
   { title: 'First Snow on the Fourth Floor', artist: 'Glass Orchard', length: 242, tint: '#9fd3ea' },
 ];
+/// What can play in place of a song: a video, or an app of which only the sound is known. `known` is what the app also
+/// shows with Titles From Every App. A song and a video have a picture, everything else has the icon of its app.
+export const FILM = { kind: 'video', title: 'The Lighthouse Keeper', artist: 'Northern Shores', length: 5024, at: 1571, tint: '#ffcf7a', cover: 3 };
+export const SITE = { kind: 'sound', title: 'Safari', app: 'web', length: Infinity, at: 156, tint: '#5ac8fa', known: { kind: 'video', title: 'Fold a Paper Boat', artist: 'The Workshop', length: 504, tint: '#ffb35c', cover: 4 } };
 export const cover = index => `<svg class="cover" viewBox="0 0 200 200" aria-hidden="true">${COVERS[index]}</svg>`;
+
+/// A rhythm of our own for bars that follow the sound: how loud it gets at every step, how fast that fades, and how tall
+/// the bar can be. As in `Bands` of the app the beat is in the middle, voices are around it, and what hisses is at the ends.
+const STEP = 0.15, BEAT = [
+  ['2...9...2...9...2...9...2.4.9.6.', 0.12, 0.5], ['4...7...3...8...5.4.7...4...8.5.', 0.3, 0.8], ['9.......9..6....9.......9.6.....', 0.2, 1],
+  ['7...4...7.4.5...7...4...6.4.7...', 0.26, 0.92], ['3.5.8...4.6.7...3.4.8...5.7.6...', 0.24, 0.76], ['3.6.3.6.3.6.3.6.3.6.3.6.3.6.5.6.', 0.08, 0.5],
+];
+const LOOP = BEAT[0][0].length * STEP;
+document.head.append(Object.assign(document.createElement('style'), { textContent: `@media (prefers-reduced-motion: no-preference) {${BEAT.map(([steps, fade, peak], bar) => {
+  // Twice around, so that the end runs on into the beginning.
+  let loud = 0, frames = '';
+  const add = (time, level) => { if (time >= LOOP) frames += `${((time - LOOP) / LOOP * 100).toFixed(2)}%{height:${((0.12 + 0.88 * level) * peak * 100).toFixed(1)}%}`; };
+  [...steps, ...steps].forEach((step, k) => {
+    const time = k * STEP;
+    add(time, loud);
+    // A bar rises in no time, but not in none.
+    if (step > loud * 9) { loud = step / 9; add(time + 0.035, loud); }
+    loud *= Math.exp(-STEP / fade);
+  });
+  add(2 * LOOP, loud);
+  return `@keyframes beat${bar}{${frames}}.bars.play.live i:nth-child(${bar + 1}){animation-name:beat${bar};animation-duration:${LOOP}s!important;animation-timing-function:linear;animation-delay:var(--at)}`;
+}).join('')}}` }));
+
+/// The page with the choices that matter, in the order and the words of `Setup.swift`.
+const CHOICES = [
+  ['follows', 'waveform', 'Bars Follow the Sound', 'macOS asks first. Nothing is recorded or stored.'],
+  ['titles', 'film', 'Titles From Every App', 'YouTube and Netflix too, but Apple may block it.'],
+  ['levels', 'speaker', 'Volume and Brightness', 'In the island, instead of the pop-up of macOS.'],
+  ['updates', 'down', 'Update Automatically', 'New versions from GitHub, without asking.'],
+];
 
 // MARK: Calendar
 
@@ -182,6 +227,42 @@ class Spring {
   jump() { this.value = this.goal; this.speed = 0; }
 }
 
+/// How the bar for volume and brightness moves, as in `LevelGlide`: as one thing with a speed of its own, and not from step
+/// to step. `pull` is how fast a held key takes it along, and `give` how far its end gives way to whoever presses on.
+class Glide {
+  constructor(at) { this.place = this.goal = at; this.speed = this.pull = this.give = this.giving = this.pushed = 0; this.stiff = 22; }
+  get rests() { return this.place === this.goal && !this.speed && !this.pull && !this.give && !this.giving && !this.pushed; }
+  go(to) { this.goal = Math.min(1, Math.max(0, to)); this.pull = 0; this.stiff = still.matches ? 60 : 22; }
+  /// On to the next whole step, never back: that would look like a mistake.
+  letGo() {
+    if (!this.pull) return;
+    const slows = still.matches ? 60 : 36;
+    this.go(Math.ceil((this.place + this.speed / slows) * 16 - 0.001) / 16);
+    this.stiff = slows;
+  }
+  press() { if (!still.matches && this.place > 0.98) this.pushed = 0.08; }
+  step(time) {
+    const settle = (place, speed, goal, stiff, t) => { const away = place - goal, push = speed + stiff * away, ease = Math.exp(-stiff * t); return [goal + (away + push * t) * ease, (speed - stiff * push * t) * ease]; };
+    if (this.pull) {
+      const ease = Math.exp(-time * 28), behind = this.speed - this.pull;
+      this.place += this.pull * time + behind * (1 - ease) / 28;
+      this.speed = this.pull + behind * ease;
+    } else [this.place, this.speed] = settle(this.place, this.speed, this.goal, this.stiff, time);
+    if (this.place >= 1 && this.speed > 0) {
+      // It arrives with some speed left, and the end takes that over.
+      if (this.pull) { this.goal = 1; if (!still.matches) this.giving = this.speed; }
+      this.place = 1; this.speed = this.pull = 0;
+    }
+    const pushes = Math.min(time, this.pushed);
+    if (pushes) [this.give, this.giving] = settle(this.give, this.giving, 0.055, 17, pushes);
+    this.pushed -= pushes;
+    [this.give, this.giving] = settle(this.give, this.giving, 0, 17, time - pushes);
+    // Closer than anyone can see.
+    if (!this.pull && Math.abs(this.place - this.goal) < 0.0004 && Math.abs(this.speed) < 0.01) { this.place = this.goal; this.speed = 0; }
+    if (!this.pushed && Math.abs(this.give) < 0.0004 && Math.abs(this.giving) < 0.01) this.give = this.giving = 0;
+  }
+}
+
 const moving = new Set();
 let last = 0, asked = false, count = 0;
 function frame(time) {
@@ -201,7 +282,8 @@ export class Island {
     this.host = host;
     this.metrics = metrics;
     this.order = [];
-    this.song = 0; this.playing = false; this.position = 81; this.since = now();
+    /// `film` is what plays in place of a song.
+    this.song = 0; this.film = null; this.playing = false; this.position = 81; this.since = now();
     this.shuffle = false; this.repeat = 'off';
     /// Show New Songs: a card when another song starts by itself. Off until someone turns it on.
     this.newSongs = false;
@@ -209,7 +291,9 @@ export class Island {
     this.favorites = new Set();
     this.timer = null;
     this.tasks = {};
-    this.level = { volume: 0.5, brightness: 0.7 };
+    this.volume = 0.5;
+    /// The choices of the page Set Up, as they are in the app at first. `sets` is for an island with room for that page.
+    this.follows = false; this.titles = false; this.levels = false; this.updates = true; this.sets = false;
     /// Off until someone turns it on, as in the app. `month` is another one than this month, if someone went there.
     this.calendar = false; this.day = midnight(); this.month = null;
     /// Keep It Small: closed, it only shows its essence, with one circle at most.
@@ -239,13 +323,27 @@ export class Island {
     this.listen();
     this.render();
     new ResizeObserver(([entry]) => this.resize(entry.contentRect.width / 100)).observe(host);
-    // The clocks only run while someone can see them.
     new IntersectionObserver(([entry]) => {
       this.seen = entry.isIntersecting;
       host.classList.toggle('unseen', !this.seen);
-      clearInterval(this.beat);
-      if (this.seen) { this.tick(); this.beat = setInterval(() => this.tick(), 200); }
+      if (this.seen) this.tick(); else this.wind();
+      this.onRender?.();
     }).observe(host);
+  }
+
+  /// Whether something in it changes by itself with the time. An alert covers all of it, but a timer rings through that.
+  counts() {
+    if (this.timer && this.timer.left == null) return true;
+    if (this.alert) return false;
+    const task = this.tasks[this.page ?? this.order[0]];
+    return (this.playing && this.order.includes('music')) || (!!task && (task.until > now() || !!task.counts || (!!this.page && !!task.attached && task.progress == null)));
+  }
+  /// Its clock only runs while something counts and someone can see it.
+  wind() {
+    const runs = !!this.seen && !this.away && this.counts();
+    if (runs === !!this.beat) return;
+    clearInterval(this.beat);
+    this.beat = runs ? setInterval(() => this.tick(), 200) : 0;
   }
 
   resize(u) { if (u && u !== this.u) { this.u = u; this.draw(); this.marquees(); } }
@@ -254,10 +352,17 @@ export class Island {
 
   onUse(call) { this.listeners.push(call); }
 
+  /// What plays now: a song, a video, or only a sound.
+  get track() { return (this.titles && this.film?.known) || (this.film ?? SONGS[this.song]); }
   play(song = this.song) {
+    this.unload();
     this.song = (song + SONGS.length) % SONGS.length; this.playing = true; this.since = now();
     this.first('music');
   }
+  /// A video or a sound takes the place of the song.
+  watch(film) { Object.assign(this, { film, position: film.at, playing: true, since: now(), key: null }); this.first('music'); }
+  /// Back to the songs.
+  unload() { if (this.film) { this.film = null; this.position = 81; this.key = null; } }
   /// - Parameter round: which of the four, for focus and the break after it.
   start(seconds, name = 'Timer', round = 1) { this.timer = { name, round, total: seconds, end: now() + seconds, left: null }; this.first('timer'); }
   task(id, task) {
@@ -328,7 +433,19 @@ export class Island {
   }
   dismiss() { clearTimeout(this.over); if (this.alert) { this.alert = null; this.render(); } }
   /// To what the alert is about, as far as there is something to go to.
-  answer() { const to = this.alert.song ? 'music' : this.alert.join ? 'event' : null; return to && this.order.includes(to) ? this.open(to) : this.dismiss(); }
+  answer() {
+    const { click } = this.alert;
+    if (click) { this.dismiss(); return click(); }
+    const to = this.alert.song ? 'music' : this.alert.join ? 'event' : null; return to && this.order.includes(to) ? this.open(to) : this.dismiss();
+  }
+  /// A new version of Eiland. It comes by itself, or after a click when that is turned off.
+  renew(version, asked) {
+    const title = `Eiland ${version}`, soon = { icon: 'down', color: 'var(--sky)', title };
+    clearTimeout(this.renewing);
+    if (!this.updates && !asked) return this.show({ ...soon, detail: 'New version. Click to install it', click: () => this.renew(version, true) }, 8);
+    if (asked) this.show({ ...soon, detail: 'Installing…' }, 90);
+    this.renewing = setTimeout(() => this.show({ icon: 'sparkles', color: '#ffd600', title, detail: 'Updated. Click to see what\'s new', click: () => this.news?.() }, 8), asked ? 2200 : 500);
+  }
   /// The short card of the song that just began.
   card() { this.show({ song: SONGS[this.song], picture: this.song }, 3); }
   /// Whoever turns it on sees at once what it does: the island closes, and the next song begins.
@@ -337,7 +454,7 @@ export class Island {
     clearTimeout(this.soon);
     if (!on) return;
     this.close();
-    if (!this.playing) this.play();
+    if (!this.playing || this.film) this.play();
     this.soon = setTimeout(() => { if (this.playing && !this.page) { this.skip(1); this.card(); } }, 900);
   }
   /// Something starts in five minutes. It counts down, and tells so right away.
@@ -346,17 +463,27 @@ export class Island {
     this.first('event');
     this.show({ icon: 'calendar', color, title, join, detail: `In 5 minutes · ${join}` }, seconds);
   }
-  setLevel(kind, value) {
-    this.level[kind] = Math.min(1, Math.max(0, value));
+  /// The key for more volume goes down: one step, from where the bar is now. Whoever finds it full begins again lower,
+  /// or there would be nothing to see.
+  louder() {
+    if (!this.alert?.level) this.glide = new Glide(this.volume >= 1 ? 0.25 : this.volume);
+    const to = Math.min(1, this.glide.goal + 1 / 16);
+    if (to === this.glide.goal) this.glide.press(); else this.glide.go(to);
+    this.volume = to;
     this.settle();
     this.page = null;
-    this.alert = { key: 'level', level: kind };
+    this.alert = { key: 'level', level: true };
     this.render();
-    clearTimeout(this.over);
-    this.over = setTimeout(() => this.dismiss(), 1400);
+    this.drawLevel();
+    this.linger();
   }
+  /// It stays down, and the bar glides on until it is let go.
+  hold() { if (this.alert?.level && this.glide.goal < 1) { clearTimeout(this.over); this.glide.pull = 0.62; this.run(); } }
+  letGo() { if (!this.alert?.level) return; this.glide.letGo(); this.volume = this.glide.goal; this.linger(); }
+  linger() { clearTimeout(this.over); this.over = setTimeout(() => this.dismiss(), 1400); this.run(); }
+  run() { moving.add(this); ask(); }
   /// Back to rest, at once or with a spring.
-  clear() { clearTimeout(this.over); clearTimeout(this.given?.wait); clearTimeout(this.calling); clearTimeout(this.soon); Object.assign(this, { order: [], tasks: {}, timer: null, playing: false, page: null, alert: null, given: null }); this.render(); }
+  clear() { clearTimeout(this.over); clearTimeout(this.given?.wait); clearTimeout(this.calling); clearTimeout(this.soon); clearTimeout(this.renewing); this.unload(); Object.assign(this, { order: [], tasks: {}, timer: null, playing: false, page: null, alert: null, given: null }); this.render(); }
 
   setSmall(small) { this.small = small; this.key = null; this.render(); }
 
@@ -386,7 +513,9 @@ export class Island {
     const panel = (w, h) => ({ left: -w / 2, right: w / 2, y: m.floating ? 6 : 0, h, top: m.floating ? 0 : 10, corner: m.floating ? Math.min(44, h / 2) : Math.min(42, 26 + h * 0.1), floating: m.floating, open: true });
     if (this.alert) return this.alert.level ? panel(268, low ? 46 : 68) : panel(this.alertWidth(low ? 310 : 330), low ? 68 : 92);
     if (this.page) {
-      if (this.page === 'music') return panel(372, low ? 190 : 184);
+      // An app that only plays sound has no time to show.
+      if (this.page === 'music') return panel(372, (low ? 190 : 184) - (this.track.kind === 'sound' ? 23 : 0));
+      if (this.page === 'setup') return panel(408, low ? 222 : 245);
       if (this.page === 'timer') return panel(344, low ? 76 : 98);
       if (this.page === 'home') return panel(360, low ? 116 : 136);
       if (this.page === 'drop') return panel(372, low ? 104 : 132);
@@ -414,7 +543,7 @@ export class Island {
     return task.counts ? clock(now() - task.started) : null;
   }
   left() { const t = this.timer; return t ? t.left ?? Math.max(0, Math.ceil(t.end - now())) : 0; }
-  heard() { return this.playing ? Math.min(SONGS[this.song].length, this.position + now() - this.since) : this.position; }
+  heard() { return this.playing ? Math.min(this.track.length, this.position + now() - this.since) : this.position; }
   /// The next song, also when nobody asks for it.
   skip(step) {
     const others = SONGS.length - 1;
@@ -454,7 +583,7 @@ export class Island {
     this.view.style.setProperty('--y', g.y);
     // Whoever has no pointer opens it with the keyboard, and hears what it shows.
     this.handle.hidden = !!this.page;
-    this.handle.setAttribute('aria-label', this.alert?.title ? `${this.alert.title}. Close` : `Open the island${this.order.length ? `: ${this.name(this.order[0])}` : ''}`);
+    this.handle.setAttribute('aria-label', this.alert?.title ? `${this.alert.title}. ${this.alert.click ? this.alert.detail : 'Close'}` : `Open the island${this.order.length ? `: ${this.name(this.order[0])}` : ''}`);
     this.aim(g);
     this.placeCircles(g);
     this.tick();
@@ -462,10 +591,12 @@ export class Island {
     // Something that changes by itself may not take the keyboard with it.
     if (held && this.lost()) (this.page ? this.view.querySelector(MAIN) ?? this.handle : this.handle).focus({ preventScroll: true });
     if (this.springs) quick ? this.jump() : (moving.add(this), ask());
+    // For a page that goes along with it.
+    this.onRender?.();
   }
 
-  name(id) { return id === 'music' ? SONGS[this.song].title : id === 'timer' ? this.timer?.name ?? 'Timer' : id === 'home' ? 'Overview' : id === 'calendar' ? 'Calendar' : this.tasks[id]?.title ?? id; }
-  icon(id) { return id === 'music' ? 'note' : id === 'timer' ? (this.timer?.name === 'Focus' ? 'target' : 'timer') : id === 'home' ? 'house' : id === 'calendar' ? 'calendar' : this.tasks[id]?.icon ?? 'terminal'; }
+  name(id) { return id === 'music' ? this.track.title : id === 'timer' ? this.timer?.name ?? 'Timer' : id === 'home' ? 'Overview' : id === 'calendar' ? 'Calendar' : this.tasks[id]?.title ?? id; }
+  icon(id) { return id === 'music' ? { video: 'film', sound: 'speaker' }[this.track.kind] ?? 'note' : id === 'timer' ? (this.timer?.name === 'Focus' ? 'target' : 'timer') : id === 'home' ? 'house' : id === 'calendar' ? 'calendar' : this.tasks[id]?.icon ?? 'terminal'; }
 
   pages() { return [...this.order, 'home', ...(this.calendar ? ['calendar'] : [])]; }
   tools() {
@@ -479,11 +610,12 @@ export class Island {
   }
 
   /// The icon of the app says more about a call than a symbol.
-  mark(task) { return task.app ? `<span class="app ${task.app}">${picture('camera')}</span>` : picture(task.small ?? task.icon); }
+  mark(task) { return task.app ? `<span class="app ${task.app}">${picture(task.app === 'web' ? 'compass' : 'camera')}</span>` : picture(task.small ?? task.icon); }
+  art() { return this.track.app ? this.mark(this.track) : cover(this.track.cover ?? this.song); }
 
   rowView() {
     const id = this.order[0], task = this.tasks[id];
-    if (id === 'music') return `<span class="start${this.small ? ' one' : ''}">${cover(this.song)}</span>${this.small ? '' : `<span class="stop">${this.bars()}</span>`}`;
+    if (id === 'music') return `<span class="start${this.small ? ' one' : ''}">${this.art()}</span>${this.small ? '' : `<span class="stop">${this.bars()}</span>`}`;
     const color = id === 'timer' ? 'var(--orange)' : task.color, words = this.words(id) != null;
     const ring = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.4"/><circle class="part" data-live="ring" cx="12" cy="12" r="10.4" pathLength="100"/></svg>';
     if (this.small) {
@@ -496,10 +628,19 @@ export class Island {
   pageView() {
     const strip = this.metrics.floating || this.metrics.below ? '' : this.tools();
     if (this.page === 'music') {
-      const song = SONGS[this.song];
-      return `${strip}<div class="music"><div class="head">${cover(this.song)}<div class="titles"><strong class="roll"><span>${plain(song.title)}</span></strong><span class="soft">${plain(song.artist)}</span></div>${this.bars(true)}</div>
-        <div class="line"><span class="soft" data-live="heard"></span><span class="seek" role="slider" tabindex="0" aria-label="Song position" aria-valuemin="0" aria-valuemax="${song.length}"><span class="track"><i data-live="track"></i></span></span><span class="soft" data-live="rest"></span></div>
-        <div class="keys"><button type="button" class="way" data-do="shuffle" aria-label="Shuffle" aria-pressed="${this.shuffle}">${picture('shuffle')}</button><button type="button" data-do="previous" aria-label="Previous">${picture('previous')}</button><button type="button" class="big" data-do="toggle" aria-label="${this.playing ? 'Pause' : 'Play'}">${picture(this.playing ? 'pause' : 'play')}</button><button type="button" data-do="next" aria-label="Next">${picture('next')}</button><button type="button" class="way" data-do="repeat" aria-label="${{ off: 'Repeat', all: 'Repeat, all songs', one: 'Repeat, one song' }[this.repeat]}" aria-pressed="${this.repeat !== 'off'}">${picture(this.repeat === 'one' ? 'once' : 'repeat')}</button></div></div>`;
+      const { track, playing } = this, { kind, length } = track, words = playing ? 'Pause' : 'Play', face = picture(playing ? 'pause' : 'play');
+      const top = `${strip}<div class="music"><div class="head">${this.art()}<div class="titles"><strong class="roll"><span>${plain(track.title)}</span></strong><span class="soft">${plain(kind !== 'sound' ? track.artist : playing ? 'Playing sound' : 'Paused')}</span></div>${this.bars(true)}</div>`;
+      if (kind === 'sound') return `${top}<div class="ways"><button type="button" data-do="toggle">${face}${words}</button><button type="button" data-do="source">Open ${plain(track.title)}</button></div></div>`;
+      const key = (what, label, icon = what, more = '') => `<button type="button" data-do="${what}" aria-label="${label}"${more}>${picture(icon)}</button>`, big = key('toggle', words, playing ? 'pause' : 'play', ' class="big"');
+      const way = (what, label, on, icon) => key(what, label, icon, ` class="way" aria-pressed="${on}"`);
+      const keys = kind ? key('rewind', '10 seconds back') + big + key('ahead', '10 seconds forward')
+        : way('shuffle', 'Shuffle', this.shuffle) + key('previous', 'Previous') + big + key('next', 'Next') + way('repeat', { off: 'Repeat', all: 'Repeat, all songs', one: 'Repeat, one song' }[this.repeat], this.repeat !== 'off', this.repeat === 'one' ? 'once' : 'repeat');
+      // As wide as the times will ever be, so that the bar keeps its length.
+      const time = (live, sign = '') => `<span class="soft" data-live="${live}" style="width:calc(${Math.ceil(wide(sign + clock(length).replace(/\d/g, '0'), 12, 500) + 1)} * var(--u))"></span>`;
+      return `${top}<div class="line">${time('heard')}<span class="seek" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax="${length}"><span class="track"><i data-live="track"></i></span></span>${time('rest', '-')}</div><div class="keys${kind ? ' tens' : ''}">${keys}</div></div>`;
+    }
+    if (this.page === 'setup') {
+      return `${strip}<div class="setup" role="group" aria-label="Set up Eiland">${CHOICES.map(([id, icon, title, line]) => `<button type="button" role="switch" data-do="choose" data-id="${id}" aria-checked="${this[id]}">${picture(icon)}<span><b>${title}</b><small>${line}</small></span><i></i></button>`).join('')}<div class="later"><span>Right-click the island to change this later.</span><button type="button" class="ready" data-do="close">Done</button></div></div>`;
     }
     if (this.page === 'timer') {
       return `${strip}<div class="count"><button type="button" class="round amber" data-do="hold" aria-label="${this.timer.left == null ? 'Pause' : 'Resume'}">${picture(this.timer.left == null ? 'pause' : 'play')}</button><button type="button" class="round" data-do="cancel" aria-label="Cancel timer">${picture('close')}</button><span class="digits"><small>${plain(this.timer.name)}</small><span data-live="words"></span></span></div>`;
@@ -626,10 +767,18 @@ export class Island {
   }
 
   levelView() {
-    return `<div class="level">${picture(this.alert.level === 'volume' ? 'speaker' : 'sun')}<span class="track"><i data-live="level"></i></span></div>`;
+    return `<div class="level">${picture('loud')}<span class="track"><i></i></span></div>`;
+  }
+  /// The end of the bar gives way to whoever presses on, and what gets longer gets a little thinner.
+  drawLevel() {
+    const track = this.view.querySelector('.level .track'), { place, give } = this.glide;
+    if (!track) return;
+    track.firstChild.style.width = `${place * 100}%`;
+    track.style.transform = give ? `scale(${1 + give}, ${1 - give * 4})` : '';
+    this.view.querySelectorAll('.wave').forEach((wave, k) => { wave.style.opacity = place * 3 > k ? 1 : 0.35; });
   }
 
-  bars(large = false) { return `<span class="bars${large ? ' large' : ''}" data-live="bars" style="color:${SONGS[this.song].tint}"><i></i><i></i><i></i><i></i><i></i><i></i></span>`; }
+  bars(large = false) { return `<span class="bars${large ? ' large' : ''}" data-live="bars" style="color:${this.track.tint};--at:${-(this.heard() % LOOP).toFixed(2)}s"><i></i><i></i><i></i><i></i><i></i><i></i></span>`; }
 
   /// A title that does not fit moves by, and rests at both ends.
   marquees() {
@@ -645,7 +794,8 @@ export class Island {
   /// Only what changes with the time.
   tick() {
     if (this.timer && this.timer.left == null && this.timer.end <= now()) return this.rang();
-    if (this.playing && this.heard() >= SONGS[this.song].length) {
+    if (this.playing && this.film && this.heard() >= this.track.length) { this.playing = false; this.position = 0; this.key = null; return this.render(); }
+    if (this.playing && this.heard() >= this.track.length) {
       // At the end of the list the music only goes on when it was asked to.
       if (this.repeat === 'one') { this.position = 0; this.since = now(); }
       else { const ends = this.repeat === 'off' && !this.shuffle && this.song === SONGS.length - 1; this.skip(1); if (ends) { this.playing = false; this.position = 0; } }
@@ -654,7 +804,7 @@ export class Island {
     }
     const id = this.page && this.page in { ...this.tasks, music: 1, timer: 1 } ? this.page : this.order[0];
     for (const part of this.mask.querySelectorAll('.view:not(.out) [data-live]')) {
-      const task = this.tasks[id], song = SONGS[this.song], heard = this.heard();
+      const task = this.tasks[id], song = this.track, heard = this.heard();
       const text = value => { if (part.textContent !== value) part.textContent = value; };
       switch (part.dataset.live) {
         case 'words': text(this.words(id) ?? (task?.progress != null ? `${Math.round(task.progress * 100)}%` : task?.attached ? clock(now() - task.started) : '')); part.classList.toggle('hour', id === 'timer' && this.left() >= 3600); part.hidden = !part.textContent; break;
@@ -666,10 +816,9 @@ export class Island {
           seek.setAttribute('aria-valuenow', Math.round(heard)); seek.setAttribute('aria-valuetext', `${clock(heard)} of ${clock(song.length)}`);
           break;
         }
-        case 'level': part.style.width = `${this.level[this.alert?.level] * 100}%`; break;
         case 'bar': part.style.width = `${Math.max(2, (task?.progress ?? 0) * 100)}%`; break;
         case 'ring': part.style.strokeDasharray = `${task?.progress == null ? 28 : task.progress * 100} 100`; part.closest('.turn').classList.toggle('spin', task?.progress == null); break;
-        case 'bars': part.classList.toggle('play', this.playing); break;
+        case 'bars': part.classList.toggle('play', this.playing); part.classList.toggle('live', this.follows); break;
       }
     }
     for (const [other, circle] of this.circles) {
@@ -681,6 +830,7 @@ export class Island {
     // A clock that gets longer needs more room.
     const wants = this.words(this.order[0])?.length;
     if (wants !== this.wanted) { this.wanted = wants; if (this.key?.startsWith('row')) { this.aim(this.geometry()); still.matches ? this.jump() : (moving.add(this), ask()); } }
+    this.wind();
   }
 
   rang() {
@@ -704,7 +854,7 @@ export class Island {
         const element = document.createElement('button'), task = this.tasks[id];
         element.type = 'button'; element.className = 'circle'; element.dataset.do = 'page'; element.dataset.id = id;
         element.setAttribute('aria-label', this.name(id));
-        element.innerHTML = id === 'music' ? cover(this.song) : `<i class="turn" style="color:${id === 'timer' ? 'var(--orange)' : task.color}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5"/><circle class="part" cx="12" cy="12" r="10.5" pathLength="100"/></svg>${id === 'timer' ? '<b></b>' : picture(task.small ?? task.icon)}</i>`;
+        element.innerHTML = id === 'music' ? this.art() : `<i class="turn" style="color:${id === 'timer' ? 'var(--orange)' : task.color}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5"/><circle class="part" cx="12" cy="12" r="10.5" pathLength="100"/></svg>${id === 'timer' ? '<b></b>' : picture(task.small ?? task.icon)}</i>`;
         if (task?.app) element.innerHTML = this.mark(task);
         circle = { element, x: new Spring(x - size - 14), scale: new Spring(0.7) };
         this.ring.append(element);
@@ -738,6 +888,7 @@ export class Island {
     let busy = false;
     for (const spring of Object.values(this.springs)) busy = spring.step(dt, this.pace) || busy;
     for (const circle of this.circles.values()) { busy = circle.x.step(dt, CLOSE) || busy; busy = circle.scale.step(dt, CLOSE) || busy; }
+    if (this.alert?.level && !this.glide.rests) { this.glide.step(dt); this.drawLevel(); busy = true; }
     this.draw();
     return busy;
   }
@@ -793,7 +944,7 @@ export class Island {
     // The bar of the song: click or drag to jump, or use the arrows.
     const jump = event => {
       const box = this.dragging.getBoundingClientRect();
-      this.seek((event.clientX - box.left) / box.width * SONGS[this.song].length);
+      this.seek((event.clientX - box.left) / box.width * this.track.length);
     };
     // The row of minutes: press, go sideways, and it is a slider. Letting go starts the timer, except above or below the island.
     let from = null;
@@ -856,7 +1007,7 @@ export class Island {
     for (const name of ['pointerup', 'pointercancel']) host.addEventListener(name, () => { this.dragging = null; });
     host.addEventListener('keydown', event => {
       const step = event.target.closest('.seek') && { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[event.key];
-      if (step) { event.preventDefault(); event.stopPropagation(); this.touched = true; return this.seek(this.heard() + step); }
+      if (step) { event.preventDefault(); event.stopPropagation(); this.touched = true; return this.seek(this.heard() + step * (this.film ? 2 : 1)); }
       const other = this.arrows(event);
       if (other) { event.preventDefault(); event.stopPropagation(); this.listeners.forEach(call => call()); this.touched = true; return other(); }
       if (event.key !== 'Escape' || (!this.page && !this.alert)) return;
@@ -885,10 +1036,11 @@ export class Island {
     clearTimeout(this.leaving); clearTimeout(this.pointing);
     // The round buttons show under the pointer. A loose one is a step away from the island.
     if (inside) this.host.classList.add('pointed'); else this.pointing = setTimeout(() => this.host.classList.remove('pointed'), 350);
-    if (!inside && this.page && this.touched && !menu) this.leaving = setTimeout(() => this.close(), 900);
+    // The choices are there to read, so these stay until someone is done with them.
+    if (!inside && this.page && this.page !== 'setup' && this.touched && !menu) this.leaving = setTimeout(() => this.close(), 900);
     this.nudge();
   }
-  seek(position) { this.position = Math.min(SONGS[this.song].length - 1, Math.max(0, position)); this.since = now(); this.tick(); }
+  seek(position) { this.position = Math.min(this.track.length - 1, Math.max(0, position)); this.since = now(); this.tick(); }
   nudge() { this.hoverMoved = true; this.aim(this.geometry()); this.hoverMoved = false; still.matches ? this.jump() : (moving.add(this), ask()); }
 
   do(what, data) {
@@ -897,6 +1049,9 @@ export class Island {
     switch (what) {
       case 'page': return this.open(data.id);
       case 'toggle': this.position = this.heard(); this.since = now(); this.playing = !this.playing; return again();
+      case 'rewind': case 'ahead': return this.seek(this.heard() + (what === 'ahead' ? 10 : -10));
+      // The switch itself moves, and the rest of the page keeps still.
+      case 'choose': this[data.id] = !this[data.id]; this.view.querySelector(`[data-id=${data.id}]`).setAttribute('aria-checked', this[data.id]); return;
       case 'next': case 'previous': this.skip(what === 'next' ? 1 : -1); return again();
       // Only the button itself changes, so the rest of the page keeps still.
       case 'shuffle': case 'repeat': {
@@ -929,7 +1084,7 @@ export class Island {
       case 'cancel': return this.end('timer');
       case 'end': return this.end(this.page);
       // In the app this brings the other app forward. What it shows goes on.
-      case 'source': return this.close();
+      case 'source': case 'close': return this.close();
       case 'dismiss': return this.dismiss();
       case 'go': { const [name, seconds, round] = this.alert.next; this.dismiss(); return this.start(seconds, name, round); }
       case 'minutes': {
@@ -946,15 +1101,16 @@ let menu = null;
 /// The menu of the app, with what is new in it and works here too. The rest is in the app itself.
 function options(island, x, y, button, byKey) {
   menu?.close();
-  const { song } = island, liked = island.favorites.has(song), before = document.activeElement;
+  const { song } = island, liked = island.favorites.has(song), before = document.activeElement, sings = island.order.includes('music') && !island.film;
   const items = [
-    island.order.includes('music') && [liked ? 'Remove from Favorites' : 'Add to Favorites', null, () => { liked ? island.favorites.delete(song) : island.favorites.add(song); }],
+    sings && [liked ? 'Remove from Favorites' : 'Add to Favorites', null, () => { liked ? island.favorites.delete(song) : island.favorites.add(song); }],
     ['Show New Songs', island.newSongs, () => island.setNewSongs(!island.newSongs)],
     ['Keep It Small', island.small, () => { island.setSmall(!island.small); island.close(); }],
+    island.sets && ['Set Up…', null, () => { island.touched = true; island.open('setup'); }],
   ].filter(Boolean);
   const box = document.createElement('div');
   box.className = 'menu';
-  box.innerHTML = `<div role="menu" aria-label="Options" tabindex="-1">${items.map(([name, on], k) => `${k === 1 && items.length > 2 ? '<hr>' : ''}<button type="button" ${on == null ? 'role="menuitem"' : `role="menuitemcheckbox" aria-checked="${on}"`} tabindex="-1">${name}</button>`).join('')}</div><p>And more in the app.</p>`;
+  box.innerHTML = `<div role="menu" aria-label="Options" tabindex="-1">${items.map(([name, on], k) => `${k === 1 && sings ? '<hr>' : ''}<button type="button" ${on == null ? 'role="menuitem"' : `role="menuitemcheckbox" aria-checked="${on}"`} tabindex="-1">${name}</button>`).join('')}</div><p>And more in the app.</p>`;
   (document.fullscreenElement ?? document.body).append(box);
   box.style.left = `${Math.max(8, Math.min(x, innerWidth - box.offsetWidth - 8))}px`;
   box.style.top = `${Math.max(8, Math.min(y, innerHeight - box.offsetHeight - 8))}px`;

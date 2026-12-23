@@ -117,7 +117,7 @@ html:not(.js) .rest-text { display: none; }
 .two .shot .island { --u: min(1.35px, 100cqw / 392); }
 /* The calendar is the largest page of all. */
 .dates .shot[data-shot=calendar] .island { --u: min(1.35px, 100cqw / 424); }
-@media (min-width: 735px) { .dates .two .shot { height: 340px; } }
+@media (min-width: 540px) { .dates .two .shot { height: 340px; } }
 @media (min-width: 1069px) { .dates .high .shot { height: 340px; } }
 .all .shot { height: 230px; }
 .all .shot .island { --u: min(1.5px, 100cqw / 392, (50cqw - 14px) / 206); }
@@ -136,6 +136,8 @@ html:not(.js) .rest-text { display: none; }
 @container (max-width: 800px) { #play-island { --u: min(1.35px, 100cqw / 392); } }
 .chips { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 0 20px 28px; }
 .chips button { min-height: 44px; padding: 0 20px; border-radius: 99px; background: rgb(255 255 255 / .92); color: var(--ink); font-size: 15px; font-weight: 500; letter-spacing: -.01em; transition: background .2s, transform .15s; }
+/* One that is held like a key. A finger that rests on it does not select its words. */
+.keyed { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .chips button:hover { background: #fff; }
 .chips button:active { transform: scale(.96); }
 
@@ -247,6 +249,11 @@ video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin-
 .asks dd { margin: 0; text-wrap: pretty; }
 .asks .when { color: var(--ink); font-weight: 500; text-align: right; }
 .asks + .three { margin-top: clamp(36px, 4vw, 52px); }
+/* On a tablet the explanation has a line of its own. */
+@media (min-width: 735px) and (max-width: 1000px) {
+  .asks > div { grid-template-columns: 1fr auto; gap: 8px 28px; }
+  .asks dd:not(.when) { grid-column: 1 / -1; grid-row: 2; }
+}
 
 .limits { list-style: none; padding: 0; margin-top: clamp(36px, 4vw, 56px); display: grid; grid-template-columns: 1fr 1fr; column-gap: 60px; }
 .limits li { padding: 26px 0 30px; border-top: 1px solid #d2d2d7; color: var(--soft); }
@@ -255,11 +262,11 @@ video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin-
 .limits h3 { font-size: 21px; color: var(--ink); margin-bottom: 6px; }
 
 /* What's new */
-.fixed { padding: 26px 0 8px; border-top: 1px solid #d2d2d7; color: var(--soft); }
-.fixed h3 { font-size: 21px; color: var(--ink); margin-bottom: 6px; }
-.fixed ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 44px; }
 #try .island { --u: min(1.4px, 100cqw / 424); }
 @media (min-width: 735px) { #try { height: 490px; } }
+/* Where the buttons need two rows, these are about as long, and the largest page stays clear of them. */
+@container (max-width: 1066px) { #try .chips { max-width: 640px; margin-inline: auto; } }
+@media (min-width: 480px) and (max-width: 1110px) { #try { height: 520px; } }
 .fresh { margin-top: clamp(44px, 5vw, 68px); }
 .version { display: grid; grid-template-columns: 1fr 3fr; column-gap: 60px; padding-bottom: clamp(48px, 5vw, 72px); }
 .version + .version { border-top: 1px solid #d2d2d7; padding-top: clamp(40px, 4.4vw, 64px); }
@@ -363,17 +370,18 @@ footer a { color: #424245; }
 /* The icon of the app you are calling with. */
 .app { flex: none; display: grid; place-items: center; width: 1em; height: 1em; border-radius: .235em; background: linear-gradient(#5ff27a, #10c433); color: #fff; }
 .app.zoom { background: linear-gradient(#4a8cff, #0b5cff); }
+.app.web { background: linear-gradient(#62c8fb, #1b7fe6); }
+.music .app { font-size: calc(62 * var(--u)); }
 .app .i { width: .68em; height: .68em; }
 .view.row .app { font-size: calc(22 * var(--u)); }
 .floating .view.row .app { font-size: calc(18 * var(--u)); }
 .circle .app { font-size: calc((var(--d) - 8) * var(--u)); }
 .floating .view.row .stop { right: calc(11 * var(--u)); }
 .bars { display: flex; align-items: center; gap: calc(2 * var(--u)); height: calc(16 * var(--u)); }
-.bars i { width: calc(2.2 * var(--u)); height: calc(2.2 * var(--u)); border-radius: 9px; background: currentColor; }
+.bars i { width: calc(2.2 * var(--u)); height: calc(2.2 * var(--u)); min-height: calc(2.2 * var(--u)); border-radius: 9px; background: currentColor; }
 .bars.large { gap: calc(2.6 * var(--u)); height: calc(26 * var(--u)); }
-.bars.large i { width: calc(2.8 * var(--u)); height: calc(2.8 * var(--u)); }
+.bars.large i { width: calc(2.8 * var(--u)); height: calc(2.8 * var(--u)); min-height: calc(2.8 * var(--u)); }
 .bars.play i { animation: dance 2.1s ease-in-out infinite; }
-.unseen .bars.play i { animation-play-state: paused; }
 .bars i:nth-child(1) { --p: 40%; } .bars i:nth-child(2) { --p: 70%; animation-duration: 2.33s !important; } .bars i:nth-child(3) { --p: 100%; animation-duration: 1.9s !important; }
 .bars i:nth-child(4) { --p: 62%; animation-duration: 2.56s !important; } .bars i:nth-child(5) { --p: 86%; animation-duration: 2.2s !important; } .bars i:nth-child(6) { --p: 42%; animation-duration: 2.8s !important; }
 @keyframes dance { 0%, 100% { height: calc(var(--p) * .45); } 12% { height: var(--p); } 24% { height: calc(var(--p) * .3); } 38% { height: calc(var(--p) * .8); } 50% { height: calc(var(--p) * .4); } 63% { height: calc(var(--p) * .95); } 76% { height: calc(var(--p) * .35); } 88% { height: calc(var(--p) * .7); } }
@@ -427,6 +435,8 @@ footer a { color: #424245; }
 .music .titles .soft { font-size: calc(15 * var(--u)); }
 .music .bars { align-self: center; margin-right: calc(2 * var(--u)); }
 .line { display: flex; align-items: center; gap: calc(10 * var(--u)); margin-top: calc(16 * var(--u)); height: calc(15 * var(--u)); font-size: calc(12 * var(--u)); font-weight: 500; font-variant-numeric: tabular-nums; }
+.line .soft { flex: none; white-space: nowrap; }
+.line .soft:last-child { text-align: right; }
 .seek { flex: 1; position: relative; display: flex; align-items: center; height: 100%; cursor: pointer; touch-action: none; }
 .seek::before { content: ""; position: absolute; inset: -20px 0 -10px; }
 .seek .track { transition: height .15s; }
@@ -438,6 +448,12 @@ footer a { color: #424245; }
 .keys button { display: grid; place-items: center; width: calc(48 * var(--u)); height: calc(48 * var(--u)); border-radius: 50%; font-size: calc(38 * var(--u)); transition: transform .2s cubic-bezier(.3, 1.5, .5, 1), background .12s; }
 .keys button:hover { background: rgb(255 255 255 / .12); }
 .keys .big { font-size: calc(42 * var(--u)); }
+.keys.tens button:not(.big) { font-size: calc(30 * var(--u)); }
+/* An app of which only the sound is known gets words. */
+.ways { display: flex; gap: calc(10 * var(--u)); margin-top: calc(14 * var(--u)); }
+.ways button { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: calc(6 * var(--u)); height: calc(40 * var(--u)); border-radius: 99px; background: rgb(255 255 255 / .2); font-size: calc(14 * var(--u)); font-weight: 600; transition: transform .2s cubic-bezier(.3, 1.5, .5, 1), background .12s; }
+.ways button:hover { background: rgb(255 255 255 / .29); }
+.ways button:active { transform: scale(.95); }
 /* Shuffle and repeat stand at the ends, as wide apart as the times above them. */
 .keys .way { position: absolute; width: calc(36 * var(--u)); height: calc(36 * var(--u)); font-size: calc(20 * var(--u)); }
 /* On the whole picture, or the lines and the heads of the arrows would shine through each other. */
@@ -488,6 +504,29 @@ footer a { color: #424245; }
 .foot span { display: inline-flex; align-items: center; gap: calc(4 * var(--u)); transition: opacity .24s ease-out .08s; }
 .hint { position: absolute; inset: auto 0 0; text-align: center; font-style: normal; opacity: 0; transition: opacity .08s; }
 .floating .count, .floating .task { margin-top: calc(14 * var(--u)); }
+
+/* The choices that matter. All of a row is the switch. */
+.setup { padding: calc(38 * var(--u)) calc(14 * var(--u)) 0; }
+.floating .setup { padding-top: calc(14 * var(--u)); }
+.setup > button { display: flex; align-items: center; gap: calc(12 * var(--u)); width: 100%; height: calc(38 * var(--u)); padding: 0 calc(8 * var(--u)); text-align: left; }
+.setup .i { flex: none; width: calc(24 * var(--u)); font-size: calc(23 * var(--u)); }
+.setup [data-id=follows] .i, .setup [data-id=updates] .i { height: calc(20 * var(--u)); }
+.setup button > span { flex: 1; min-width: 0; }
+.setup b, .setup small { display: block; white-space: nowrap; }
+.setup b { font-size: calc(13 * var(--u)); font-weight: 600; }
+.setup small, .later { font-size: calc(11 * var(--u)); color: rgb(255 255 255 / .63); }
+.setup small { margin-top: calc(1 * var(--u)); }
+/* The switch of iOS. Its knob gets a little longer under the finger, towards the side it can go to. */
+.setup button > i { flex: none; position: relative; width: calc(46 * var(--u)); height: calc(22 * var(--u)); border-radius: 99px; background: rgb(255 255 255 / .28); transition: background .2s; }
+.setup button > i::after { content: ""; position: absolute; left: calc(2 * var(--u)); top: calc(2 * var(--u)); width: calc(27 * var(--u)); height: calc(18 * var(--u)); border-radius: 99px; background: #fff; box-shadow: 0 calc(.5 * var(--u)) calc(1.5 * var(--u)) rgb(0 0 0 / .25); transition: transform .3s cubic-bezier(.3, 1.1, .5, 1), width .15s ease-out; }
+.setup button:active > i::after { width: calc(31 * var(--u)); }
+.setup [aria-checked=true] > i { background: var(--green); }
+.setup [aria-checked=true] > i::after { transform: translateX(calc(15 * var(--u))); }
+.setup [aria-checked=true]:active > i::after { transform: translateX(calc(11 * var(--u))); }
+.island .setup > button:focus-visible { outline-offset: 0; border-radius: calc(12 * var(--u)); }
+.later { display: flex; align-items: center; justify-content: space-between; height: calc(30 * var(--u)); margin-top: calc(12 * var(--u)); padding: 0 calc(8 * var(--u)); white-space: nowrap; }
+.ready { width: calc(84 * var(--u)); height: 100%; border-radius: 99px; background: #fff; color: #000; font-size: calc(13 * var(--u)); font-weight: 600; transition: transform .2s cubic-bezier(.3, 1.5, .5, 1); }
+.ready:active { transform: scale(.88); }
 .floating .home { margin-top: calc(18 * var(--u)); }
 
 /* The calendar: the month on the left, the day on the right. */
@@ -565,7 +604,8 @@ footer a { color: #424245; }
 .cell::after { content: ""; position: absolute; right: calc(-4 * var(--u)); top: 32%; width: calc(2 * var(--u)); height: 36%; border-radius: 9px; background: rgb(48 209 88 / .5); }
 .level { display: flex; align-items: center; gap: calc(12 * var(--u)); height: calc(34 * var(--u)); margin-top: calc(30 * var(--u)); padding: 0 calc(28 * var(--u)) 0 calc(24 * var(--u)); font-size: calc(22 * var(--u)); }
 .level .track { height: calc(7 * var(--u)); }
-.level .track i { transition: width .12s ease-out; }
+.level .track { transform-origin: 0 50%; }
+.wave { transition: opacity .15s; }
 .floating .level { margin-top: calc(6 * var(--u)); }
 
 .roll { display: block; overflow: hidden; white-space: nowrap; }
@@ -574,6 +614,8 @@ footer a { color: #424245; }
 .roll.long { --fade: linear-gradient(90deg, transparent, #000 calc(8 * var(--u)), #000 calc(100% - 12 * var(--u)), transparent); margin-left: calc(-8 * var(--u)); padding-left: calc(8 * var(--u)); -webkit-mask: var(--fade); mask: var(--fade); }
 .roll.long span { animation: roll 6s ease-in-out .8s infinite alternate; }
 @keyframes roll { 0%, 22% { transform: none; } 78%, 100% { transform: translateX(var(--over)); } }
+/* Nothing moves where nobody sees it. */
+:is(.unseen, .bar-island.away) :is(.bars.play i, .turn.spin svg:not(.i), .roll.long span) { animation-play-state: paused; }
 
 /* The menu of the island */
 .menu { position: fixed; z-index: 60; min-width: 196px; padding: 5px; border-radius: 13px; background: rgb(246 246 248 / .97); color: var(--ink); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: 0 10px 34px rgb(0 0 0 / .28), 0 0 0 .5px rgb(0 0 0 / .22); font-size: 14px; letter-spacing: -.006em; animation: show .1s ease-out; }
@@ -607,6 +649,10 @@ footer a { color: #424245; }
   .event .round::before { inset: calc(13.5 * var(--u) - 22px); }
   .round::before, .keys button::before { content: ""; position: absolute; inset: -3px; }
   .keys button::before { inset: 0 min(-3px, 24 * var(--u) - 22px) min(-3px, 48 * var(--u) - 44px); }
+  .ready, .ways button { position: relative; }
+  .ready::before, .ways button::before { content: ""; position: absolute; inset: min(0px, 50% - 22px) 0; }
+  /* Not over the switch above it. */
+  .ready::before { top: max(-12 * var(--u), 50% - 22px); }
   .minutes button { position: relative; }
   .minutes button::before { content: ""; position: absolute; inset: min(0px, 26 * var(--u) - 22px); }
   #prompt { padding-bottom: 4px; }
@@ -625,6 +671,8 @@ footer a { color: #424245; }
 .full .small { color: #1d1d1f; margin-top: 8px; }
 
 @media (max-width: 1068px) {
+  /* The words stand higher here, over the light part of the picture. */
+  .hero-text::before { inset: -150px 0 0; background: linear-gradient(transparent, rgb(30 16 84 / .5) 35%, rgb(30 16 84 / .62)); }
   .grid { grid-template-columns: 1fr 1fr; }
   .three { gap: 28px; }
 }
@@ -634,10 +682,11 @@ footer a { color: #424245; }
   .drawn > * { flex: none; scale: .82; }
   .drag { gap: 4px; }
 }
+@media (min-width: 735px) and (max-width: 900px) { .drawn > * { scale: .68; } }
 @media (max-width: 734px) {
   :root { --bar: 48px; }
   section { padding-block: 84px; }
-  .grid, .pair, .three, .limits, .steps, .version, .points, .fixed ul { grid-template-columns: 1fr; }
+  .grid, .pair, .three, .limits, .steps, .version, .points { grid-template-columns: 1fr; }
   .about { margin-top: 22px; }
   .points { gap: 22px; }
   .card.two, .card.all { grid-column: auto; }
@@ -668,7 +717,11 @@ footer a { color: #424245; }
   .island .view > * { animation-name: show; }
   .bars.play i, .turn.spin svg:not(.i), .roll.long span { animation: none; }
   .bars.play i { height: var(--p); }
-  .button, .chips button, .round, .keys button, .minutes button, summary::after, .toggle span::after { transition: none; }
+  .new .file { animation: none; }
+  .popup { transform: none; transition: opacity .25s; }
+  .popup i { transition: none; }
+  .told { transform: translate(-50%, 0); transition: opacity .25s; }
+  .button, .chips button, .round, .keys button, .minutes button, .ways button, .ready, .setup button > i::after, summary::after, .toggle span::after { transition: none; }
 }
 @media (prefers-contrast: more) {
   :root { --soft: #424245; }
@@ -704,7 +757,10 @@ html:not(.js) :is(.form, .idea, .files, .shot, .switch, .field, .link, .toggle, 
   .bar .name { min-width: 44px; }
   .bar nav { font-size: 13px; }
 }
-@media (max-width: 350px) { .bar-island { display: none; } }
+@media (max-width: 350px) {
+  .bar-island, #round-note { display: none; }
+  .drawn > * { flex: none; scale: .82; }
+}
 
 .lost { min-height: 100svh; display: grid; place-items: center; padding-block: 60px; }
 .lost h1 { font-size: clamp(44px, 5.8vw, 80px); margin-top: 24px; }
