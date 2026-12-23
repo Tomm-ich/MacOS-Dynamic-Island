@@ -173,6 +173,11 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(Download(name: nil, received: 5, total: 0).progress)
         XCTAssertEqual(Download(name: nil, received: 500, total: 400).progress, 1)
         XCTAssertEqual(Download(name: nil, received: -1, total: 400).progress, 0)
+        // Another app can say anything, and two of the largest number there is are too much to count.
+        let endless = [Download(name: "a", received: .max, total: .max), Download(name: "b", received: 10, total: .max)]
+        XCTAssertNil(endless.total)
+        XCTAssertNil(endless.progress)
+        XCTAssertGreaterThan(endless.received, 10)
     }
 
     func testClock() {
