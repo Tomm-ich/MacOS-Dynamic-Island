@@ -425,7 +425,7 @@ extension SelfTest {
         pretend.stop()
         model.setFollowsSound(true)
         await wait(1)
-        check(few < 90, "Low Power Mode: \(few) frames in 2 seconds")
+        check((25..<90).contains(few), "Low Power Mode: \(few) frames in 2 seconds")
     }
 }
 #endif
