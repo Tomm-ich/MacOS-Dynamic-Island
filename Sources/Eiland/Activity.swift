@@ -106,6 +106,7 @@ struct IslandAlert: Equatable, Identifiable {
         case song(SongCard)
         /// An eiland:// link with something wrong in it.
         case linkFailed(String)
+        case update(UpdateNews)
     }
 
     let id = UUID()
@@ -119,6 +120,7 @@ struct IslandAlert: Equatable, Identifiable {
         case .level: Date().timeIntervalSince(created) > 2
         case .event(let event, _): event.start <= Date()
         case .song: Date().timeIntervalSince(created) > 5
+        case .update(let news): !news.waits && Date().timeIntervalSince(created) > news.seconds
         default: false
         }
     }
@@ -127,10 +129,12 @@ struct IslandAlert: Equatable, Identifiable {
     var isAboutTimer: Bool { if case .timerMissed = kind { true } else { isTimer } }
     var isLevel: Bool { if case .level = kind { true } else { false } }
     var isSong: Bool { if case .song = kind { true } else { false } }
+    var isUpdate: Bool { if case .update = kind { true } else { false } }
     /// Something happened that you would want to know when you come back.
     var waitsForYou: Bool {
         switch kind {
         case .timerMissed, .taskDone, .taskNews, .downloaded, .files, .lowBattery, .event: true
+        case .update(let news): news.waits
         default: false
         }
     }
@@ -149,6 +153,7 @@ struct IslandAlert: Equatable, Identifiable {
         // Long enough to decide about the next round.
         case .timerMissed(_, _, let kind): kind == .plain ? 8 : 20
         case .timerDone: 60
+        case .update(let news): news.seconds
         }
     }
 
@@ -250,6 +255,7 @@ extension IslandAlert {
             return AlertFace(symbol: "arrow.down.circle.fill", color: .blue, title: name ?? tr("Your download", "Je download"),
                              detail: tr("Downloaded", "Gedownload"), state: AlertFace.good)
         case .files(let report): return report.face
+        case .update(let news): return news.face
         case .duplicate(let duplicate):
             return AlertFace(symbol: duplicate.symbol, title: duplicate.question, detail: tr("Click to see how to change that", "Klik om dat aan te passen"))
         case .solved(let duplicate):

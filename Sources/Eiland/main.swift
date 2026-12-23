@@ -86,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         model.levels.stop()
         model.files.quit()
+        model.updater.quit()
         server?.stop()
     }
 }
@@ -118,6 +119,9 @@ enum Takeover {
 }
 
 MainActor.assumeIsolated {
+    #if DEBUG
+    if PretendApp.isIt { PretendApp.run() }
+    #endif
     let id = Bundle.main.bundleIdentifier ?? "local.eiland"
     let others = NSRunningApplication.runningApplications(withBundleIdentifier: id)
         .filter { $0.processIdentifier != getpid() }

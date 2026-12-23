@@ -29,7 +29,8 @@ final class SelfTest {
     /// 13 is about what macOS shows as well, 20 about how small the island is and what it is made of, and
     /// 21 about screens that come and go. 26 is about the page with choices.
     /// 23 is about video and other sound.
-    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 20, 21, 23, 26]
+    /// 25 is about updates.
+    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 20, 21, 23, 25, 26]
     /// Without a number they all run, one after another.
     let part = CommandLine.arguments.compactMap(Int.init).first
     var count = 0
@@ -104,6 +105,7 @@ final class SelfTest {
             if part == nil || part == 20 { inTheMenu(); await small(); await glass() }
             if part == nil || part == 21 { await screens(); await beside() }
             if part == nil || part == 23 { await video() }
+            if part == nil || part == 25 { await updates() }
             if part == nil || part == 26 { await setup() }
             print(failures == 0 ? "SELF TEST PASSED" : "SELF TEST: \(failures) FAILED")
             exit(failures == 0 ? 0 : 1)
