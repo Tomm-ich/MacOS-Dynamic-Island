@@ -1,37 +1,14 @@
 // What this page does around its islands. Nothing here talks to a server.
-import { Island, perform, picture, NOTCH, PILL, BELOW } from './island.js';
+import { Island, perform, NOTCH, PILL, BELOW } from './island.js';
+import { call, CHARGED, BUDS, GOAL, MEETING, download, once, say } from './scenes.js';
+import { files } from './files.js';
 
 const $ = selector => document.querySelector(selector), $$ = selector => [...document.querySelectorAll(selector)];
 const still = matchMedia('(prefers-reduced-motion: reduce)');
-const say = text => { $('#hear').textContent = ''; setTimeout(() => { $('#hear').textContent = text; }, 50); };
 const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 const ease = t => t * t * (3 - 2 * t);
 /// From 0 to 1 while `value` goes from a to b.
 const part = (value, a, b) => ease(clamp((value - a) / (b - a)));
-
-// MARK: Things that happen
-
-const call = { title: 'Noor', detail: 'FaceTime', icon: 'phone', color: '#30d158', counts: true, attached: true };
-const CHARGED = { icon: 'bolt', color: 'var(--green)', title: 'Charging', detail: 'Battery 80%', plug: 80 };
-const BUDS = { icon: 'buds', title: 'AirPods Pro', detail: 'Connected', battery: 84 };
-const GOAL = { icon: 'ball', color: '#ff453a', title: 'Ajax – PSV', detail: 'Goal, 12th minute', value: '1-0' };
-const FILE = 'Road trip.zip';
-
-/// A download that takes a few seconds.
-function download(island, from = 0.08) {
-  clearInterval(island.loading);
-  let progress = from;
-  const step = () => island.task('download', { title: FILE, detail: 'Downloading', icon: 'down', color: '#0a84ff', progress, attached: true });
-  step();
-  island.loading = setInterval(() => {
-    if (!island.tasks.download) return clearInterval(island.loading);
-    progress = Math.min(1, progress + 0.022 + Math.random() * 0.03);
-    if (progress < 1) return step();
-    clearInterval(island.loading);
-    island.end('download');
-    island.show({ icon: 'down', color: '#0a84ff', title: FILE, detail: 'Downloaded', good: true });
-  }, 160);
-}
 
 // MARK: Hero
 
@@ -96,20 +73,20 @@ zoom();
 
 const SHOTS = {
   music: [[300, i => i.play(1)], [900, i => i.open('music')]],
-  charge: [[300, i => i.show(CHARGED, 1e6)]],
-  call: [[300, i => { i.task('call', { ...call, started: performance.now() / 1000 - 135 }); }], [900, i => i.open('call')]],
-  download: [[300, i => i.task('download', { title: FILE, detail: '1.2 of 2 GB', icon: 'down', color: '#0a84ff', progress: 0.62, attached: true })], [900, i => i.open('download')]],
-  buds: [[300, i => i.show(BUDS, 1e6)]],
-  three: [[300, i => i.play(0)], [700, i => i.start(272)], [700, i => i.task('build', { title: 'Building firmware', icon: 'terminal', color: '#64d2ff', dark: true, attached: true, started: performance.now() / 1000 - 84 })]],
+  minutes: [[300, i => i.open('home')], [900, i => i.glide(5, 12)]],
+  call: [[300, i => i.task('call', call())], [900, i => i.open('call')]],
+  download: [[300, i => i.task('download', { title: 'Road trip.zip', detail: '1.24 GB of 2 GB', icon: 'fetch', color: 'var(--sky)', progress: 0.62, attached: true })], [900, i => i.open('download')]],
+  news: [[300, i => i.show(CHARGED, 1e6)], [3200, i => i.show(BUDS, 1e6)]],
+  calendar: [[300, i => { i.calendar = true; i.open('calendar'); }]],
+  meeting: [[300, i => i.event(MEETING, 1e6)]],
+  three: [[300, i => i.play(0)], [700, i => i.start(272)], [700, i => i.task('build', { title: 'Building firmware', icon: 'hammer', color: 'var(--cyan)', dark: true, attached: true, started: performance.now() / 1000 - 84 })]],
 };
-const once = (element, call, amount = 0.6) => {
-  const watch = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { watch.disconnect(); call(); } }, { threshold: amount });
-  watch.observe(element);
-};
+const shots = {};
 for (const shot of $$('[data-shot]')) {
   const host = document.createElement('div');
   shot.append(host);
   const island = new Island(host, { label: shot.parentElement.querySelector('h3').textContent });
+  shots[shot.dataset.shot] = island;
   const scene = () => { island.clear(); return perform(island, SHOTS[shot.dataset.shot]); };
   let empty = 0;
   once(shot, () => {
@@ -122,6 +99,17 @@ for (const shot of $$('[data-shot]')) {
   });
 }
 
+// Off until you turn it on. Then it shows what it does right away.
+const songs = $('#songs');
+songs.addEventListener('change', () => { const { music } = shots; music.listeners.forEach(call => call()); music.touched = true; music.setNewSongs(songs.checked); });
+shots.music.onChange = () => { songs.checked = shots.music.newSongs; };
+
+// MARK: Files
+
+const desktop = new Island($('#files-island'));
+const shelf = files($('#files'), desktop);
+once($('#files'), shelf.show, 0.75);
+
 // MARK: With and without a notch
 
 const play = new Island($('#play-island'), { metrics: PILL });
@@ -129,10 +117,9 @@ once($('#play'), () => perform(play, [[300, i => i.play(2)], [1000, i => i.open(
 $$('[name=kind]').forEach(input => {
   input.checked = input.value === 'pill';
   input.addEventListener('change', () => {
-    const pill = input.value === 'pill';
-    play.setMetrics(pill ? PILL : NOTCH);
-    $('#play').classList.toggle('lagoon', pill);
-    $('#play').classList.toggle('dusk', !pill);
+    const { value } = input;
+    play.setMetrics(value === 'notch' ? NOTCH : PILL, value === 'glass');
+    for (const [wall, kind] of [['dusk', 'notch'], ['lagoon', 'pill'], ['sand', 'glass']]) $('#play').classList.toggle(wall, value === kind);
   });
 });
 const TRY = {
@@ -186,7 +173,7 @@ function room(side) {
   return Math.max(1, Math.min(kinds.length, Math.floor((width / 2 - (92.5 + side) * (icons.u || 1) - edge) / pitch)));
 }
 function layTray() {
-  const all = kinds.slice(0, room(0)), fits = room(icons.order.length ? 40 : 0), hides = all.length > fits;
+  const all = kinds.slice(0, room(0)), fits = room(icons.order.length && !icons.small ? 40 : 0), hides = all.length > fits;
   const shown = hides ? all.slice(0, fits - 1) : all;
   tray.innerHTML = [...shown, ...(hides ? ['more'] : [])].map(name => `<svg viewBox="0 0 24 24">${GLYPHS[name]}</svg>`).join('');
   return all.length - shown.length;
@@ -201,6 +188,13 @@ $('#make-room').addEventListener('click', () => {
   icons.order = [];
   setTimeout(() => { icons.play(0); label(); }, 140);
   say(`The island grows.${hidden === 1 ? ' 1 icon steps aside.' : hidden ? ` ${hidden} icons step aside.` : ''}`);
+});
+$('#small').addEventListener('change', event => {
+  // Growing: first the icons, then the island. Getting smaller goes the other way around.
+  const small = event.target.checked;
+  if (!small) { icons.small = false; layTray(); icons.small = true; }
+  setTimeout(() => icons.setSmall(small), small ? 0 : 140);
+  if (small) { icons.small = true; setTimeout(layTray, 260); }
 });
 const label = () => { $('#make-room').textContent = icons.order.length ? 'Stop the song' : 'Play a song'; };
 layTray();
@@ -223,8 +217,8 @@ once($('#volume'), louder);
 // MARK: Terminal
 
 const desk = new Island($('#desk-island')), log = $('#log');
-const COLORS = { green: '#30d158', orange: '#ff9f0a', red: '#ff453a', yellow: '#ffd60a', purple: '#bf5af2', pink: '#ff375f', white: '#ffffff', cyan: '#64d2ff' };
-const DARK = ['yellow', 'white', 'cyan'];
+const COLORS = { green: '#30d158', orange: '#ff9230', red: '#ff4245', yellow: '#ffd600', blue: '#3cd3fe', purple: '#db34f2', pink: '#ff375f', white: '#ffffff', cyan: '#3cd3fe' };
+const DARK = ['yellow', 'white', 'cyan', 'blue'];
 const ICONS = { bicycle: 'bike', 'soccerball': 'ball', 'cup.and.saucer.fill': 'cup', 'timer': 'timer', 'bolt.fill': 'bolt', 'phone.fill': 'phone', 'music.note': 'note', 'house': 'house' };
 function print(text, said = true) {
   const line = document.createElement('p');
@@ -281,11 +275,12 @@ function run(line) {
   switch (verb) {
     case 'timer': {
       if (names[0] === 'stop') return desk.timer ? desk.end('timer') : print('No timer is running');
-      if (names[0] === 'focus') { desk.start(1500, 'Focus'); return desk.open('timer'); }
+      if (names[0] === 'focus') { desk.dismiss(); desk.close(); return desk.start(1500, 'Focus'); }
       const left = length(names[0] ?? '');
       if (!left || left > 86400) return print("give a duration, for example 25, 90s or 1h15m, or 'focus' or 'stop'");
-      desk.start(left);
-      return desk.open('timer');
+      desk.dismiss();
+      desk.close();
+      return desk.start(left);
     }
     case 'run': {
       if (!names.length) return print('usage: eiland run [options] <command>');
@@ -293,9 +288,8 @@ function run(line) {
       const title = options.title || names.slice(0, 2).join(' ');
       desk.dismiss();
       desk.close();
-      desk.task('run', { title, detail: null, icon: 'terminal', color: '#64d2ff', dark: true, attached: true, started: seconds, ...own() });
+      desk.task('run', { title, detail: null, icon: 'terminal', color: COLORS.cyan, dark: true, attached: true, started: seconds, ...own() });
       desk.first('run');
-      setTimeout(() => { if (desk.order[0] === 'run' && !desk.page && !desk.alert) desk.open('run'); }, 900);
       following = setTimeout(() => {
         if (!desk.tasks.run) return;
         const color = desk.tasks.run.color, icon = desk.tasks.run.icon;
@@ -308,14 +302,13 @@ function run(line) {
       const id = names[0];
       if (names.length !== 1) return print(`usage: eiland ${verb} <name> [options]`);
       // The match of the example may not have begun yet. In the app it would have.
-      if (verb === 'update' && !desk.tasks[id]) { if (id !== 'match') return print('This activity is not running'); desk.task('match', { title: 'Ajax – PSV', icon: 'ball', color: '#ff453a', value: '0-0' }); }
+      if (verb === 'update' && !desk.tasks[id]) { if (id !== 'match') return print('This activity is not running'); desk.task('match', { title: 'Ajax – PSV', icon: 'ball', color: COLORS.red, value: '0-0' }); }
       desk.dismiss();
       desk.close();
       desk.task(id, { ...(verb === 'start' ? { title: id } : {}), ...own() });
       if (verb === 'start') desk.first(id);
       const task = desk.tasks[id];
       if (options.alert) desk.show({ icon: task.icon, color: task.color, title: task.title, detail: task.detail ?? '', value: task.value }, 5);
-      else if (verb === 'start') setTimeout(() => { if (desk.order[0] === id && !desk.page && !desk.alert) desk.open(id); }, 900);
       return;
     }
     case 'stop': {
@@ -332,7 +325,7 @@ function run(line) {
       });
       return print(lines.join('\n') || 'Nothing in the island right now');
     }
-    case 'version': case '--version': return print('Eiland 3.2');
+    case 'version': case '--version': return print('Eiland 3.3');
     case 'help': case '--help': case '-h': case undefined: return print('eiland run, start, update, stop, timer, status, demo');
     case 'demo': return perform(desk, [[0, i => i.play(0)], [900, i => i.open('music')], [2200, i => i.show(BUDS, 2.5)], [2900, i => i.show(GOAL, 3)]]);
     default: return print(`unknown command '${verb}'. Try: eiland help`);
@@ -383,7 +376,7 @@ if (pocket) {
     const far = Math.abs(title.getBoundingClientRect().top) > innerHeight * 2;
     title.scrollIntoView({ behavior: still.matches || far ? 'auto' : 'smooth', block: 'start' });
     title.focus({ preventScroll: true });
-    setTimeout(() => bar.show({ icon: 'down', color: '#0a84ff', title: 'Open Eiland.dmg', detail: 'When the download is done' }, 8), 900);
+    setTimeout(() => bar.show({ icon: 'down', color: 'var(--sky)', title: 'Open Eiland.dmg', detail: 'When the download is done' }, 8), 900);
   }, 400)));
 }
 
@@ -440,10 +433,10 @@ $$('[data-full]').forEach(button => button.addEventListener('click', () => {
 // MARK: The keys of the app, for whichever island is open
 
 document.addEventListener('keydown', event => {
-  if (event.target.closest('input, summary, a, video, .seek') || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.target.closest('input, summary, a, video, .seek, .slide, .days') || event.metaKey || event.ctrlKey || event.altKey) return;
   const here = isFull() ? own : [hero, play, desk, bar].find(island => island.page && island.host.contains(document.activeElement));
   if (!here?.page) return;
-  const pages = [...here.order, 'home'], at = pages.indexOf(here.page), within = here.host.contains(event.target);
+  const pages = here.pages(), at = pages.indexOf(here.page), within = here.host.contains(event.target);
   if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
     here.open(pages[(at + (event.key === 'ArrowRight' ? 1 : pages.length - 1)) % pages.length]);
     here.touched = true;
