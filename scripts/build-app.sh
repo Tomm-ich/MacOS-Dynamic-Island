@@ -2,11 +2,12 @@
 # Builds dist/Eiland.app for this Mac. EILAND_ARCHS="arm64 x86_64" makes one app for every Mac.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION=3.3
-BUILD=9
+VERSION=3.4
+BUILD=10
 # Sign outside Documents: iCloud adds file attributes there that codesign refuses.
 STAGE="$(mktemp -d)"
-trap 'rm -rf "$STAGE"' EXIT
+KEYS="$STAGE/keys.keychain-db"
+trap '[ ! -e "$KEYS" ] || security delete-keychain "$KEYS"; rm -rf "$STAGE"' EXIT
 APP="$STAGE/Eiland.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources"
 # One architecture at a time, and glued together below. Needs Xcode: the Command Line Tools lack what SwiftUI needs.
@@ -48,6 +49,7 @@ cat > "$APP/Contents/Info.plist" <<P
     <key>CFBundleURLSchemes</key><array><string>eiland</string></array>
   </dict></array>
   <key>NSAppleEventsUsageDescription</key><string>Eiland shows the artwork and controls the music you play.</string>
+  <key>NSAudioCaptureUsageDescription</key><string>The bars in the island move with the sound that plays. Eiland does not record, store or send any of it.</string>
   <key>NSCalendarsFullAccessUsageDescription</key><string>Eiland shows your events and tells you when one is about to start. It only reads them.</string>
   <key>NSDesktopFolderUsageDescription</key><string>When you drop a file on Eiland, the smaller or converted copy is saved next to the original.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>When you drop a file on Eiland, the smaller or converted copy is saved next to the original.</string>
@@ -60,6 +62,7 @@ P
 mkdir -p "$APP/Contents/Resources/nl.lproj"
 cat > "$APP/Contents/Resources/nl.lproj/InfoPlist.strings" <<P
 "NSAppleEventsUsageDescription" = "Eiland toont de albumhoes en bedient de muziek die je afspeelt.";
+"NSAudioCaptureUsageDescription" = "De balkjes in het eiland bewegen mee met het geluid dat speelt. Eiland neemt niets op, bewaart niets en verstuurt niets.";
 "NSCalendarsFullAccessUsageDescription" = "Eiland toont je activiteiten en meldt wanneer er een begint. Het leest ze alleen.";
 "NSDesktopFolderUsageDescription" = "Als je een bestand op Eiland sleept, komt de kleinere of omgezette kopie naast het origineel.";
 "NSDocumentsFolderUsageDescription" = "Als je een bestand op Eiland sleept, komt de kleinere of omgezette kopie naast het origineel.";
@@ -68,22 +71,38 @@ cat > "$APP/Contents/Resources/nl.lproj/InfoPlist.strings" <<P
 "NSNetworkVolumesUsageDescription" = "Als je een bestand op Eiland sleept, komt de kleinere of omgezette kopie naast het origineel.";
 P
 xattr -cr "$APP"
-# A real identity keeps macOS's permissions across rebuilds; without one, sign ad hoc.
-IDENTITY="${EILAND_IDENTITY:-$(security find-identity -v -p codesigning | awk '/Apple Development|Developer ID/ {print $2; exit}')}"
-IDENTITY="${IDENTITY:--}"
-codesign --force --options runtime --sign "$IDENTITY" "$APP/Contents/Helpers/eiland"
+SIGN=(codesign --force --options runtime)
+if [ -n "${EILAND_CERTIFICATE:-}" ]; then
+  # A release: with the certificate of make-certificate.sh, in a keychain that exists only for this. By that signature
+  # Eiland recognizes its own updates, and macOS keeps the permissions.
+  export PASS="$(uuidgen)"
+  (umask 077; base64 -D <<< "$EILAND_CERTIFICATE" > "$STAGE/certificate.pem")
+  /usr/bin/openssl pkcs12 -export -in "$STAGE/certificate.pem" -out "$STAGE/certificate.p12" -passout env:PASS -name Eiland
+  IDENTITY="$(/usr/bin/openssl x509 -in "$STAGE/certificate.pem" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g')"
+  security create-keychain -p "$PASS" "$KEYS"
+  security unlock-keychain -p "$PASS" "$KEYS"
+  security import "$STAGE/certificate.p12" -k "$KEYS" -P "$PASS" -T /usr/bin/codesign > /dev/null
+  security set-key-partition-list -S apple-tool:,apple: -s -k "$PASS" "$KEYS" > /dev/null 2>&1
+  SIGN+=(--keychain "$KEYS")
+else
+  # A real identity keeps macOS's permissions across rebuilds; without one, sign ad hoc.
+  IDENTITY="${EILAND_IDENTITY:-$(security find-identity -v -p codesigning | awk '/Apple Development|Developer ID/ {print $2; exit}')}"
+  IDENTITY="${IDENTITY:--}"
+fi
+"${SIGN[@]}" --sign "$IDENTITY" "$APP/Contents/Helpers/eiland"
 cat > "$STAGE/app.entitlements" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>com.apple.security.automation.apple-events</key><true/>
+  <key>com.apple.security.device.audio-input</key><true/>
   <key>com.apple.security.personal-information.calendars</key><true/>
 </dict></plist>
 P
-codesign --force --options runtime --entitlements "$STAGE/app.entitlements" --sign "$IDENTITY" "$APP"
+"${SIGN[@]}" --entitlements "$STAGE/app.entitlements" --sign "$IDENTITY" "$APP"
 codesign --verify --strict --deep "$APP"
 rm -rf dist/Eiland.app
 mkdir -p dist
 ditto "$APP" dist/Eiland.app
-[ "$IDENTITY" = "-" ] && echo "Signed ad hoc" || echo "Signed with your own certificate"
+if [ "$IDENTITY" = "-" ]; then echo "Signed ad hoc"; else echo "Signed with ${EILAND_CERTIFICATE:+the certificate of the releases, }$IDENTITY"; fi
 echo "Done: $PWD/dist/Eiland.app"

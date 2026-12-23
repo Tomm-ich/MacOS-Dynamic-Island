@@ -15,6 +15,12 @@ jobs:
       - name: Check that the tag matches the version of the app
         if: github.ref_type == 'tag'
         run: grep -Fqx "VERSION=${GITHUB_REF_NAME#v}" scripts/build-app.sh
+      - name: Check that the certificate is there
+        # Installed copies only accept an update that is signed with it.
+        if: github.ref_type == 'tag'
+        run: test -n "$EILAND_CERTIFICATE" || { echo "::error::Add the secret EILAND_CERTIFICATE first, see scripts/make-certificate.sh"; exit 1; }
+        env:
+          EILAND_CERTIFICATE: ${{ secrets.EILAND_CERTIFICATE }}
       - name: Test
         shell: bash
         # Errors also appear on the page of the run, where you can read them without signing in.
@@ -24,6 +30,13 @@ jobs:
         run: ./scripts/package.sh 2>&1 | tee package.log || { grep -v "^\[" package.log | tail -9 | sed 's/^/::error::/'; exit 1; }
         env:
           EILAND_IDENTITY: "-"
+          EILAND_CERTIFICATE: ${{ secrets.EILAND_CERTIFICATE }}
+      - name: Check the signature
+        if: github.ref_type == 'tag'
+        # The very test that Eiland does before it installs an update.
+        run: |
+          hash="$(sed -nE 's/.*"([0-9A-F]{40})".*/\1/p' Sources/EilandCore/Update.swift | head -1)"
+          codesign --verify --strict --deep -R="identifier \"local.eiland\" and certificate leaf = H\"$hash\"" dist/Eiland.app
       - name: Publish
         if: github.ref_type == 'tag'
         run: gh release create "$GITHUB_REF_NAME" dist/Eiland.dmg dist/Eiland.zip --verify-tag --title "Eiland ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md
