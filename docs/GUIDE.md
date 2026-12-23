@@ -6,6 +6,7 @@
 - [Menu bar icons](#menu-bar-icons)
 - [Music](#music)
 - [Calendar](#calendar)
+- [Dropping files](#dropping-files)
 - [Calls and recordings](#calls-and-recordings)
 - [Timer](#timer)
 - [Keep awake](#keep-awake)
@@ -93,11 +94,19 @@ As soon as you type something else, the island closes and these keys belong to y
 
 Works with Spotify and Apple Music. Drag the time bar to jump, or click the artwork to go to the player. Paused music stays in the island for half a minute.
 
+**Shuffle and repeat** are at both ends of the row with the large buttons. A dot under the button means that it is on. In Apple Music, Repeat goes from the whole list to one song and then off. Spotify only lets other apps turn it on and off. When a button is dim and does nothing, the player does not allow it now, as with live radio.
+
+**Add to Favorites.** While Apple Music plays, right-click the island and choose **Add to Favorites**. Choose it again to take the song off. Spotify has no way to do this from another app.
+
+**Show New Songs.** Choose this in the menu, and the island opens for a moment when another song begins, with its cover, title and artist. It stays quiet when you skipped to the song in the island yourself. Off until you turn it on.
+
 While you look at the player itself, the music leaves the island. It grows back out of the notch as soon as you go to another app or close the window of the player.
 
 If you do not allow Eiland to control the player, you still see the title and artist, but no artwork and no working buttons. You can change this later in **System Settings** > **Privacy & Security** > **Automation**.
 
 ## Calendar
+
+![The calendar in the open island](images/calendar.webp)
 
 Right-click the island and choose **Calendar**. macOS then asks whether Eiland may read your calendars. Eiland only reads them, and nothing leaves your Mac. Until you turn it on, Eiland does not look at them at all.
 
@@ -105,9 +114,37 @@ Right-click the island and choose **Calendar**. macOS then asks whether Eiland m
 
 **Five minutes before an event** the island tells you, and then counts down to it. An event for the whole day does not do that. Events that you declined or that were cancelled stay out.
 
+![The alert for a meeting, with a button to join it](images/event.webp)
+
 **Joining a call.** Does the event have a link for Zoom, Google Meet, Microsoft Teams, Webex, FaceTime, Whereby, Jitsi or Around? Then you get a green button that opens it. It stays until five minutes after the start. Eiland only trusts the real addresses of these services, so a link that merely looks like one gets no button.
 
 The page shows every calendar that is on your Mac, also one that you hide in the Calendar app. macOS does not tell other apps which ones those are.
+
+## Dropping files
+
+![Three places to drop a photo: AirDrop, Make Smaller and To PNG](images/drop.webp)
+
+Drag one or more files to the island. It opens, and you let go on what you want:
+
+| Drop it on | To get this |
+|---|---|
+| **AirDrop** | The AirDrop window of macOS, with your files in it. Works with every file |
+| **Make Smaller** | A smaller picture or film. Pictures become at most 2560 pixels wide or high, and films at most 1080p |
+| **To JPEG**, **To PNG** | HEIC, PNG, TIFF, WebP and AVIF become JPEG. JPEG becomes PNG |
+| **To MP4** | MOV and M4V become MP4 |
+| **To M4A** | WAV, AIFF, CAF and FLAC become M4A |
+
+You only see what works for all the files you drag. Drag them away again to call it off, or press Escape.
+
+![The island when the photo is done](images/smaller.webp)
+
+**Your original stays as it is.** The new file appears next to it, such as **Holiday (smaller).jpg**. Eiland never writes over another file. When a file would hardly get smaller, it makes nothing and says so. A film takes a while, so it shows its progress in the island. The button on its page calls it off.
+
+**Location.** Photos and films often hold the place where you made them. Eiland leaves that out of the new file. The date and the camera stay.
+
+**Permission.** The first time you drop a file from Desktop, Documents, Downloads or another disk, macOS may ask whether Eiland may use that folder. If you say no, Eiland asks you where to save instead. Everything happens on your Mac, and Eiland does not keep a list of your files.
+
+Would you rather not have this? Turn off **Live Activities** > **Files You Drop**.
 
 ## Calls and recordings
 
@@ -123,7 +160,11 @@ Eiland only sees which app uses the microphone and the speakers. It never listen
 
 ![A running timer](images/timer.webp)
 
-Open the island and pick a time, or right-click and choose **New Timer** for more choices. **Other…** takes any time, such as `40`, `1:30:00` or `1h15`. From Terminal it is `eiland timer 12`.
+Open the island and click a time. For any other time, press on the row of times and drag sideways. It turns into a slider that goes up to three hours. Let go to start. To call it off, let go below the island, or press Escape.
+
+![The slider for a timer, at 25 minutes](images/slider.webp)
+
+You can also right-click and choose **New Timer** for more choices. **Other…** takes any time, such as `40`, `1:30:00` or `1h15`. From Terminal it is `eiland timer 12`.
 
 While a timer runs, the same numbers in the overview add time to it. So you never lose a timer by clicking the wrong one. In the menu you can also pause or stop it.
 
@@ -344,6 +385,7 @@ Everything is in the menu: right-click the island, or point at the open island a
 - **Hide**: hide the activity under the pointer, for whoever has a mouse.
 - **Live Activities**: switch each kind of activity or alert on or off.
 - **Calendar**: see [Calendar](#calendar).
+- **Show New Songs**: a short card when another song begins. See [Music](#music).
 - **Only in the Island**: see things once instead of twice. See [Only in the island](#only-in-the-island).
 - **Icons Make Room**: let icons close to the notch step aside. See [Menu bar icons](#menu-bar-icons).
 - **Keep It Small**: the closed island shows only a picture, with at most one circle beside it. Opening it and the alerts stay the same.
@@ -373,6 +415,8 @@ Eiland follows **Reduce motion**, **Reduce transparency** and **Increase contras
 **The music is not in the island.** While the player itself is in front with a window open, the music stays out of the island. Go to another app and it comes back.
 
 **No events in the calendar.** Allow Eiland in **System Settings** > **Privacy & Security** > **Calendars**. After an update macOS may ask again.
+
+**Nothing happens when I drag a file to the island.** Check that **Live Activities** > **Files You Drop** is on in the menu. While a timer rings, its buttons go first.
 
 **A download does not show.** Check that the browser saves in **Downloads**, and that **Live Activities** > **Downloads** is on in the menu.
 
@@ -404,7 +448,7 @@ Do you have everything you need? Then you can move `notes.json` and `Attachments
 | Your own activities that run now | `running.json` in that same folder |
 | Notes from version 2 | `notes.json` and `Attachments` in that same folder |
 
-Eiland sends nothing. It keeps nothing of your calendar either. It fetches one thing from the internet: album artwork, from the address Spotify provides. It does not look for updates.
+Eiland sends nothing. It keeps nothing of your calendar or of the files you drop. It fetches one thing from the internet: album artwork, from the address Spotify provides. It does not look for updates.
 
 To uninstall, turn off **Open at Login**, choose **Quit Eiland**, and move the app to the Trash. To remove everything else, delete the `Eiland` folder above, including any notes from version 2, and run `defaults delete local.eiland`.
 
@@ -414,7 +458,7 @@ To uninstall, turn off **Open at Login**, choose **Quit Eiland**, and move the a
 |---|---|
 | `Sources/EilandCore` | Logic without a user interface: activities, geometry, commands and links, plans, calls, network news, languages |
 | `Sources/Eiland` | The app. `IslandModel` decides what shows, `IslandWindow` handles the window, the pointer and the menu |
-| `Sources/Eiland/Services` | Music, audio, power, network, accessories, downloads, privacy, the keys for volume and brightness, the room in the menu bar and the command server |
+| `Sources/Eiland/Services` | Music, the calendar, files you drop, audio, power, network, accessories, downloads, privacy, the keys for volume and brightness, the room in the menu bar and the command server |
 | `Sources/Eiland/Views` | SwiftUI views |
 | `Sources/EilandCLI` | The `eiland` command |
 | `scripts` | Builds the app bundle, its icon and the downloads |
@@ -427,7 +471,7 @@ swift test
 
 They test the logic, the app without its window, and the real `eiland` command against the real server.
 
-The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. The number at the end picks a part: 1, 2, 3, 6 to 13, 20 or 21. Without a number they all run. Only part 1, which opens a menu, asks you to leave the Mac alone. Part 6 checks that the closed island is never drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links. Part 9 checks that icons make room and that the island steps back for a menu, so your own menu bar icons may move for a moment. Part 10 takes a picture of every page and every alert, with a made-up calendar. Part 11 follows the outline in every frame while the island moves, part 12 checks sizes, buttons and clicks, and part 13 tests what shows only in the island, with a keyboard and speakers that do not exist. Part 20 looks at Liquid Glass, and part 21 at screens that come and go.
+The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. The number at the end picks a part: 1, 2, 3, 6 to 13, 20 or 21. Without a number they all run. Only part 1, which opens a menu, asks you to leave the Mac alone. Part 6 checks that the closed island is never drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links. Part 9 checks that icons make room and that the island steps back for a menu, so your own menu bar icons may move for a moment. Part 10 takes a picture of every page and every alert, with made-up songs, files and events. Part 11 follows the outline in every frame while the island moves, part 12 checks sizes, buttons and clicks, and part 13 tests what shows only in the island, with a keyboard and speakers that do not exist. Part 20 looks at Liquid Glass, and part 21 at screens that come and go.
 
 ```bash
 swift build && mkdir -p .build/pictures/downloads && EILAND_DOWNLOADS=.build/pictures/downloads .build/debug/Eiland --selftest .build/pictures 2

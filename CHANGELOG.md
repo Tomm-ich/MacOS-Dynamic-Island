@@ -2,17 +2,24 @@
 
 The newest version is on top. You download it from the [releases page](https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases), and [Updating](docs/GUIDE.md#updating) tells how to replace the one you have.
 
-## 3.3 (Unreleased)
+## 3.3 (23 December 2026)
 
 **New**
 
-- **Calendar.** Your next appointment, with a button to join the meeting.
+- **Calendar.** Your month and your day in the island, an alert five minutes before an event, and a button to join the call. Off until you turn it on.
 - **Drop a file on the island** to send it with AirDrop, make it smaller or convert it.
-- **Shuffle and repeat** for your music, and **favorites** for Apple Music.
-- **Show New Songs.** The island opens for a moment when another song begins.
-- **Slide to a time** to set a timer.
-- **Keep It Small.** A smaller island.
-- **Liquid Glass** for the loose island, on macOS 26.
+- **Shuffle and repeat** in the player, and **Add to Favorites** for Apple Music.
+- **Show New Songs.** The island opens for a moment when another song begins. Off until you turn it on.
+- **Slide to a time.** Drag sideways over the times in the overview for a timer of any length, up to three hours.
+- **Keep It Small.** The closed island shows only a picture, with at most one circle beside it.
+- **Liquid Glass** for the island without a notch, on macOS 26 or later.
+- Ready-made [examples](examples/README.md) for scripts, and a page that tells what changed on the [website](https://tomm-ich.github.io/MacOS-Dynamic-Island/whats-new.html).
+
+**Fixed**
+
+- The island comes back to its place after sleep, when you connect or remove a screen, and when you switch to another user and back.
+- Without a notch, the island also makes way for films and games that fill the screen without a space of their own.
+- A click where a round button was a moment ago now closes the island.
 
 ## 3.2 (22 December 2026)
 

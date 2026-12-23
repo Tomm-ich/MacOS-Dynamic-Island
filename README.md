@@ -11,11 +11,15 @@
 
 <table>
 <tr>
+<td width="50%" valign="top"><img src="docs/images/glance-drop.webp" width="100%" alt="The open island with three places to drop a photo: AirDrop, Make Smaller and To PNG"><br><b>Files.</b> Drop one on the island to AirDrop it, make it smaller or convert it.</td>
+<td width="50%" valign="top"><img src="docs/images/glance-event.webp" width="100%" alt="An alert in the island: Design Review in 5 minutes, on Zoom, with a green button"><br><b>Calendar.</b> See your day, hear about an event in time, and join the call with one click.</td>
+</tr>
+<tr>
 <td width="50%" valign="top"><img src="docs/images/glance-call-open.webp" width="100%" alt="The open island during a FaceTime call of 2 minutes and 15 seconds, with a round button"><br><b>Calls.</b> See how long you have been talking, and use the round button to go back to the call.</td>
 <td width="50%" valign="top"><img src="docs/images/glance-delivery.webp" width="100%" alt="The open island with a pizza that arrives in 12 minutes and 40 seconds"><br><b>Deliveries.</b> Count down to anything, from Terminal, a Shortcut or Siri.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/images/glance-timer.webp" width="100%" alt="The open island with 4 minutes and 26 seconds left, and buttons to pause and stop"><br><b>Timers.</b> Start one from the island, or work in rounds with a break in between.</td>
+<td width="50%" valign="top"><img src="docs/images/glance-timer.webp" width="100%" alt="The open island with 4 minutes and 26 seconds left, and buttons to pause and stop"><br><b>Timers.</b> Slide to any time in the island, or work in rounds with a break in between.</td>
 <td width="50%" valign="top"><img src="docs/images/glance-download.webp" width="100%" alt="The open island with a download at 62 percent"><br><b>Downloads.</b> Follow the progress, and find the file in Finder when it is done.</td>
 </tr>
 <tr>
@@ -39,7 +43,8 @@
 | Permission | What for, and when macOS asks | Without it |
 |---|---|---|
 | **Automation**, for Spotify or Apple Music | The artwork and the buttons. When you first play a song | You still see the title and the artist |
-| **Calendars** | Your next appointment. Only when you turn on the calendar | Everything else works |
+| **Calendars** | Your events, which Eiland only reads. When you turn on **Calendar** in the menu | Everything else works |
+| **Desktop, Documents, Downloads** or another disk | To save a smaller or converted file next to the original. When you first drop a file from there | Eiland asks you where to save |
 
 That is all. Calls, downloads, alerts and the keys for volume and brightness need no permission. Eiland does not ask for your microphone, your camera, your screen or Accessibility.
 
@@ -55,7 +60,7 @@ That is all. Calls, downloads, alerts and the keys for volume and brightness nee
 
 You do this once for each version. macOS asks because Eiland is not notarized by Apple, which takes a paid developer account. GitHub builds every release from the source code you see here.
 
-Not yet tested on a Mac without a notch (only on a MacBook that has one) or on an Intel Mac (only with Rosetta).
+Not yet tested on a Mac without a notch (only on a MacBook that has one) or on an Intel Mac (only with Rosetta). The [release notes](https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest) tell what else is new and untested.
 
 Eiland has no Dock icon. Right-click the island for all options.
 
@@ -88,14 +93,16 @@ git clone https://github.com/Tomm-ich/MacOS-Dynamic-Island.git && cd MacOS-Dynam
 | Click the island | Open it, with controls |
 | Click the artwork or the round button on it | Go to the app behind the activity, such as your music player |
 | Point at the open island | See buttons for your other activities, the overview and the options |
+| Drag a file to the island | Send it with AirDrop, make it smaller or convert it |
+| Drag sideways over the times | Set a timer of any length |
 | Swipe sideways with two fingers | Hide the activity under the pointer |
-| Right-click | See all options, such as a keyboard shortcut or keeping your Mac awake |
+| Right-click | See all options, such as the calendar, a keyboard shortcut or keeping your Mac awake |
 
 On a Mac without a notch the island is a loose pill, and it opens into a floating one. You use it the same way:
 
 ![The open island on a Mac without a notch](docs/images/floating.webp)
 
-**The [guide](docs/GUIDE.md) covers everything else**: calls, your menu bar icons, the terminal command, Shortcuts and Siri, settings and troubleshooting.
+**The [guide](docs/GUIDE.md) covers everything else**: the calendar, files, calls, your menu bar icons, the terminal command, Shortcuts and Siri, settings and troubleshooting.
 
 **The [examples](examples/README.md) are ready to use**: small scripts that show a backup, a build, a git push or Claude Code in the island.
 
@@ -108,6 +115,8 @@ Did you use the notepad of version 2? It is gone, but [your notes are still ther
 - Answer or end a call, or tell who is calling. It shows that you are in a call and for how long. For the rest, a button takes you to the app.
 - Recognize a call in a browser. macOS only says that the browser uses the microphone.
 - Show downloads outside your Downloads folder.
+- Add or change an event, or show your reminders. It only reads your calendar.
+- Keep files for later. What you drop is sent or converted at once.
 - Show music from a browser. Only Spotify and Apple Music offer this officially.
 - Ring a timer while your Mac sleeps. When you open it again, Eiland tells you that the timer ended.
 

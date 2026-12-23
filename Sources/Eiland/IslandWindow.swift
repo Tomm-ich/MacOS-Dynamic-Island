@@ -541,7 +541,7 @@ final class IslandController: NSObject, NSMenuDelegate {
     private func aboutMenu() -> NSMenu {
         let menu = NSMenu(), home = "https://github.com/Tomm-ich/MacOS-Dynamic-Island"
         for (title, page) in [(tr("Guide", "Handleiding"), "/blob/main/docs/GUIDE.md"), (tr("Latest Version", "Nieuwste versie"), "/releases/latest"),
-                              (tr("Report a Problem", "Meld een probleem"), "/issues")] {
+                              (tr("Report a Problem", "Meld een probleem"), "/issues/new?template=problem.yml")] {
             menu.addItem(ActionItem(title + "…") { URL(string: home + page).map { _ = NSWorkspace.shared.open($0) } })
         }
         return menu

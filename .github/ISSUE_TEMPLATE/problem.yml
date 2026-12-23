@@ -46,6 +46,6 @@ body:
     attributes:
       label: Which version of Eiland?
       description: Right-click the island. The version is next to Eiland, near the bottom of the menu.
-      placeholder: "3.2"
+      placeholder: "3.3"
     validations:
       required: true

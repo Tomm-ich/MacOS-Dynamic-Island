@@ -1,24 +1,21 @@
-Version 3.2 makes Eiland more dependable, and adds a few things that people like in other apps for the notch.
+Version 3.3 brings your calendar and your files to the island, gives the music player the buttons it missed, and makes the island more dependable after sleep and with other screens.
 
 **New**
 
-- **Focus, with breaks.** 25 minutes of work, a break of 5, and a long break after four rounds. The island offers the next step, and you decide when it starts.
-- **Keep Awake.** Your Mac and its screen stay on for as long as you choose. Click the line in the overview to turn it off. It stops by itself when the battery runs low.
-- **Open With the Keyboard.** Choose a shortcut, walk through the pages with the arrows, and press Space to pause the music or the timer. Off until you turn it on.
-- **Show On** and **Hide in Full Screen.** Choose which screen has the island, and whether it shows beside the notch in full screen.
-- **The battery of your headphones** is in the overview, not only in the alert.
-- **More for scripts:** `eiland status`, times such as `--until 40m`, `--if-running`, and progress from inside `eiland run`.
+- **Calendar.** See your month and your day in the island. Five minutes before an event it tells you and counts down, and a green button takes you to the call on Zoom, Google Meet, Microsoft Teams, Webex, FaceTime, Whereby, Jitsi or Around. Eiland only reads your calendar. Off until you choose **Calendar** in the menu.
+- **Drop a file on the island.** Send it with AirDrop, make a picture or a film smaller, or convert it, for example from HEIC to JPEG or from MOV to MP4. Your original stays as it is, and the new file appears next to it.
+- **Shuffle and repeat** in the player. For Apple Music there is **Add to Favorites** in the menu.
+- **Show New Songs.** The island opens for a moment when another song begins. Off until you turn it on.
+- **Slide to a time.** Drag sideways over the times in the overview for a timer of any length, up to three hours.
+- **Keep It Small.** The closed island shows only a picture, with at most one circle beside it.
+- **Liquid Glass**, for the island without a notch on macOS 26 or later. Right-click and choose **Look**. Beside a notch the island stays black, like the notch itself.
+- **Ready-made [examples](https://github.com/Tomm-ich/MacOS-Dynamic-Island/tree/main/examples)** that show a backup, a long build, a git push, GitHub Actions or Claude Code in the island.
 
-**Better**
+**Fixed**
 
-- Your own activities survive a restart of Eiland and of your Mac. A command that you follow finds the island again.
-- Alerts that matter wait until you are back at your Mac.
-- With more than three activities you can reach every one of them, and the overview.
-- While a timer runs, the numbers in the overview add time instead of starting over.
-- A timer that ended while your Mac was asleep tells you so, instead of ringing hours later. Changing the clock no longer changes a timer.
-- Without a notch, the pill makes way for a menu right beside it. A timer that rings also shows in full screen, so that you can stop it.
-- A mistake in an `eiland://` link shows in the island.
-- Hebrew and Arabic titles move the right way.
+- The island comes back to its place after sleep, when you connect or remove a screen, and when you switch to another user and back.
+- Without a notch, the island also makes way for films and games that fill the screen without a space of their own.
+- A click where a round button was a moment ago now closes the island.
 
 The [guide](https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/docs/GUIDE.md) explains all of it.
 
@@ -36,6 +33,16 @@ Coming from version 2? The notepad is gone, but [your notes are still there](htt
 
 You do this once per version. macOS asks because Eiland is not notarized by Apple, which takes a paid developer account. GitHub built these files from the source code of this release.
 
-Needs macOS 14.4 or later. Runs on Apple Silicon and Intel. The Intel version was tested with Rosetta, not yet on an Intel Mac. The island without a notch was tested on a Mac that has one, not yet on a Mac without. The volume and brightness keys were tested on the built-in keyboard with macOS 27.3. **Show On** was not yet tested with a second screen, and full screen was not yet tested on a Mac without a notch.
+**What it needs, and what is not tested yet**
+
+Needs macOS 14.4 or later. Runs on Apple Silicon and Intel.
+
+- The Intel version was tested with Rosetta, not yet on an Intel Mac. The island without a notch was tested on a Mac that has one, not yet on a Mac without.
+- The calendar was tested with made-up events, and dropping files with made-up drags of real files. AirDrop itself, and the questions that macOS asks for a calendar or a folder, were not yet tried with a real release.
+- Shuffle, repeat and favorites were tested without a player that really plays.
+- Sleep, a second screen, switching users and films that fill the screen were imitated in the tests.
+- The volume and brightness keys were tested on the built-in keyboard with macOS 27.3.
+
+Did you run into something? [Report a problem](https://github.com/Tomm-ich/MacOS-Dynamic-Island/issues/new?template=problem.yml).
 
 New here? The [guide](https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/docs/GUIDE.md) starts with your first five minutes.
