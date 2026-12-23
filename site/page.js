@@ -1,6 +1,6 @@
 // What this page does around its islands. Nothing here talks to a server.
 import { Island, perform, NOTCH, PILL, BELOW } from './island.js';
-import { CALL, CHARGED, BUDS, GOAL, MEETING, download, once, say } from './scenes.js';
+import { call, CHARGED, BUDS, GOAL, MEETING, download, once, say } from './scenes.js';
 import { files } from './files.js';
 
 const $ = selector => document.querySelector(selector), $$ = selector => [...document.querySelectorAll(selector)];
@@ -74,17 +74,19 @@ zoom();
 const SHOTS = {
   music: [[300, i => i.play(1)], [900, i => i.open('music')]],
   minutes: [[300, i => i.open('home')], [900, i => i.glide(5, 18)]],
-  call: [[300, i => { i.task('call', { ...CALL, started: performance.now() / 1000 - 135 }); }], [900, i => i.open('call')]],
-  download: [[300, i => i.task('download', { title: 'Road trip.zip', detail: '1.2 of 2 GB', icon: 'down', color: '#0a84ff', progress: 0.62, attached: true })], [900, i => i.open('download')]],
+  call: [[300, i => i.task('call', call())], [900, i => i.open('call')]],
+  download: [[300, i => i.task('download', { title: 'Road trip.zip', detail: '1.24 GB of 2 GB', icon: 'fetch', color: 'var(--sky)', progress: 0.62, attached: true })], [900, i => i.open('download')]],
   news: [[300, i => i.show(CHARGED, 1e6)], [3200, i => i.show(BUDS, 1e6)]],
   calendar: [[300, i => { i.calendar = true; i.open('calendar'); }]],
-  meeting: [[300, i => i.show(MEETING, 1e6)]],
-  three: [[300, i => i.play(0)], [700, i => i.start(272)], [700, i => i.task('build', { title: 'Building firmware', icon: 'terminal', color: '#64d2ff', dark: true, attached: true, started: performance.now() / 1000 - 84 })]],
+  meeting: [[300, i => i.event(MEETING, 1e6)]],
+  three: [[300, i => i.play(0)], [700, i => i.start(272)], [700, i => i.task('build', { title: 'Building firmware', icon: 'hammer', color: 'var(--cyan)', dark: true, attached: true, started: performance.now() / 1000 - 84 })]],
 };
+const shots = {};
 for (const shot of $$('[data-shot]')) {
   const host = document.createElement('div');
   shot.append(host);
   const island = new Island(host, { label: shot.parentElement.querySelector('h3').textContent });
+  shots[shot.dataset.shot] = island;
   const scene = () => { island.clear(); return perform(island, SHOTS[shot.dataset.shot]); };
   let empty = 0;
   once(shot, () => {
@@ -96,6 +98,11 @@ for (const shot of $$('[data-shot]')) {
     }, 600);
   });
 }
+
+// Off until you turn it on. Then it shows what it does right away.
+const songs = $('#songs');
+songs.addEventListener('change', () => { const { music } = shots; music.listeners.forEach(call => call()); music.touched = true; music.setNewSongs(songs.checked); });
+shots.music.onChange = () => { songs.checked = shots.music.newSongs; };
 
 // MARK: Files
 
@@ -110,10 +117,9 @@ once($('#play'), () => perform(play, [[300, i => i.play(2)], [1000, i => i.open(
 $$('[name=kind]').forEach(input => {
   input.checked = input.value === 'pill';
   input.addEventListener('change', () => {
-    const pill = input.value === 'pill';
-    play.setMetrics(pill ? PILL : NOTCH);
-    $('#play').classList.toggle('lagoon', pill);
-    $('#play').classList.toggle('dusk', !pill);
+    const { value } = input;
+    play.setMetrics(value === 'notch' ? NOTCH : PILL, value === 'glass');
+    for (const [wall, kind] of [['dusk', 'notch'], ['lagoon', 'pill'], ['sand', 'glass']]) $('#play').classList.toggle(wall, value === kind);
   });
 });
 const TRY = {
@@ -211,8 +217,8 @@ once($('#volume'), louder);
 // MARK: Terminal
 
 const desk = new Island($('#desk-island')), log = $('#log');
-const COLORS = { green: '#30d158', orange: '#ff9f0a', red: '#ff453a', yellow: '#ffd60a', purple: '#bf5af2', pink: '#ff375f', white: '#ffffff', cyan: '#64d2ff' };
-const DARK = ['yellow', 'white', 'cyan'];
+const COLORS = { green: '#30d158', orange: '#ff9230', red: '#ff4245', yellow: '#ffd600', blue: '#3cd3fe', purple: '#db34f2', pink: '#ff375f', white: '#ffffff', cyan: '#3cd3fe' };
+const DARK = ['yellow', 'white', 'cyan', 'blue'];
 const ICONS = { bicycle: 'bike', 'soccerball': 'ball', 'cup.and.saucer.fill': 'cup', 'timer': 'timer', 'bolt.fill': 'bolt', 'phone.fill': 'phone', 'music.note': 'note', 'house': 'house' };
 function print(text, said = true) {
   const line = document.createElement('p');
@@ -281,7 +287,7 @@ function run(line) {
       const title = options.title || names.slice(0, 2).join(' ');
       desk.dismiss();
       desk.close();
-      desk.task('run', { title, detail: null, icon: 'terminal', color: '#64d2ff', dark: true, attached: true, started: seconds, ...own() });
+      desk.task('run', { title, detail: null, icon: 'terminal', color: COLORS.cyan, dark: true, attached: true, started: seconds, ...own() });
       desk.first('run');
       setTimeout(() => { if (desk.order[0] === 'run' && !desk.page && !desk.alert) desk.open('run'); }, 900);
       following = setTimeout(() => {
@@ -296,7 +302,7 @@ function run(line) {
       const id = names[0];
       if (names.length !== 1) return print(`usage: eiland ${verb} <name> [options]`);
       // The match of the example may not have begun yet. In the app it would have.
-      if (verb === 'update' && !desk.tasks[id]) { if (id !== 'match') return print('This activity is not running'); desk.task('match', { title: 'Ajax – PSV', icon: 'ball', color: '#ff453a', value: '0-0' }); }
+      if (verb === 'update' && !desk.tasks[id]) { if (id !== 'match') return print('This activity is not running'); desk.task('match', { title: 'Ajax – PSV', icon: 'ball', color: COLORS.red, value: '0-0' }); }
       desk.dismiss();
       desk.close();
       desk.task(id, { ...(verb === 'start' ? { title: id } : {}), ...own() });
@@ -371,7 +377,7 @@ if (pocket) {
     const far = Math.abs(title.getBoundingClientRect().top) > innerHeight * 2;
     title.scrollIntoView({ behavior: still.matches || far ? 'auto' : 'smooth', block: 'start' });
     title.focus({ preventScroll: true });
-    setTimeout(() => bar.show({ icon: 'down', color: '#0a84ff', title: 'Open Eiland.dmg', detail: 'When the download is done' }, 8), 900);
+    setTimeout(() => bar.show({ icon: 'down', color: 'var(--sky)', title: 'Open Eiland.dmg', detail: 'When the download is done' }, 8), 900);
   }, 400)));
 }
 
@@ -428,7 +434,7 @@ $$('[data-full]').forEach(button => button.addEventListener('click', () => {
 // MARK: The keys of the app, for whichever island is open
 
 document.addEventListener('keydown', event => {
-  if (event.target.closest('input, summary, a, video, .seek, .slide, .month') || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.target.closest('input, summary, a, video, .seek, .slide, .days') || event.metaKey || event.ctrlKey || event.altKey) return;
   const here = isFull() ? own : [hero, play, desk, bar].find(island => island.page && island.host.contains(document.activeElement));
   if (!here?.page) return;
   const pages = here.pages(), at = pages.indexOf(here.page), within = here.host.contains(event.target);

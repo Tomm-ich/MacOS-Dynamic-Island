@@ -3,7 +3,8 @@ import { FILES, say } from './scenes.js';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const wait = time => new Promise(go => setTimeout(go, time));
-const drawn = ({ art, title, size }) => `<span class="art">${art}</span><b>${title}</b><small>${size}</small>`;
+/// A name that does not fit breaks before its extension.
+const drawn = ({ art, title, size }) => `<span class="art">${art}</span><b>${title.replace(/(?=\.\w+$)/, '<wbr>')}</b><small>${size}</small>`;
 
 /// - Parameter field: the stage with the island at the top and a `.finder` below it.
 export function files(field, island) {
@@ -62,6 +63,18 @@ export function files(field, island) {
     });
   }
 
+  // This is where macOS takes over, with a window of its own.
+  const told = Object.assign(document.createElement('p'), { className: 'told' });
+  told.setAttribute('aria-hidden', 'true');
+  field.append(told);
+  let telling;
+  island.sent = file => {
+    told.textContent = 'On your Mac, macOS now asks who it is for.';
+    told.classList.add('on');
+    clearTimeout(telling);
+    telling = setTimeout(() => told.classList.remove('on'), 3200);
+    say(`On your Mac, macOS now asks who ${file.title} is for.`);
+  };
   island.made = (file, made) => {
     const item = document.createElement('span');
     item.className = 'file';
