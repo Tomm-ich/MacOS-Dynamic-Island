@@ -9,6 +9,7 @@ enum PanelLayout {
     static let home = CGSize(width: 360, height: 136), homeFloating = CGSize(width: 360, height: 116)
     static let advice = CGSize(width: 372, height: 184), adviceFloating = CGSize(width: 372, height: 160)
     static let calendar = CGSize(width: 408, height: 225), calendarFloating = CGSize(width: 408, height: 205)
+    static let setup = CGSize(width: 408, height: 245), setupFloating = CGSize(width: 408, height: 222)
     static let level = CGSize(width: 268, height: 68), levelFloating = CGSize(width: 268, height: 46)
     static let alert = CGSize(width: 330, height: 92), alertFloating = CGSize(width: 310, height: 68)
     /// Files that are being dragged. The corners of the targets follow that of the island.

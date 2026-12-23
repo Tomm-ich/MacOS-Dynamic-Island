@@ -125,6 +125,10 @@ final class IslandController: NSObject, NSMenuDelegate {
         watchPointer()
         watchUrgency()
         model.mouseIsDown = { [weak self] in self?.mouseIsDown() ?? false }
+        model.setup.isCovered = { [weak self] in
+            guard let self, self.panel.isVisible else { return true }
+            return NSApp.currentSystemPresentationOptions.contains(.fullScreen) || self.film.covers(self.display)
+        }
     }
 
     /// Not in the self test, which decides for itself how much room there is.
@@ -224,7 +228,7 @@ final class IslandController: NSObject, NSMenuDelegate {
             MainActor.assumeIsolated {
                 guard let self, !self.ignoresOthers else { return }
                 self.fileDrag.pressed()
-                if self.model.page != nil, !self.model.menuOpen { self.model.collapse() }
+                if self.model.page != nil, !self.model.menuOpen { self.model.clickedBeside() }
                 self.menuRetreat.mouseDown()
             }
         }) { monitors.append(monitor) }
@@ -281,7 +285,7 @@ final class IslandController: NSObject, NSMenuDelegate {
     /// another shape, there is nothing now, so that is a click beside it.
     private func pressed() {
         guard model.page != nil, model.takesClicks, !model.menuOpen, !model.geometry.contains(islandPoint) else { return }
-        model.collapse()
+        model.clickedBeside()
     }
 
     private var pointerIsOnIsland: Bool {
@@ -436,6 +440,7 @@ final class IslandController: NSObject, NSMenuDelegate {
         }
         menu.addItem(submenu(tr("Open With the Keyboard", "Openen met het toetsenbord"), keys))
         menu.addItem(ActionItem(tr("Open at Login", "Start bij inloggen"), on: SMAppService.mainApp.status == .enabled) { Self.toggleLogin() })
+        menu.addItem(ActionItem(tr("Set Up…", "Instellen…")) { [model] in model.expand(.setup) })
         menu.addItem(ActionItem(tr("Show Demo", "Demo tonen")) { [model] in model.collapse(); model.demo() })
         menu.addItem(.separator())
         menu.addItem(submenu("Eiland" + (Self.version.map { " " + $0 } ?? ""), aboutMenu()))

@@ -27,8 +27,8 @@ final class SelfTest {
     /// 6 is about the menu bar icons and downloads, 7 and 8 about what 2.2 added. 4 and 5 were about the notepad.
     /// 9 is about the menus, 10 pictures every page, 11 and 12 measure the shape, the dots and the round buttons of 3.0,
     /// 13 is about what macOS shows as well, 20 about how small the island is and what it is made of, and
-    /// 21 about screens that come and go.
-    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 20, 21]
+    /// 21 about screens that come and go. 26 is about the page with choices.
+    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 20, 21, 26]
     /// Without a number they all run, one after another.
     let part = CommandLine.arguments.compactMap(Int.init).first
     var count = 0
@@ -99,6 +99,7 @@ final class SelfTest {
             if part == nil || part == 13 { await duplicates(); await levels() }
             if part == nil || part == 20 { inTheMenu(); await small(); await glass() }
             if part == nil || part == 21 { await screens(); await beside() }
+            if part == nil || part == 26 { await setup() }
             print(failures == 0 ? "SELF TEST PASSED" : "SELF TEST: \(failures) FAILED")
             exit(failures == 0 ? 0 : 1)
         }

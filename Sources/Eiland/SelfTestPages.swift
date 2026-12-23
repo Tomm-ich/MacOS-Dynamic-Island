@@ -129,6 +129,7 @@ extension SelfTest {
         await news("update") { _ = command(.start, "match") { $0.title = "Ajax – PSV"; $0.detail = "Goal, 67th minute"; $0.symbol = "soccerball"; $0.color = "red"; $0.value = "3-1"; $0.alert = true } }
         _ = command(.stop, "match")
         await calendarPages()
+        await setupPictures()
         await news("update-long") { _ = command(.start, "match") { $0.title = long; $0.detail = long; $0.symbol = "soccerball"; $0.color = "red"; $0.value = "3-1"; $0.alert = true } }
         _ = command(.stop, "match")
         await droppedFiles()

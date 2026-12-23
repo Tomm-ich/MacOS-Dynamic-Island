@@ -83,6 +83,8 @@ struct IslandAlert: Equatable, Identifiable {
 
     enum Kind: Equatable {
         case welcome
+        /// There is more to choose than in the version before this one. A click opens the page for that.
+        case setup
         case power(PowerMonitor.Reading)
         case lowBattery(Int)
         case status(Status)
@@ -141,7 +143,7 @@ struct IslandAlert: Equatable, Identifiable {
         case .power, .status, .unlocked: 2.5
         case .connected, .solved: 3.5
         case .song: 3
-        case .duplicate, .event: 8
+        case .duplicate, .event, .setup: 8
         case .level: 1.4
         case .lowBattery, .taskDone, .taskNews, .downloaded, .files, .linkFailed: 5
         // Long enough to decide about the next round.
@@ -205,6 +207,8 @@ extension IslandAlert {
         case .welcome:
             return AlertFace(symbol: "hand.tap.fill", color: .cyan, title: tr("Click the island to open it", "Klik op het eiland om te openen"),
                              detail: tr("Welcome to Eiland", "Welkom bij Eiland"))
+        case .setup:
+            return AlertFace(symbol: "sparkles", color: .cyan, title: tr("Eiland can do more now", "Eiland kan nu meer"), detail: tr("Click to choose", "Klik om te kiezen"))
         case .power(let reading):
             return AlertFace(symbol: reading.charging ? "bolt.fill" : reading.pluggedIn ? "powerplug.fill" : "bolt.slash.fill",
                              color: reading.pluggedIn ? .green : .white,
