@@ -25,8 +25,8 @@ private struct SlidesToATime: ViewModifier {
             .allowsHitTesting(!slide.isShown)
             .overlay {
                 if slide.isShown {
-                    TimeSlider(slide: slide, more: model.timer.isActive, words: false).transition(Swap.fade(after: 0))
-                    TimeSlider(slide: slide, more: model.timer.isActive, words: true).transition(Swap.fade(after: Swap.out))
+                    TimeSlider(slide: slide, more: model.timer.isActive, glass: model.isGlass, words: false).transition(Swap.fade(after: 0))
+                    TimeSlider(slide: slide, more: model.timer.isActive, glass: model.isGlass, words: true).transition(Swap.fade(after: Swap.out))
                 }
             }
             .contentShape(Rectangle())
@@ -62,6 +62,7 @@ private struct TimeSlider: View {
     var slide: TimeSlide
     /// A timer runs already, and gets this on top.
     var more: Bool
+    var glass: Bool
     /// The words, or else the bar underneath.
     var words: Bool
 
@@ -82,7 +83,7 @@ private struct TimeSlider: View {
                     // Once more, in black as far as the orange reaches.
                     time(on ? .black : .white.opacity(0.78)).mask(alignment: .leading) { Capsule(style: .circular).frame(width: filled) }
                 } else {
-                    Capsule(style: .circular).fill(Color(white: 0.175))
+                    Capsule(style: .circular).fill(.white.opacity(glass ? 0.13 : 0.175))
                     Capsule(style: .circular).fill(on ? .orange : Color(white: 0.3)).frame(width: filled)
                 }
             }

@@ -45,6 +45,18 @@ final class IslandPanel: NSPanel {
 final class IslandHostingView: NSHostingView<IslandView> {
     var makeMenu: () -> NSMenu? = { nil }
 
+    /// Files that are dragged here from another app.
+    var drag: FileDrag?
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard sender.draggingSource == nil, drag?.isOver(sender) == true else { return [] }
+        return sender.draggingSourceOperationMask.contains(.copy) ? .copy : .generic
+    }
+    override func draggingExited(_ sender: NSDraggingInfo?) { drag?.left() }
+    override func draggingEnded(_ sender: NSDraggingInfo) { drag?.left() }
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool { true }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool { drag?.drop() ?? false }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func menu(for event: NSEvent) -> NSMenu? { makeMenu() }
 }
@@ -69,6 +81,7 @@ final class IslandController: NSObject, NSMenuDelegate {
     let film = FilmWatch()
     private let menuBarRoom = MenuBarRoom()
     private(set) lazy var menuRetreat = MenuRetreat { [weak self] in self?.placeInMenuBar ?? .elsewhere }
+    private(set) lazy var fileDrag = FileDrag(model: model, panel: panel) { [weak self] in self?.islandPoint ?? .zero }
     private var swipe = (dx: CGFloat(0), dy: CGFloat(0), done: false)
     private var swipedCircle: String?
 
@@ -79,6 +92,10 @@ final class IslandController: NSObject, NSMenuDelegate {
         view.sizingOptions = []
         // A second click halfway a drag asks for nothing.
         view.makeMenu = { [weak self] in self?.model.slide.isDragging == true ? nil : self?.menu() }
+        view.registerForDraggedTypes([.fileURL])
+        view.drag = fileDrag
+        fileDrag.isDown = { [weak self] in self?.mouseIsDown() ?? false }
+        fileDrag.onEnd = { [weak self] in self?.trackPointer() }
         panel.contentView = view
         menuBarRoom.screen = { [weak self] in self?.screen }
         menuBarRoom.isNeeded = { [weak model] in model.map { $0.presentation != .idle || $0.showsPrivacyDot } ?? false }
@@ -204,9 +221,14 @@ final class IslandController: NSObject, NSMenuDelegate {
         if let monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, !self.ignoresOthers else { return }
+                self.fileDrag.pressed()
                 if self.model.page != nil, !self.model.menuOpen { self.model.collapse() }
                 self.menuRetreat.mouseDown()
             }
+        }) { monitors.append(monitor) }
+        // Something is being dragged, which may be files.
+        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDragged, handler: { [weak self] _ in
+            MainActor.assumeIsolated { if self?.ignoresOthers == false { self?.fileDrag.moved() } }
         }) { monitors.append(monitor) }
         // Over our own window, so that it lets go of the pointer the moment it leaves the island.
         if let monitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] event in
@@ -220,6 +242,8 @@ final class IslandController: NSObject, NSMenuDelegate {
     }
 
     func trackPointer() {
+        // The window is open for files now, and a drag is not a pointer that rests on the island.
+        if fileDrag.isNear { return }
         let inside = pointerIsOnIsland
         if panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
         model.setHovering(inside, on: inside ? model.bubble(at: islandPoint) : nil)
