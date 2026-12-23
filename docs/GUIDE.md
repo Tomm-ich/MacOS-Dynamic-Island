@@ -5,6 +5,7 @@
 - [Moving around the island](#moving-around-the-island)
 - [Menu bar icons](#menu-bar-icons)
 - [Music](#music)
+- [Video and other sound](#video-and-other-sound)
 - [Calendar](#calendar)
 - [Dropping files](#dropping-files)
 - [Calls and recordings](#calls-and-recordings)
@@ -25,7 +26,7 @@
 
 ## Your first five minutes
 
-1. **Install and open the app.** See [Install](../README.md#install). A short welcome appears at the top of your screen.
+1. **Install and open the app.** See [Install](../README.md#install). A short welcome appears at the top of your screen, and then a page with [a few choices](#set-up). You can change them later.
 2. **Open the island.** Move the pointer to the notch, or to the black pill if your Mac has no notch. Then click. You see the overview, with timers and your battery.
 3. **Start a timer.** Click a number of minutes in the overview, then move the pointer away. The island closes and keeps counting.
 4. **Play a song** in Spotify or Apple Music. macOS asks whether Eiland may control the player. Allow it to get the artwork and working buttons.
@@ -69,8 +70,10 @@ Would you rather have it as on iPhone, where a click goes straight to the app an
 | Press | To get this |
 |---|---|
 | ← or → | Another page |
-| Space | Plays or pauses the music, pauses the timer, opens Calendar, or goes to the app behind the activity |
+| Space | Plays or pauses music and video, pauses the timer, opens Calendar, or goes to the app behind the activity |
 | Escape | Closes the island |
+
+On the page **Set Up**, the arrows and Tab go to the next switch, and Space turns it.
 
 As soon as you type something else, the island closes and these keys belong to your app again. The same shortcut also stops a timer that rings.
 
@@ -100,9 +103,37 @@ Works with Spotify and Apple Music. Drag the time bar to jump, or click the artw
 
 **Show New Songs.** Choose this in the menu, and the island opens for a moment when another song begins, with its cover, title and artist. It stays quiet when you skipped to the song in the island yourself. Off until you turn it on.
 
+**Bars Follow the Sound.** The bars beside the cover can move with what you hear: the low tones, the voices and the high tones each have their own. Choose this in the menu or on the page **Set Up**. macOS then asks whether Eiland may record the sound of your Mac, because it has no choice for listening along alone. Eiland measures how loud the sound is and forgets it right away. Nothing is recorded, stored or sent. It only listens to the app that shows in the island, and only while you can see the bars. Without the permission the bars move on their own.
+
 While you look at the player itself, the music leaves the island. It grows back out of the notch as soon as you go to another app or close the window of the player.
 
 If you do not allow Eiland to control the player, you still see the title and artist, but no artwork and no working buttons. You can change this later in **System Settings** > **Privacy & Security** > **Automation**.
+
+## Video and other sound
+
+![A film from Apple TV in the open island](images/video.webp)
+
+**Apple TV, QuickTime Player and VLC** get a player of their own. Drag the time bar to jump, or use the buttons to go ten seconds back or forward. The first time you play something there, macOS asks whether Eiland may control that app.
+
+**Browsers, and other apps for video, music and podcasts,** show with their icon and moving bars as soon as they play for longer than a second. You can pause, or go to the app. This needs no permission.
+
+![Sound from a browser in the open island](images/sound.webp)
+
+macOS passes on a pause to the app that it sees as the player, just like the key on your keyboard. When that turns out to be another app, the button goes away.
+
+Do several play at once? Then you see the one that started last. When that one stops, the other comes back. Calls, games and apps that record do not show here.
+
+### Titles From Every App
+
+![A video from a browser, with its title and picture](images/titles.webp)
+
+With this on, you also see the title, the maker, the picture and the time of what plays in a browser or in any other app, such as YouTube, Netflix or a podcast. Turn it on on the page **Set Up**, or in the menu under **Live Activities**.
+
+**Why is it off?** Since macOS 15.4, macOS only tells its own programs what other apps play. Eiland can ask through one of those programs, but that is not an official way. An update of macOS can end it at any time. Then you see the icon and the button to pause again, as without it.
+
+What you watch stays on your Mac. Eiland does not keep it and does not send it.
+
+Would you rather not see video in the island at all? Turn off **Live Activities** > **Video and Other Sound**.
 
 ## Calendar
 
@@ -379,6 +410,14 @@ You stay in the app you were working in. A link can show or stop an activity, an
 
 Everything is in the menu: right-click the island, or point at the open island and click **…**.
 
+### Set up
+
+![The page with four choices in the open island](images/setup.webp)
+
+The first time, this page comes by itself. It has the four choices that change most: **Bars Follow the Sound**, **Titles From Every App**, **Volume and Brightness** and **Update Automatically**. Later you find it in the menu, under **Set Up…**. It stays open until you click **Done** or click somewhere else. After you turned something on, only **Done**, a swipe up or Escape closes it, so that you can answer a question of macOS first.
+
+### The menu
+
 - **Add to Favorites**, while a song of Apple Music is in the island. See [Music](#music).
 - **New Timer**, or **Timer** while one runs. See [Timer](#timer).
 - **Keep Awake**: see [Keep awake](#keep-awake).
@@ -397,7 +436,9 @@ Everything is in the menu: right-click the island, or point at the open island a
 - **Open With the Keyboard**: see [Moving around the island](#moving-around-the-island).
 - **Open at Login**: start Eiland with your Mac.
 - **Show Demo**: charging, AirPods and a download, one after another and made up.
-- **Eiland**, with the number of your version: this guide, the latest version, and a place to report a problem.
+- **Bars Follow the Sound**: see [Music](#music).
+- **Set Up…**: see [Set up](#set-up).
+- **Eiland**, with the number of your version: this guide, what is new, a place to report a problem, and [updates](#updating).
 
 Eiland follows **Reduce motion**, **Reduce transparency** and **Increase contrast** in System Settings > Accessibility, and describes its contents to VoiceOver. With **Increase contrast** the island also gets a light outline.
 
@@ -408,6 +449,10 @@ Eiland follows **Reduce motion**, **Reduce transparency** and **Increase contras
 **I do not see anything.** On a Mac with a notch, the island at rest is as large as the notch. Right-click the notch: if a menu opens, Eiland is running.
 
 **The music buttons do nothing, or there is no artwork.** Allow Eiland in **System Settings** > **Privacy & Security** > **Automation**.
+
+**The bars do not follow the sound.** Allow Eiland in **System Settings** > **Privacy & Security** > **Screen & System Audio Recording**, under **System Audio Recording Only**.
+
+**YouTube or Netflix shows no title.** Turn on [Titles From Every App](#titles-from-every-app). Is it on already? Then this version of macOS may not allow it any more.
 
 **A volume or brightness key does nothing.** Turn off **Only in the Island** > **Volume and Brightness** in the menu. See [Only in the island](#only-in-the-island).
 
@@ -459,6 +504,7 @@ Do you have everything you need? Then you can move `notes.json` and `Attachments
 |---|---|
 | Activities that start later | `~/Library/Application Support/Eiland/scheduled.json` |
 | Your own activities that run now | `running.json` in that same folder |
+| When Eiland last looked for an update | `update.json` in that same folder |
 | Notes from version 2 | `notes.json` and `Attachments` in that same folder |
 
 Eiland sends nothing about you. It keeps nothing of your calendar, of the sound or of the files you drop. It fetches two things from the internet: artwork, from the address that the player provides, and its own updates from GitHub. GitHub then sees your IP address, as every website does.
@@ -471,7 +517,7 @@ To uninstall, turn off **Open at Login**, choose **Quit Eiland**, and move the a
 |---|---|
 | `Sources/EilandCore` | Logic without a user interface: activities, geometry, commands and links, plans, calls, network news, languages |
 | `Sources/Eiland` | The app. `IslandModel` decides what shows, `IslandWindow` handles the window, the pointer and the menu |
-| `Sources/Eiland/Services` | Music, the calendar, files you drop, audio, power, network, accessories, downloads, privacy, the keys for volume and brightness, the room in the menu bar and the command server |
+| `Sources/Eiland/Services` | Music, video and other sound, updates, the calendar, files you drop, audio, power, network, accessories, downloads, privacy, the keys for volume and brightness, the room in the menu bar and the command server |
 | `Sources/Eiland/Views` | SwiftUI views |
 | `Sources/EilandCLI` | The `eiland` command |
 | `scripts` | Builds the app bundle, its icon and the downloads |
@@ -484,7 +530,7 @@ swift test
 
 They test the logic, the app without its window, and the real `eiland` command against the real server.
 
-The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. The number at the end picks a part: 1, 2, 3, 6 to 13, 20 or 21. Without a number they all run. Only part 1, which opens a menu, asks you to leave the Mac alone. Part 6 checks that the closed island is never drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links. Part 9 checks that icons make room and that the island steps back for a menu, so your own menu bar icons may move for a moment. Part 10 takes a picture of every page and every alert, with made-up songs, files and events. Part 11 follows the outline in every frame while the island moves, part 12 checks sizes, buttons and clicks, and part 13 tests what shows only in the island, with a keyboard and speakers that do not exist. Part 20 looks at Liquid Glass, and part 21 at screens that come and go.
+The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. The number at the end picks a part: 1, 2, 3, 6 to 13, 20 to 26. Without a number they all run. Only part 1, which opens a menu, asks you to leave the Mac alone. Part 6 checks that the closed island is never drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links. Part 9 checks that icons make room and that the island steps back for a menu, so your own menu bar icons may move for a moment. Part 10 takes a picture of every page and every alert, with made-up songs, files and events. Part 11 follows the outline in every frame while the island moves, part 12 checks sizes, buttons and clicks, and part 13 tests what shows only in the island, with a keyboard and speakers that do not exist. Part 20 looks at Liquid Glass, and part 21 at screens that come and go. Part 22 is about the bars and the sound, 23 about video, 24 about keys that are held, 25 about updates and 26 about the page **Set Up**. Run part 25 only once at a time, because it starts small apps that share a name.
 
 ```bash
 swift build && mkdir -p .build/pictures/downloads && EILAND_DOWNLOADS=.build/pictures/downloads .build/debug/Eiland --selftest .build/pictures 2

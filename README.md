@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/images/icon.webp" width="104" alt=""></p>
 <h1 align="center">Eiland</h1>
-<p align="center"><b>A Dynamic Island for your Mac.</b><br>Music, calls, timers, downloads and your own builds live in the notch.<br>No notch? Then you get a real island.</p>
+<p align="center"><b>A Dynamic Island for your Mac.</b><br>Music, video, calls, timers, downloads and your own builds live in the notch.<br>No notch? Then you get a real island.</p>
 <p align="center"><a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest/download/Eiland.dmg"><b>Download for macOS</b></a> &nbsp;·&nbsp; <a href="https://tomm-ich.github.io/MacOS-Dynamic-Island/">Try it in your browser</a> &nbsp;·&nbsp; <a href="docs/GUIDE.md">Read the guide</a></p>
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/film-still.webp"><img src="docs/film.webp" width="100%" alt="A film of 45 seconds. The notch of a MacBook grows into a music player, shows a timer and a download, announces AirPods, shows the volume, makes a photo smaller that is dropped on it, and follows a build in Terminal. On a Mac without a notch, a loose island opens."></picture>
@@ -32,7 +32,8 @@
 
 - **It stays out of the way.** Closed, the island sits beside your menu bar icons. Icons close to the notch step aside when it needs the space.
 - **It is native.** Swift and SwiftUI, no dependencies, and close to no CPU use at rest.
-- **It is private.** No account, no tracking. What you put in the island stays on your Mac. The only thing Eiland downloads is album artwork.
+- **It is private.** No account, no tracking. What is in the island stays on your Mac. Eiland only downloads artwork and its own updates.
+- **It keeps itself up to date.** New versions install themselves at a quiet moment. You can turn that off.
 - **It shows things once.** If you like, volume and brightness appear in the island instead of in the pop-up of macOS. For music and AirPods, Eiland shows you [which switch to turn](docs/GUIDE.md#only-in-the-island).
 - **It speaks your language.** Dutch on a Mac set to Dutch, English everywhere else. *Eiland* is Dutch for *island*.
 
@@ -42,13 +43,14 @@
 
 | Permission | What for, and when macOS asks | Without it |
 |---|---|---|
-| **Automation**, for Spotify or Apple Music | The artwork and the buttons. When you first play a song | You still see the title and the artist |
+| **Automation**, for Spotify, Apple Music, Apple TV, QuickTime Player or VLC | The artwork, the timeline and the buttons. When you first play something there | For music you still see the title and the artist, for video the name of the app and a button to pause |
+| **System Audio Recording** | To let the bars move with what you hear. Nothing is recorded, stored or sent. When you turn on **Bars Follow the Sound** | The bars move on their own |
 | **Calendars** | Your events, which Eiland only reads. macOS calls it full access, because it has no choice for reading alone. When you turn on **Calendar** in the menu | Everything else works |
 | **Desktop, Documents, Downloads** or another disk | To save a smaller or converted file next to the original. When you first drop a file from there | Eiland asks you where to save |
 
-That is all. Calls, downloads, alerts and the keys for volume and brightness need no permission. Eiland does not ask for your microphone, your camera, your screen or Accessibility.
+That is all. Calls, downloads, alerts, sound from a browser and the keys for volume and brightness need no permission. Eiland does not ask for your microphone, your camera, a picture of your screen or Accessibility.
 
-**What goes over the internet:** only the artwork of a song in Spotify, which Eiland fetches from the address that Spotify gives.
+**What goes over the internet:** the artwork of a song in Spotify, from the address that Spotify gives. And once a day the question to GitHub whether there is a new version, and that version itself. Eiland tells nothing about you or your Mac, but GitHub does see your IP address, as every website does.
 
 ## Install
 
@@ -58,7 +60,9 @@ That is all. Calls, downloads, alerts and the keys for volume and brightness nee
 2. Open Eiland. macOS says that it could not verify the app. Click **Done**.
 3. Go to **System Settings** > **Privacy & Security**, scroll down and click **Open Anyway**.
 
-You do this once for each version. macOS asks because Eiland is not notarized by Apple, which takes a paid developer account. GitHub builds every release from the source code you see here.
+You do this once. After that, Eiland updates itself. macOS asks because Eiland is not notarized by Apple, which takes a paid developer account. GitHub builds every release from the source code you see here.
+
+The first time, a page in the island offers a few choices, such as bars that follow the sound. You find it back in the menu, under **Set Up…**.
 
 Works on Macs with Apple Silicon and with Intel, with and without a notch. The [release notes](https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest) tell what is new, and what is not tested yet.
 
@@ -117,7 +121,7 @@ Did you use the notepad of version 2? It is gone, but [your notes are still ther
 - Show downloads outside your Downloads folder.
 - Add or change an event, or show your reminders. It only reads your calendar.
 - Keep files for later. What you drop is sent or converted at once.
-- Show music from a browser. Only Spotify and Apple Music offer this officially.
+- Know the title of what plays in a browser by itself. macOS only tells that to the programs of Apple. You can turn on [Titles From Every App](docs/GUIDE.md#titles-from-every-app), which asks through one of those programs. That is not an official way, so an update of macOS can end it.
 - Ring a timer while your Mac sleeps. When you open it again, Eiland tells you that the timer ended.
 
 Is there something it should do? [Make a suggestion](https://tomm-ich.github.io/MacOS-Dynamic-Island/suggestions.html). Does something not work? [Report a problem](https://github.com/Tomm-ich/MacOS-Dynamic-Island/issues/new?template=problem.yml).
@@ -132,7 +136,9 @@ Is there something it should do? [Make a suggestion](https://tomm-ich.github.io/
 
 **Does it replace the notifications of macOS?** No. Those stay where they are, and Eiland does not read them. It can only take the place of the pop-up for volume and brightness, if you want.
 
-**Does it work with music in a browser?** No, only with the Spotify and Apple Music apps.
+**Does it work with YouTube, Netflix and other sites?** Yes. While something plays in a browser, you see its icon and moving bars, and you can pause it or go there. For the title and the picture you turn on [Titles From Every App](docs/GUIDE.md#titles-from-every-app).
+
+**Can I trust those updates?** Eiland only installs a version that is signed with the key of this project, and that GitHub built from this source code. Right-click the island and choose **Eiland** to turn it off. The guide tells [how it works](docs/GUIDE.md#updating).
 
 **How do I remove it?** Right-click the island, turn off **Open at Login** and choose **Quit Eiland**. Then move the app to the Trash. The guide tells [which files are left](docs/GUIDE.md#your-files-and-uninstalling).
 
