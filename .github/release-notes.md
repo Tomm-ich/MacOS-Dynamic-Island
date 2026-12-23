@@ -6,6 +6,7 @@ From now on, Eiland updates itself. Version 3.4 also shows video and other sound
 - **Video and other sound.** Apple TV, QuickTime Player and VLC get a player in the island, with buttons to go ten seconds back or forward. Does something play in a browser? Then you see its icon and the moving bars, with buttons to pause and to go there.
 - **Titles From Every App.** Also shows the title and picture of YouTube, Netflix and other apps. Apple has no official way for this, so it can stop working after an update of macOS. That is why it is off until you turn it on.
 - **Bars Follow the Sound.** The bars beside the music move with what you hear. macOS asks permission for that as soon as something plays. Eiland does not record, store or send the sound. Off until you turn it on.
+- **Each download apart.** Several downloads at once? Open the island and click **4 downloads** (or however many there are). It folds out into a list with the name of every file, how far it is and how large it is.
 - **Set Up.** These choices on one page, at the first start and later in the menu.
 
 **Better**
@@ -32,7 +33,7 @@ You do this once. macOS asks because Eiland is not notarized by Apple, which tak
 
 Needs macOS 14.4 or later. Works on Macs with Apple Silicon and with Intel, with and without a notch.
 
-@@UNTESTED@@
+**Not tried in daily use yet:** real films in every player, the titles of every site and app, the bars with AirPods, and the first automatic update. All of it passes the tests that come with the source code.
 
 Did you run into something? [Report a problem](https://github.com/Tomm-ich/MacOS-Dynamic-Island/issues/new?template=problem.yml).
 

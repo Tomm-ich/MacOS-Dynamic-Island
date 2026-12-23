@@ -10,6 +10,7 @@ The newest version is on top. Since 3.4, Eiland updates itself. Do you have an o
 - **Video and other sound.** Apple TV, QuickTime Player and VLC get a player in the island, with buttons to go ten seconds back or forward. Anything that plays in a browser shows too, with buttons to pause and to go there.
 - **Titles From Every App.** Also the title and picture of YouTube, Netflix and others. Off until you turn it on, because Apple has no official way for it.
 - **Bars Follow the Sound.** The bars move with the music that you hear. Off until you turn it on, because macOS asks permission.
+- **Each download apart.** Several at once? Click the words in the open island for a list with every file and how far it is.
 - **Set Up.** The choices that matter on one page, at the first start and in the menu.
 
 **Better**

@@ -219,11 +219,13 @@ It ends by itself when the time is up, when the battery reaches 20 or 10 percent
 
 ![A download in the open island](images/download.webp)
 
-A download shows its progress in the island. When it finishes, a short alert tells you. Click that alert to see the file in Finder. Several downloads at once show as one activity.
+A download shows its progress in the island. When it finishes, a short alert tells you. Click that alert to see the file in Finder.
+
+**Several at once?** They show as one activity, with how far they are together. Click the words, such as **4 downloads**, and the island folds out into a list: the name of every file, its percentage and how much of it is there. Click a file to see it in Finder. Another click on the words folds the list in. Eiland remembers whether it was open. With more than five downloads you see the first five, and how many there are more.
 
 This works for browsers and apps that share their progress with macOS and save in your **Downloads** folder. It was tested with Firefox and Chrome. Eiland does not need access to your files for this. Very small downloads are done before there is any progress to show, so you only get the alert.
 
-Chrome keeps the name of a file to itself until it has arrived, so there you see **Download** instead of the name.
+Chrome keeps the name of a file to itself until it has arrived, so there you see **Download** instead of the name. When a site does not tell how large a file is, you see how much has arrived and no percentage.
 
 ## Alerts and the privacy dot
 
@@ -270,7 +272,7 @@ These stay, because macOS has no switch for them that an app or you can use: the
 
 **How volume and brightness work.** While this is on, Eiland turns the keys for volume and brightness into F16 to F20 and sets the volume and the brightness itself. This needs no permission, and Eiland does not see what you type.
 
-- Press a key for one step. Hold it, and the level glides on until you let go, as fast as keys repeat on your Mac.
+- Press a key for one step. Hold it, and the level glides on until you let go. How fast follows the speed at which keys repeat on your Mac, up to twenty steps a second.
 - Hold **Option** and **Shift** for small steps. **Option** alone opens the settings for sound or displays, as you are used to. Not every version of macOS lets an app use these two combinations.
 - Behind the lock screen macOS has its keys again.
 - When Eiland quits or crashes, a small helper gives the keys back at once. Should a key ever stay silent, restart your Mac or run `/Applications/Eiland.app/Contents/Helpers/eiland give-back-keys`.
@@ -536,7 +538,7 @@ swift test
 
 They test the logic, the app without its window, and the real `eiland` command against the real server.
 
-The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. The number at the end picks a part: 1, 2, 3, 6 to 13, 20 to 26. Without a number they all run. Only part 1, which opens a menu, asks you to leave the Mac alone. Part 6 checks that the closed island is never drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links. Part 9 checks that icons make room and that the island steps back for a menu, so your own menu bar icons may move for a moment. Part 10 takes a picture of every page and every alert, with made-up songs, files and events. Part 11 follows the outline in every frame while the island moves, part 12 checks sizes, buttons and clicks, and part 13 tests what shows only in the island, with a keyboard and speakers that do not exist. Part 20 looks at Liquid Glass, and part 21 at screens that come and go. Part 22 is about the bars and the sound, 23 about video, 24 about keys that are held, 25 about updates and 26 about the page **Set Up**. Run part 25 only once at a time, because it starts small apps that share a name.
+The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. The number at the end picks a part: 1, 2, 3, 6 to 13, 20 to 27. Without a number they all run. Only part 1, which opens a menu, asks you to leave the Mac alone. Part 6 checks that the closed island is never drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links. Part 9 checks that icons make room and that the island steps back for a menu, so your own menu bar icons may move for a moment. Part 10 takes a picture of every page and every alert, with made-up songs, files and events. Part 11 follows the outline in every frame while the island moves, part 12 checks sizes, buttons and clicks, and part 13 tests what shows only in the island, with a keyboard and speakers that do not exist. Part 20 looks at Liquid Glass, and part 21 at screens that come and go. Part 22 is about the bars and the sound, 23 about video, 24 about keys that are held, 25 about updates and 26 about the page **Set Up**. Run part 25 only once at a time, because it starts small apps that share a name.
 
 ```bash
 swift build && mkdir -p .build/pictures/downloads && EILAND_DOWNLOADS=.build/pictures/downloads .build/debug/Eiland --selftest .build/pictures 2
