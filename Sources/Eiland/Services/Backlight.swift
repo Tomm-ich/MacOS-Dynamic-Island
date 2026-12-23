@@ -26,16 +26,27 @@ final class Backlight {
         return (active.filter { CGDisplayIsBuiltin($0) != 0 } + [CGMainDisplayID()]).first { can($0) }
     }
 
-    var isAdjustable: Bool { level != nil }
+    /// Replaceable, because a test must not change the screen of the Mac it runs on.
+    var read: () -> Double? = { nil }
+    var write: (Double) -> Bool = { _ in false }
 
-    var level: Double? {
+    init() {
+        read = { [weak self] in self?.measured }
+        write = { [weak self] in self?.set(to: $0) ?? false }
+    }
+
+    var isAdjustable: Bool { level != nil }
+    var level: Double? { read() }
+    /// - Returns: false when the screen did not take it.
+    func change(to level: Double) -> Bool { write(level) }
+
+    private var measured: Double? {
         guard let display, let get else { return nil }
         var value: Float = 0
         return get(display, &value) == 0 && (0...1).contains(value) ? Double(value) : nil
     }
 
-    /// - Returns: false when the screen did not take it.
-    func change(to level: Double) -> Bool {
+    private func set(to level: Double) -> Bool {
         guard let display, let set else { return false }
         return set(display, Float(level)) == 0
     }

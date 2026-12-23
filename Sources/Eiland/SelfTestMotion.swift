@@ -1,0 +1,282 @@
+#if DEBUG
+import AppKit
+import EilandCore
+import QuartzCore
+
+/// Takes a picture of a part of our own window at every frame of the screen. On a thread of its own, so that looking does
+/// not slow down what it looks at.
+final class FrameCamera: NSObject, @unchecked Sendable {
+    struct Shot { var time: Double, image: CGImage }
+    private let take: () -> CGImage?
+    private let lock = NSLock()
+    private var shots: [Shot] = []
+    private var link: CADisplayLink?
+    private var isDone = false
+
+    /// - Parameter area: in points from the top left corner of the window.
+    @MainActor init(_ panel: NSWindow, area: CGRect) {
+        typealias Take = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        let function = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage").map { unsafeBitCast($0, to: Take.self) }
+        let number = UInt32(panel.windowNumber), width = panel.frame.width
+        take = {
+            // Of a window out of sight macOS only gives all of it. Kept is only this part, or the memory would be full in seconds.
+            guard let all = function?(.null, CGWindowListOption.optionIncludingWindow.rawValue, number, CGWindowImageOption.boundsIgnoreFraming.rawValue)?.takeRetainedValue() else { return nil }
+            let scale = CGFloat(all.width) / width
+            guard let part = all.cropping(to: area.applying(.init(scaleX: scale, y: scale))),
+                  let context = CGContext(data: nil, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            context.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
+            return context.makeImage()
+        }
+        super.init()
+        link = (panel.screen ?? NSScreen.main)?.displayLink(target: self, selector: #selector(tick))
+        let thread = Thread { [self] in
+            link?.add(to: .current, forMode: .common)
+            while !isDone { RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.05)) }
+            link?.invalidate()
+        }
+        thread.qualityOfService = .userInteractive
+        thread.start()
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        guard let image = take() else { return }
+        lock.withLock { shots.append(Shot(time: link.timestamp, image: image)) }
+    }
+
+    func stop() -> [Shot] {
+        isDone = true
+        return lock.withLock { shots }
+    }
+}
+
+/// What the bar for volume and brightness did, frame by frame. In points, from where the bar begins.
+struct BarFilm {
+    struct Frame {
+        var time: Double
+        /// How far the white reaches. Nil while the bar is not really there.
+        var front: Double?
+        /// Both ends of the bar itself.
+        var start = 0.0, end = 0.0
+        /// How much of the picture beside it shows.
+        var icon = 0.0
+        /// How many pixels of everything else changed since the frame before.
+        var others = 0
+    }
+    var name: String
+    var frames: [Frame] = []
+    var shots: [FrameCamera.Shot]
+    /// When the keys went down.
+    var presses: [Double]
+    /// The first picture shows the bar of before.
+    var began: Double { presses.first ?? 0 }
+
+    static let size = CGSize(width: 300, height: 76)
+    /// The bar runs from 62 points after the left edge to 28 before the right one.
+    static let left = 16 + 62.0, right = 16 + 268 - 28.0
+
+    /// - Parameter middle: of the bar, in points from the top.
+    init(_ name: String, _ shots: [FrameCamera.Shot], middle: CGFloat, presses: [Double]) {
+        (self.name, self.shots, self.presses) = (name, shots, presses)
+        var before: [UInt8] = [], last: Double?
+        for shot in shots {
+            let width = shot.image.width, height = shot.image.height, scale = Double(width) / Double(Self.size.width)
+            var pixels = [UInt8](repeating: 0, count: width * height)
+            CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+                      bitmapInfo: CGImageAlphaInfo.none.rawValue)?.draw(shot.image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            let row = Int(Double(middle) * scale) * width, area = Int((Self.left - 8) * scale)..<Int((Self.right + 10) * scale)
+            var frame = Frame(time: shot.time - (presses.first ?? 0))
+            let line = area.map { Double(pixels[row + $0]) }, most = line.max() ?? 0
+            if most > 50, let first = line.firstIndex(where: { $0 > 30 }), let end = line.lastIndex(where: { $0 > 30 }), end - first > 200 {
+                let inner = line[first + 6...end - 6], low = inner.min() ?? 0, high = inner.max() ?? 0
+                frame.start = Double(first) / scale - 8
+                frame.end = Double(end + 1) / scale - 8
+                if high > low * 1.3 {
+                    let white = inner.reduce(0) { $0 + ($1 - low) / (high - low) } + 6
+                    frame.front = frame.start + white / scale
+                } else {
+                    // All of it is the same: full, or empty.
+                    let full = high > 100
+                    frame.front = full ? frame.end : frame.start
+                }
+                last = frame.front
+            } else { _ = last }
+            let icon = (x: Int(30 * scale)..<Int(70 * scale), y: Int((Double(middle) - 12) * scale)..<Int((Double(middle) + 12) * scale))
+            var sum = 0.0
+            for y in icon.y { for x in icon.x { sum += Double(pixels[y * width + x]) } }
+            frame.icon = sum / 255 / scale / scale
+            if before.count == pixels.count {
+                let bar = Int((Double(middle) - 7) * scale)..<Int((Double(middle) + 7) * scale)
+                for y in 0..<height {
+                    if icon.y.contains(y) || bar.contains(y) { continue }
+                    for x in 0..<width where abs(Int(pixels[y * width + x]) - Int(before[y * width + x])) > 6 { frame.others += 1 }
+                }
+            }
+            before = pixels
+            frames.append(frame)
+        }
+    }
+
+    /// Points per second, between every two frames of this stretch.
+    func speeds(_ part: ClosedRange<Double>) -> [(time: Double, speed: Double)] {
+        zip(frames, frames.dropFirst()).compactMap { a, b in
+            guard part.contains(b.time), let from = a.front, let to = b.front, b.time > a.time else { return nil }
+            return (b.time, (to - from) / (b.time - a.time))
+        }
+    }
+
+    /// The largest change of speed from one frame to the next.
+    func jerk(_ part: ClosedRange<Double>) -> Double {
+        let all = speeds(part)
+        return zip(all, all.dropFirst()).map { abs($1.speed - $0.speed) }.max() ?? 0
+    }
+
+    /// How often it stands still, between the first and the last movement of this stretch.
+    func stops(_ part: ClosedRange<Double>) -> Int {
+        let all = speeds(part).map { abs($0.speed) }, moves = all.filter { $0 > 2 }.sorted()
+        guard let first = all.firstIndex(where: { $0 > 2 }), let last = all.lastIndex(where: { $0 > 2 }), !moves.isEmpty else { return 0 }
+        let slow = moves[moves.count / 2] / 10
+        var count = 0, still = 0
+        for speed in all[first...last] {
+            still = speed < slow ? still + 1 : 0
+            if still == 2 { count += 1 }
+        }
+        return count
+    }
+
+    /// From the key to the first change that can be seen.
+    var delay: Double? {
+        guard let at = frames.lastIndex(where: { $0.time <= 0 && $0.front != nil }), let rest = frames[at].front else { return nil }
+        return frames[at...].first { $0.front.map { abs($0 - rest) > 0.15 } ?? false }?.time
+    }
+
+    var text: String {
+        frames.map { frame in
+            let front = frame.front.map { String(format: "%.2f", $0) } ?? "-"
+            return String(format: "%.1f\t", frame.time * 1000) + front + String(format: "\t%.1f\t%.1f\t%.1f\t%d", frame.start, frame.end, frame.icon, frame.others)
+        }.joined(separator: "\n")
+    }
+
+    /// The bar over time: every frame is one line of three pixels, from the top down.
+    func lines(middle: CGFloat) -> CGImage? {
+        guard let first = shots.first?.image else { return nil }
+        let scale = CGFloat(first.width) / Self.size.width, high = 3
+        guard let context = CGContext(data: nil, width: first.width, height: shots.count * high, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        for (index, shot) in shots.enumerated() {
+            guard let line = shot.image.cropping(to: CGRect(x: 0, y: middle * scale, width: CGFloat(first.width), height: 1)) else { continue }
+            context.draw(line, in: CGRect(x: 0, y: (shots.count - 1 - index) * high, width: first.width, height: high))
+        }
+        return context.makeImage()
+    }
+}
+
+/// Part 24 of the self test: motion that is asked for again before it is over. Every frame counts.
+extension SelfTest {
+    /// Where the bar is, in points from the top of the window.
+    private var barMiddle: CGFloat { model.metrics.floating ? 6 + PanelLayout.levelFloating.height / 2 : (model.metrics.height - 2 + PanelLayout.level.height - 4) / 2 }
+
+    /// Pictures of some moments below each other, so that one look tells how it went.
+    func strip(_ name: String, _ shots: [FrameCamera.Shot], columns: Int = 4) {
+        guard let first = shots.first?.image else { return }
+        let rows = (shots.count + columns - 1) / columns, width = first.width + 8, height = first.height + 8
+        guard let context = CGContext(data: nil, width: width * columns, height: height * rows, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        context.setFillColor(NSColor(srgbRed: 0.55, green: 0.75, blue: 0.85, alpha: 1).cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: width * columns, height: height * rows))
+        for (index, shot) in shots.enumerated() {
+            context.draw(shot.image, in: CGRect(x: index % columns * width + 4, y: (rows - 1 - index / columns) * height + 4, width: first.width, height: first.height))
+        }
+        save(context.makeImage(), name)
+    }
+
+    func motion() async {
+        let audio = model.audio, keyboard = model.levels, screen = model.backlight
+        var volume: Double? = 0.2, muted: Bool? = false, light = 0.5, writes = 0
+        audio.output = { 4_000_000_001 }
+        audio.readVolume = { _ in volume }
+        audio.writeVolume = { volume = $1; writes += 1; return true }
+        audio.isMuted = { _ in muted }
+        audio.writeMute = { muted = $1; return true }
+        audio.isWireless = { _ in false }
+        audio.outputChanged(announce: false)
+        screen.read = { light }
+        screen.write = { light = $0; writes += 1; return true }
+        let delay = NSEvent.keyRepeatDelay
+        var presses: [Double] = []
+        func down(_ key: LevelKey, _ modifier: Int = 0) { presses.append(CACurrentMediaTime()); keyboard.pressed(key.rawValue * 8 + modifier, down: true) }
+        func up(_ key: LevelKey, _ modifier: Int = 0) { keyboard.pressed(key.rawValue * 8 + modifier, down: false) }
+        func tap(_ key: LevelKey, _ modifier: Int = 0, times: Int = 1, every pause: Double = 0.11) async {
+            for _ in 0..<times { down(key, modifier); await wait(0.05); up(key, modifier); await wait(pause - 0.05) }
+        }
+        let area = CGRect(x: (controller.panel.frame.width - BarFilm.size.width) / 2, y: 0, width: BarFilm.size.width, height: BarFilm.size.height)
+        /// - Parameter shown: whether the bar is there already, at this level.
+        func film(_ name: String, from level: Double, shown: Bool = true, _ action: () async -> Void) async -> BarFilm {
+            (volume, muted) = (level, false)
+            if shown {
+                // Opened by a step down and up again.
+                await tap(level > 0.5 ? .volumeDown : .volumeUp)
+                await tap(level > 0.5 ? .volumeUp : .volumeDown)
+                await wait(0.75)
+            }
+            presses = []
+            writes = 0
+            let camera = FrameCamera(controller.panel, area: area)
+            await wait(0.12)
+            await action()
+            await wait(0.5)
+            let film = BarFilm(name, camera.stop(), middle: barMiddle, presses: presses)
+            save(film.lines(middle: barMiddle), "24-lines-" + name)
+            try? film.text.write(to: folder.appendingPathComponent("24-" + name + ".txt"), atomically: true, encoding: .utf8)
+            return film
+        }
+        func say(_ film: BarFilm, _ part: ClosedRange<Double>) {
+            print(String(format: "        %@: %d frames, moves after %.0f ms, most change of speed %.0f pt/s, %d stops, %d writes", film.name, film.frames.count, (film.delay ?? -1) * 1000, film.jerk(part), film.stops(part), writes))
+        }
+        model.alert.map { model.dismiss($0.id) }
+        away()
+
+        var one = await film("single", from: 0.5) { await tap(.volumeUp) }
+        say(one, 0...0.5)
+        one = await film("five", from: 0.3125) { await tap(.volumeUp, times: 5) }
+        say(one, 0...1)
+        one = await film("held-up", from: 0.1875) { down(.volumeUp); await wait(delay + 1.35); up(.volumeUp) }
+        say(one, 0...delay + 1.6)
+        say(one, delay...delay + 0.85)
+        one = await film("held-down", from: 0.875) { down(.volumeDown); await wait(delay + 1.4); up(.volumeDown) }
+        say(one, delay...delay + 0.85)
+        one = await film("held-part", from: 0.25) { down(.volumeUp); await wait(delay + 0.37); up(.volumeUp) }
+        say(one, 0...delay + 1)
+        one = await film("turns", from: 0.5) { for _ in 0..<3 { await tap(.volumeUp, every: 0.09); await tap(.volumeDown, every: 0.09) } }
+        say(one, 0...1)
+        one = await film("fine", from: 0.5) { await tap(.volumeUp, 5, times: 5); down(.volumeUp, 5); await wait(delay + 0.8); up(.volumeUp, 5) }
+        say(one, 0...2.5)
+        one = await film("mute", from: 0.625) { await tap(.mute); await wait(0.35); await tap(.mute); await wait(0.35) }
+        say(one, 0...1)
+        light = 0.25
+        one = await film("to-brightness", from: 0.75) { await tap(.brightnessUp); await wait(0.4); down(.brightnessUp); await wait(delay + 0.5); up(.brightnessUp) }
+        say(one, 0...2)
+        one = await film("at-the-top", from: 1) { await tap(.volumeUp, times: 3, every: 0.3) }
+        say(one, 0...1)
+        one = await film("at-the-bottom", from: 0) { await tap(.volumeDown, times: 3, every: 0.3) }
+        say(one, 0...1)
+        await wait(1.5)
+        check(model.alert == nil, "gone soon after the last key")
+        one = await film("while-closing", from: 0.5, shown: false) {
+            await tap(.volumeUp)
+            while model.alert != nil { await wait(0.004) }
+            await wait(0.07)
+            await tap(.volumeUp)
+        }
+        say(one, 0...2)
+        strip("24-while-closing", one.shots.filter { $0.time - one.presses[1] > -0.12 && $0.time - one.presses[1] < 0.42 })
+        await wait(1.6)
+        model.audio.onConnected("AirPods Pro", "airpods.pro", false)
+        await wait(0.8)
+        one = await film("over-an-alert", from: 0.5, shown: false) { await tap(.volumeUp); await wait(0.1); await tap(.volumeUp) }
+        strip("24-over-an-alert", one.shots.filter { $0.time - one.presses[0] > -0.02 && $0.time - one.presses[0] < 0.5 })
+        await wait(1.6)
+        while let alert = model.alert { model.dismiss(alert.id) }
+    }
+}
+#endif
