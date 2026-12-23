@@ -61,6 +61,8 @@ final class Preferences {
     /// The closed island takes as little room as it can.
     var keepsSmall: Bool { didSet { defaults.set(keepsSmall, forKey: "keepsSmall") } }
     var finish: Finish { didSet { defaults.set(finish.rawValue, forKey: "finish") } }
+    /// A short card when another song starts.
+    var showsNewSongs: Bool { didSet { defaults.set(showsNewSongs, forKey: "newSongs") } }
     /// The screen that was chosen in the menu. nil: the one with the notch.
     var screen: String? { didSet { defaults.set(screen, forKey: "screen") } }
     /// The user turned the calendar on. Until then Eiland does not even look whether it may.
@@ -81,6 +83,7 @@ final class Preferences {
         hidesInFullScreen = defaults.bool(forKey: "hidesInFullScreen")
         keepsSmall = defaults.bool(forKey: "keepsSmall")
         finish = defaults.string(forKey: "finish").flatMap(Finish.init) ?? .black
+        showsNewSongs = defaults.bool(forKey: "newSongs")
         screen = defaults.string(forKey: "screen")
         showsCalendar = defaults.bool(forKey: "calendar")
         shortcut = defaults.string(forKey: "shortcut").flatMap(Shortcut.init)

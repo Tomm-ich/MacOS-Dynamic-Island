@@ -45,6 +45,8 @@ final class IslandModel {
     let agenda = Agenda()
     /// Events that were announced. Once is enough.
     @ObservationIgnored private var toldEvents: Set<String> = []
+    let slide = TimeSlide()
+    let newSongs = NewSongs()
     /// Opened with the keyboard, so there is no pointer to keep it open.
     @ObservationIgnored private var byKeyboard = false { didSet { if byKeyboard != oldValue { shortcut.takeOver(byKeyboard) } } }
     @ObservationIgnored private var keysTask: Task<Void, Never>?
@@ -331,6 +333,9 @@ final class IslandModel {
 
     func wire() {
         music.onChange = { [weak self] in self?.musicChanged() }
+        music.onSkip = { [weak self] in self?.newSongs.skipped() }
+        newSongs.tell = { [weak self] in self?.showSong($0, late: $1) }
+        slide.onTurn = { [weak self] in self?.slideTurned($0) }
         timer.onChange = { [weak self] in self?.timerChanged() }
         timer.onFinish = { [weak self] in self?.timerFinished($0, ended: $1) }
         power.onPlugChange = { [weak self] in self?.show(.power($0), feature: .power) }
@@ -404,6 +409,7 @@ final class IslandModel {
 
     private func musicChanged() {
         playerMoved()
+        newSongs.heard(music)
         pauseTask?.cancel()
         guard preferences.isOn(.music), music.track != nil else { return remove(Self.musicID) }
         if music.isPlaying {
@@ -479,7 +485,8 @@ final class IslandModel {
     private func timerFinished(_ total: TimeInterval, ended: Date) {
         // The Mac slept through it. An alarm in the middle of something else, hours later, helps nobody.
         guard -ended.timeIntervalSinceNow < 120 else { show(.timerMissed(total, ended: ended, timer.kind)); return }
-        page = nil
+        // Not out of the hands of someone who is choosing more time. It rings all the same.
+        if !slide.isDragging { page = nil }
         show(.timerDone(total, timer.kind))
         ringTask?.cancel()
         ringTask = Task { [weak self] in
@@ -638,6 +645,27 @@ final class IslandModel {
         hide(Self.eventPrefix + event)
     }
 
+    /// The card that is there goes on to the next song. Not over an open island, nor over the player itself.
+    /// - Parameter late: only the cover is new, for a card that may be gone already.
+    private func showSong(_ song: SongCard, late: Bool) {
+        guard preferences.showsNewSongs, preferences.isOn(.music), page == nil, !locked,
+              !playerInFront.shows(music.track?.player.rawValue) else { return }
+        guard let index = alerts.firstIndex(where: \.isSong) else {
+            if !late { show(.song(song)) }
+            return
+        }
+        alerts[index].kind = .song(song)
+        if late { return }
+        alerts[index].created = Date()
+        if index == 0 { runAlerts() }
+    }
+
+    private func slideTurned(_ on: Bool) {
+        shortcut.takeEscape(on)
+        // It rang in the meantime, and now there is room for its button.
+        if !on, ringing != nil, page == .home { page = nil }
+    }
+
     /// Goes from "Plugged In" to "Charging" while it is on screen, but is no news by itself.
     private func chargingChanged(_ reading: PowerMonitor.Reading) {
         guard let index = alerts.firstIndex(where: { if case .power = $0.kind { true } else { false } }) else { return }
@@ -674,6 +702,7 @@ final class IslandModel {
 
     func screenLocked() {
         locked = true
+        slide.end()
         alertTask?.cancel()
         collapse()
         // The lock screen is not ours, and there the keys have to work as well.
@@ -997,6 +1026,7 @@ final class IslandModel {
 
     private func key(_ key: ShortcutKeys.Key) {
         guard !locked else { return }
+        if slide.isDragging { if key == .close { slide.callOff() }; return }
         switch key {
         case .open:
             // A ringing timer comes first: these keys stop it.
@@ -1053,6 +1083,7 @@ final class IslandModel {
     }
 
     private func pageChanged() {
+        if page != .home { slide.end() }
         if page == nil { byKeyboard = false; keysTask?.cancel() }
         // An open island covers the alerts, so their time stands still.
         if page == nil { leftBehind = nil; runAlerts() } else { alertTask?.cancel() }
@@ -1207,6 +1238,7 @@ final class IslandModel {
         // With a call, the activity has the button for it. Joining takes a click on purpose.
         case .event(let event, _) where event.call != nil && stack.contains(Self.eventPrefix + event.id): return expand(.activity(Self.eventPrefix + event.id))
         case .event: agenda.openCalendar()
+        case .song where stack.contains(Self.musicID): return expand(.activity(Self.musicID))
         // Nothing to go to, so show the activity itself.
         case .taskNews(let task) where task.source == nil && stack.contains(task.id): return expand(.activity(task.id))
         case .taskDone(let task, _, _), .taskNews(let task): task.source.map(openApp)
@@ -1344,6 +1376,7 @@ final class IslandModel {
         case .downloaded: tr("Your download is done", "Je download is klaar")
         case .duplicate(let duplicate): duplicate.question
         case .level: ""
+        case .song(let song): [song.title, song.artist].filter { !$0.isEmpty }.joined(separator: ", ")
         case .solved(let duplicate): duplicate.name + ": " + tr("only in the island now", "nu alleen in het eiland")
         case .taskNews(let task): [task.title, task.value, task.detail].compactMap { $0 }.joined(separator: ", ")
         case .event(let event, let minutes): [event.title, IslandAlert.inMinutes(minutes), event.place].compactMap { $0 }.joined(separator: ", ")

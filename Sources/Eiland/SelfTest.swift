@@ -87,13 +87,13 @@ final class SelfTest {
             await wait(0.5)
             if !chosen { check(mode == .click, "a click opens the island, unless someone chose otherwise") }
             if part == nil || part == 1 { await alertsAndPointer() }
-            if part == nil || part == 2 { await activities() }
-            if part == nil || part == 3 { await tasksAndTimer() }
+            if part == nil || part == 2 { await activities(); await shuffleAndRepeat() }
+            if part == nil || part == 3 { await tasksAndTimer(); await slideToATime() }
             if part == nil || part == 6 { outline(); await besideTheIcons() }
             if part == nil || part == 7 { await inTheRoomOfARealMac(); await clearSwaps() }
             if part == nil || part == 8 { await callsAndStates(); await yourOwn() }
             if part == nil || part == 9 { await besideTheMenus() }
-            if part == nil || part == 10 { await pages(); await smallPictures() }
+            if part == nil || part == 10 { await pages(); await playerExtras(); await smallPictures() }
             if part == nil || part == 11 { await shapeOnTheWay() }
             if part == nil || part == 12 { await asDrawn(); await dots(); await roundButtons(); await clicks() }
             if part == nil || part == 13 { await duplicates(); await levels() }

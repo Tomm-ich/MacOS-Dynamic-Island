@@ -100,6 +100,7 @@ struct IslandAlert: Equatable, Identifiable {
         case duplicate(Duplicate)
         case solved(Duplicate)
         case level(Level)
+        case song(SongCard)
         /// An eiland:// link with something wrong in it.
         case linkFailed(String)
     }
@@ -114,6 +115,7 @@ struct IslandAlert: Equatable, Identifiable {
         case .power, .status, .connected, .unlocked, .solved, .linkFailed: Date().timeIntervalSince(created) > 8
         case .level: Date().timeIntervalSince(created) > 2
         case .event(let event, _): event.start <= Date()
+        case .song: Date().timeIntervalSince(created) > 5
         default: false
         }
     }
@@ -121,6 +123,7 @@ struct IslandAlert: Equatable, Identifiable {
     /// Also one that no longer rings.
     var isAboutTimer: Bool { if case .timerMissed = kind { true } else { isTimer } }
     var isLevel: Bool { if case .level = kind { true } else { false } }
+    var isSong: Bool { if case .song = kind { true } else { false } }
     /// Something happened that you would want to know when you come back.
     var waitsForYou: Bool {
         switch kind {
@@ -128,14 +131,15 @@ struct IslandAlert: Equatable, Identifiable {
         default: false
         }
     }
-    /// Short and small. No reason to move the icons in the menu bar.
-    var sparesIcons: Bool { kind == .unlocked || isLevel }
+    /// Short and small, or there with every song. No reason to move the icons in the menu bar.
+    var sparesIcons: Bool { kind == .unlocked || isLevel || isSong }
 
     var seconds: Double {
         switch kind {
         case .welcome: 7
         case .power, .status, .unlocked: 2.5
         case .connected, .solved: 3.5
+        case .song: 3
         case .duplicate, .event: 8
         case .level: 1.4
         case .lowBattery, .taskDone, .taskNews, .downloaded, .linkFailed: 5
@@ -222,6 +226,8 @@ extension IslandAlert {
             }
             return AlertFace(symbol: "timer", color: .orange, title: tr("Timer Done", "Timer klaar"),
                              detail: tr("\(clockText(total)), ended at \(time)", "\(clockText(total)), afgelopen om \(time)"), state: AlertFace.good)
+        case .song(let song):
+            return AlertFace(symbol: "music.note", title: song.title, detail: song.artist, accessory: SongAlert.extraWidth)
         case .linkFailed(let why):
             return AlertFace(symbol: "link", title: tr("This Link Does Not Work", "Deze link werkt niet"), detail: why, state: AlertFace.careful(.orange), wraps: true)
         case .taskDone(let task, let success, let elapsed):
