@@ -16,15 +16,27 @@ final class BandsTests: XCTestCase {
     /// A kick drum on every half second, which is 120 beats per minute.
     private func kick(_ t: Double) -> Double {
         let beat = t.truncatingRemainder(dividingBy: 0.5)
-        return tone(1, 50 * beat + 1.8 * (1 - exp(-beat / 0.03))) * exp(-beat / 0.1) * 0.8
+        let slide: Double = 1 - exp(-beat / 0.03), fade: Double = exp(-beat / 0.1)
+        return tone(1, 50 * beat + 1.8 * slide) * fade * 0.8
     }
     /// A drum, a bass, some chords and a high hat.
     private func song(_ seconds: Double, rate: Double = 48_000) -> [Float] {
         var noise = Noise()
         return sound(seconds, rate: rate) { t in
-            let hat = noise.next() * exp(-t.truncatingRemainder(dividingBy: 0.25) / 0.03) * 0.15, root = [220, 174.6, 261.6, 196][Int(t) % 4]
-            let voice = (0.5 + 0.5 * self.tone(3.1, t)) * (1...8).reduce(0.0) { $0 + self.tone(root * 1.5 * Double($1), t) / Double($1) } * 0.1
-            return tanh((self.kick(t) + hat + self.tone(root / 4, t) * 0.3 + voice) * 1.2) * 0.8
+            // In small steps, or the compiler of an older Xcode gives up on it.
+            let stroke: Double = t.truncatingRemainder(dividingBy: 0.25)
+            let hat: Double = noise.next() * exp(-stroke / 0.03) * 0.15
+            let roots: [Double] = [220, 174.6, 261.6, 196]
+            let root: Double = roots[Int(t) % 4]
+            var chord: Double = 0
+            for part in 1...8 {
+                let number = Double(part)
+                chord += self.tone(root * 1.5 * number, t) / number
+            }
+            let swell: Double = 0.5 + 0.5 * self.tone(3.1, t)
+            let voice: Double = swell * chord * 0.1, bass: Double = self.tone(root / 4, t) * 0.3
+            let all: Double = self.kick(t) + hat + bass + voice
+            return tanh(all * 1.2) * 0.8
         }
     }
 
@@ -42,7 +54,8 @@ final class BandsTests: XCTestCase {
 
     private func spread(_ values: [Float]) -> Float {
         let mean = values.reduce(0, +) / Float(values.count)
-        return (values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Float(values.count)).squareRoot()
+        let squares: [Float] = values.map { ($0 - mean) * ($0 - mean) }
+        return (squares.reduce(0, +) / Float(values.count)).squareRoot()
     }
 
     // MARK: From sound to levels
