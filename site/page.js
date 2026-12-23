@@ -1,6 +1,6 @@
 // What this page does around its islands. Nothing here talks to a server.
-import { Island, perform, NOTCH, PILL, BELOW } from './island.js';
-import { call, CHARGED, BUDS, GOAL, MEETING, download, once, say } from './scenes.js';
+import { Island, perform, FILM, NOTCH, PILL, BELOW } from './island.js';
+import { call, CHARGED, BUDS, GOAL, MEETING, download, held, louder, once, say } from './scenes.js';
 import { files } from './files.js';
 
 const $ = selector => document.querySelector(selector), $$ = selector => [...document.querySelectorAll(selector)];
@@ -23,7 +23,7 @@ $('#bar-island').classList.add('away');
 
 /// The page has one island at a time. What runs in the first one goes on in the bar while you read.
 function hand(from, to) {
-  Object.assign(to, { order: [...from.order], tasks: { ...from.tasks }, timer: from.timer, song: from.song, playing: from.playing, position: from.position, since: from.since, page: null, alert: null });
+  Object.assign(to, { order: [...from.order], tasks: { ...from.tasks }, timer: from.timer, song: from.song, film: from.film, playing: from.playing, position: from.position, since: from.since, page: null, alert: null });
   to.key = null;
   to.render();
 }
@@ -100,9 +100,12 @@ for (const shot of $$('[data-shot]')) {
 }
 
 // Off until you turn it on. Then it shows what it does right away.
-const songs = $('#songs');
-songs.addEventListener('change', () => { const { music } = shots; music.listeners.forEach(call => call()); music.touched = true; music.setNewSongs(songs.checked); });
-shots.music.onChange = () => { songs.checked = shots.music.newSongs; };
+const songs = $('#songs'), watch = $('#watch'), { music } = shots;
+const take = () => { music.listeners.forEach(call => call()); music.touched = true; };
+music.onChange = () => { songs.checked = music.newSongs; watch.textContent = music.film ? 'Play a song' : 'Play a video'; };
+songs.addEventListener('change', () => { take(); music.setNewSongs(songs.checked); music.onChange(); });
+// The island has room for one of them. The video takes the place of the song.
+watch.addEventListener('click', () => { take(); if (music.film) music.play(); else music.watch(FILM); music.open('music'); music.onChange(); say(`Now playing: ${music.track.title}, ${music.track.artist}`); });
 
 // MARK: Files
 
@@ -126,10 +129,10 @@ const TRY = {
   music: i => { i.play(i.song + (i.playing ? 1 : 0)); i.open('music'); },
   timer: i => { i.start(300); i.open('timer'); },
   download: i => { i.close(); download(i); },
-  volume: i => i.setLevel('volume', i.level.volume >= 1 ? 0.25 : i.level.volume + 1 / 16),
   goal: i => i.show(GOAL, 4),
 };
 $$('[data-try]').forEach(button => button.addEventListener('click', () => { play.listeners.forEach(call => call()); TRY[button.dataset.try](play); }));
+louder($('#turn-up'), play);
 
 // MARK: Focus
 
@@ -201,18 +204,25 @@ layTray();
 
 // MARK: Volume
 
-const loud = new Island($('#volume-island'));
-$('#once').addEventListener('change', louder);
-$('#louder').addEventListener('click', louder);
-function louder() {
-  const value = loud.level.volume >= 1 ? 0.25 : loud.level.volume + 1 / 16, popup = $('#volume .popup'), only = $('#once').checked;
-  if (only) loud.setLevel('volume', value); else loud.level.volume = value;
-  popup.querySelector('i').style.width = `${value * 100}%`;
-  popup.classList.toggle('on', !only);
-  clearTimeout(louder.over);
-  louder.over = setTimeout(() => popup.classList.remove('on'), 1400);
+const loud = new Island($('#volume-island')), popup = $('#volume .popup'), only = $('#once');
+let leaving, steps;
+/// The pop-up of macOS goes from step to step, also while the key is held.
+function step() {
+  if (loud.volume >= 1 && !popup.classList.contains('on')) loud.volume = 0.25;
+  loud.volume = Math.min(1, loud.volume + 1 / 16);
+  popup.querySelector('i').style.width = `${loud.volume * 100}%`;
+  popup.classList.add('on');
+  clearTimeout(leaving);
+  leaving = setTimeout(() => popup.classList.remove('on'), 1400);
 }
-once($('#volume'), louder);
+const press = () => { if (only.checked) { popup.classList.remove('on'); loud.louder(); } else step(); };
+held($('#louder'), {
+  press,
+  hold: () => { if (only.checked) loud.hold(); else steps = setInterval(step, 100); },
+  release: () => { clearInterval(steps); loud.letGo(); say(`Volume ${Math.round(loud.volume * 100)}%`); },
+});
+only.addEventListener('change', () => { loud.dismiss(); press(); });
+once($('#volume'), press);
 
 // MARK: Terminal
 
@@ -325,7 +335,7 @@ function run(line) {
       });
       return print(lines.join('\n') || 'Nothing in the island right now');
     }
-    case 'version': case '--version': return print('Eiland 3.3');
+    case 'version': case '--version': return print('Eiland 3.4');
     case 'help': case '--help': case '-h': case undefined: return print('eiland run, start, update, stop, timer, status, demo');
     case 'demo': return perform(desk, [[0, i => i.play(0)], [900, i => i.open('music')], [2200, i => i.show(BUDS, 2.5)], [2900, i => i.show(GOAL, 3)]]);
     default: return print(`unknown command '${verb}'. Try: eiland help`);

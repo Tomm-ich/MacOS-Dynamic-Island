@@ -53,6 +53,26 @@ export const once = (element, call, amount = 0.6) => {
   const watch = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { watch.disconnect(); call(); } }, { threshold: amount });
   watch.observe(element);
 };
+/// A button that works like a key for more volume: one step at once, and after a moment it glides until it is let go.
+export function held(button, { press, hold, release }) {
+  let wait = 0, by = null;
+  const down = how => { if (by) return; by = how; press(); wait = setTimeout(hold, 380); };
+  const up = () => { if (!by) return; by = null; clearTimeout(wait); release(); };
+  button.classList.add('keyed');
+  button.addEventListener('pointerdown', event => { if (!event.button) { button.setPointerCapture(event.pointerId); down('pointer'); } });
+  for (const name of ['pointerup', 'pointercancel', 'blur']) button.addEventListener(name, up);
+  button.addEventListener('contextmenu', event => { if (by) event.preventDefault(); });
+  button.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); down('key'); } });
+  button.addEventListener('keyup', up);
+  // A screen reader presses it without a pointer or a key.
+  button.addEventListener('click', event => { if (!event.detail && !by) { down('click'); up(); } });
+}
+/// The same for the bar in an island. It says how loud it is once it is let go.
+export const louder = (button, island, before = () => {}) => held(button, {
+  press: () => { before(); island.listeners.forEach(call => call()); island.touched = true; island.louder(); },
+  hold: () => island.hold(),
+  release: () => { island.letGo(); say(`Volume ${Math.round(island.volume * 100)}%`); },
+});
 /// For whoever listens to the page.
 export const say = text => {
   const place = document.querySelector('#hear');
