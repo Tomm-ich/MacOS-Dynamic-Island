@@ -210,6 +210,31 @@ extension SelfTest {
         save(context.makeImage(), name)
     }
 
+    /// Belongs to part 10: every face of the bar for volume and brightness.
+    func levelPictures() async {
+        while let alert = model.alert { model.dismiss(alert.id) }
+        let audio = model.audio, level = model.backlight.read, write = model.backlight.write
+        var volume: Double? = 0.5, muted: Bool? = false
+        audio.output = { 4_000_000_001 }
+        audio.readVolume = { _ in volume }
+        audio.writeVolume = { volume = $1; return true }
+        audio.isMuted = { _ in muted }
+        audio.writeMute = { muted = $1; return true }
+        audio.isWireless = { _ in false }
+        audio.outputChanged(announce: false)
+        (model.backlight.read, model.backlight.write) = ({ 0.75 }, { _ in true })
+        for (name, key, start) in [("volume", LevelKey.volumeUp, 0.5), ("volume-low", .volumeDown, 0.125), ("volume-full", .volumeUp, 1), ("volume-off", .volumeDown, 0.0625), ("volume-silent", .mute, 0.5),
+                                   ("brightness", .brightnessUp, 0.5), ("volume-none", .volumeUp, nil)] as [(String, LevelKey, Double?)] {
+            (volume, muted) = (start, false)
+            model.changeLevel(key, fine: false, shift: false)
+            check(model.alert?.isLevel == true, "a key shows its bar: \(name)")
+            await look(name)
+            while let alert = model.alert { model.dismiss(alert.id) }
+            await wait(0.5)
+        }
+        (model.backlight.read, model.backlight.write) = (level, write)
+    }
+
     func motion() async {
         let audio = model.audio, keyboard = model.levels, screen = model.backlight
         var volume: Double? = 0.2, muted: Bool? = false, light = 0.5, writes = 0

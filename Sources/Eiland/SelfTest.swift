@@ -93,7 +93,7 @@ final class SelfTest {
             if part == nil || part == 7 { await inTheRoomOfARealMac(); await clearSwaps() }
             if part == nil || part == 8 { await callsAndStates(); await yourOwn() }
             if part == nil || part == 9 { await besideTheMenus() }
-            if part == nil || part == 10 { await pages(); await playerExtras(); await smallPictures() }
+            if part == nil || part == 10 { await pages(); await playerExtras(); await levelPictures(); await smallPictures() }
             if part == nil || part == 11 { await shapeOnTheWay() }
             if part == nil || part == 12 { await asDrawn(); await dots(); await roundButtons(); await clicks() }
             if part == nil || part == 13 { await duplicates(); await levels() }

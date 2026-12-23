@@ -1,3 +1,4 @@
+import EilandCore
 import SwiftUI
 
 /// A picture that makes way for another one: it shrinks, and the next one grows from there. The effect that symbols have
@@ -6,37 +7,29 @@ struct TurningSymbol<Face: View>: View {
     var name: String
     @ViewBuilder var face: (String) -> Face
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The pictures in a row, and which one it is. The one before this is where it came from.
-    @State private var row: [String]
-    @State private var place = 0
+    @State private var row: PictureRow
 
     init(name: String, @ViewBuilder face: @escaping (String) -> Face) {
         (self.name, self.face) = (name, face)
-        _row = State(initialValue: [name])
+        _row = State(initialValue: PictureRow(name))
     }
 
     var body: some View {
-        Turn(place: Double(place), row: row, face: face)
-            .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: place)
-            .onChange(of: name) {
-                if place > 0, row[place - 1] == name { place -= 1 } else {
-                    row = row.prefix(place + 1) + [name]
-                    place += 1
-                }
-            }
+        Turn(way: Double(row.place), row: row, face: face)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: row.place)
+            .onChange(of: name) { row.turn(to: name) }
     }
 
     private struct Turn: View, Animatable {
-        var place: Double
-        var row: [String]
+        var way: Double
+        var row: PictureRow
         var face: (String) -> Face
-        var animatableData: Double { get { place } set { place = newValue } }
+        var animatableData: Double { get { way } set { way = newValue } }
 
         var body: some View {
-            // Large at every whole number, and nearly gone halfway.
-            let size = abs(cos(.pi * place)), index = min(row.count - 1, max(0, Int(place.rounded())))
-            face(row[index]).contentTransition(.identity)
-                .scaleEffect(0.4 + 0.6 * size).opacity(min(1, size * 2.5))
+            let (name, size) = row.face(at: way)
+            // Faded where one changes into the other, so that nobody sees that happen.
+            face(name).contentTransition(.identity).scaleEffect(0.4 + 0.6 * size).opacity(min(1, size * 2.5))
         }
     }
 }

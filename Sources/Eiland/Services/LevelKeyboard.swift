@@ -131,7 +131,7 @@ final class LevelKeyboard {
         onKey(key, fine, modifier == shiftKey)
         // Whoever turned off the repeating of keys gets a step for a press and nothing more.
         let rhythm = rhythm()
-        guard key != .mute, rhythm.interval < 1 else { return }
+        guard key != .mute, rhythm.interval < 10 else { return }
         held = (key, fine, false)
         holding = Task { [weak self] in
             // Sooner than a letter repeats, so that the first step hardly comes to a stop, but later than any tap lasts.
