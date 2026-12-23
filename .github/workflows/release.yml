@@ -4,17 +4,23 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+# What builds and tests cannot change anything here. Only the last step of a release can.
 permissions:
-  contents: write
+  contents: read
 jobs:
-  release:
+  build:
     runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - name: Check that the tag matches the version of the app
+        with:
+          # With the tags, for the number of the version before.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the version
         if: github.ref_type == 'tag'
-        run: grep -Fqx "VERSION=${GITHUB_REF_NAME#v}" scripts/build-app.sh
+        shell: bash
+        run: ./scripts/check-release.sh "$GITHUB_REF_NAME" 2>&1 | sed 's/^/::error::/'
       - name: Check that the certificate is there
         # Installed copies only accept an update that is signed with it.
         if: github.ref_type == 'tag'
@@ -30,7 +36,8 @@ jobs:
         run: ./scripts/package.sh 2>&1 | tee package.log || { grep -v "^\[" package.log | tail -9 | sed 's/^/::error::/'; exit 1; }
         env:
           EILAND_IDENTITY: "-"
-          EILAND_CERTIFICATE: ${{ secrets.EILAND_CERTIFICATE }}
+          # Nothing but a release needs the key.
+          EILAND_CERTIFICATE: ${{ github.ref_type == 'tag' && secrets.EILAND_CERTIFICATE || '' }}
       - name: Say how it was signed
         run: grep -h "^Signed" package.log | sed 's/^/::notice::/'
       - name: Check the signature
@@ -39,8 +46,32 @@ jobs:
         run: |
           hash="$(sed -nE 's/.*"([0-9A-F]{40})".*/\1/p' Sources/EilandCore/Update.swift | head -1)"
           codesign --verify --strict --deep -R="identifier \"local.eiland\" and certificate leaf = H\"$hash\"" dist/Eiland.app
-      - name: Publish
+      - name: Keep the downloads
         if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: downloads
+          path: |
+            dist/Eiland.dmg
+            dist/Eiland.zip
+            .github/release-notes.md
+          include-hidden-files: true
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: downloads
+      - name: Publish
         run: gh release create "$GITHUB_REF_NAME" dist/Eiland.dmg dist/Eiland.zip --verify-tag --title "Eiland ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
