@@ -72,6 +72,8 @@ struct Level: Equatable {
     var value: Double?
     var off = false
     var isBrightness = false
+    /// What it was before the key.
+    var before: Double?
 }
 
 struct IslandAlert: Equatable, Identifiable {
@@ -135,6 +137,9 @@ struct IslandAlert: Equatable, Identifiable {
     /// Short and small, or there with every song. No reason to move the icons in the menu bar.
     var sparesIcons: Bool { kind == .unlocked || isLevel || isSong }
 
+    /// After the last key.
+    static let levelSeconds = 1.4
+
     var seconds: Double {
         switch kind {
         case .welcome: 7
@@ -142,7 +147,7 @@ struct IslandAlert: Equatable, Identifiable {
         case .connected, .solved: 3.5
         case .song: 3
         case .duplicate, .event: 8
-        case .level: 1.4
+        case .level: Self.levelSeconds
         case .lowBattery, .taskDone, .taskNews, .downloaded, .files, .linkFailed: 5
         // Long enough to decide about the next round.
         case .timerMissed(_, _, let kind): kind == .plain ? 8 : 20

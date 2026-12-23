@@ -72,13 +72,15 @@ struct BarFilm {
     var began: Double { presses.first ?? 0 }
 
     static let size = CGSize(width: 300, height: 76)
+    /// How bright the bar is, where it is not white.
+    static let track = 71.0, off = 154.0
     /// The bar runs from 62 points after the left edge to 28 before the right one.
     static let left = 16 + 62.0, right = 16 + 268 - 28.0
 
     /// - Parameter middle: of the bar, in points from the top.
     init(_ name: String, _ shots: [FrameCamera.Shot], middle: CGFloat, presses: [Double]) {
         (self.name, self.shots, self.presses) = (name, shots, presses)
-        var before: [UInt8] = [], last: Double?
+        var before: [UInt8] = []
         for shot in shots {
             let width = shot.image.width, height = shot.image.height, scale = Double(width) / Double(Self.size.width)
             var pixels = [UInt8](repeating: 0, count: width * height)
@@ -86,21 +88,15 @@ struct BarFilm {
                       bitmapInfo: CGImageAlphaInfo.none.rawValue)?.draw(shot.image, in: CGRect(x: 0, y: 0, width: width, height: height))
             let row = Int(Double(middle) * scale) * width, area = Int((Self.left - 8) * scale)..<Int((Self.right + 10) * scale)
             var frame = Frame(time: shot.time - (presses.first ?? 0))
-            let line = area.map { Double(pixels[row + $0]) }, most = line.max() ?? 0
-            if most > 50, let first = line.firstIndex(where: { $0 > 30 }), let end = line.lastIndex(where: { $0 > 30 }), end - first > 200 {
-                let inner = line[first + 6...end - 6], low = inner.min() ?? 0, high = inner.max() ?? 0
-                frame.start = Double(first) / scale - 8
-                frame.end = Double(end + 1) / scale - 8
-                if high > low * 1.3 {
-                    let white = inner.reduce(0) { $0 + ($1 - low) / (high - low) } + 6
-                    frame.front = frame.start + white / scale
-                } else {
-                    // All of it is the same: full, or empty.
-                    let full = high > 100
-                    frame.front = full ? frame.end : frame.start
-                }
-                last = frame.front
-            } else { _ = last }
+            let line = area.map { Double(pixels[row + $0]) }, white = line.max() ?? 0
+            // White, or grey while the sound is off. Anything else is a bar that comes in or goes out.
+            let dark = line.contains { abs($0 - Self.track) < 4 }, full = abs(white - 255) < 4 || abs(white - Self.off) < 4
+            if full || abs(white - Self.track) < 4, let first = line.firstIndex(where: { $0 > 20 }), let last = line.lastIndex(where: { $0 > 20 }), last - first > 200 {
+                let ends = (Double(first) + 1 - min(1, line[first] / line[first + 1]), Double(last) + min(1, line[last] / line[last - 1]))
+                (frame.start, frame.end) = (ends.0 / scale - 8, ends.1 / scale - 8)
+                let covered = line[(first + 1)..<last].reduce(0) { $0 + max(0, $1 - Self.track) / (white - Self.track) } + Double(first) + 1
+                frame.front = !full ? frame.start : dark ? covered / scale - 8 : frame.end
+            }
             let icon = (x: Int(30 * scale)..<Int(70 * scale), y: Int((Double(middle) - 12) * scale)..<Int((Double(middle) + 12) * scale))
             var sum = 0.0
             for y in icon.y { for x in icon.x { sum += Double(pixels[y * width + x]) } }
@@ -177,7 +173,8 @@ extension SelfTest {
     private var barMiddle: CGFloat { model.metrics.floating ? 6 + PanelLayout.levelFloating.height / 2 : (model.metrics.height - 2 + PanelLayout.level.height - 4) / 2 }
 
     /// Pictures of some moments below each other, so that one look tells how it went.
-    func strip(_ name: String, _ shots: [FrameCamera.Shot], columns: Int = 4) {
+    func strip(_ name: String, _ all: [FrameCamera.Shot], every step: Int = 3, columns: Int = 4) {
+        let shots = all.indices.filter { $0 % step == 0 }.map { all[$0] }
         guard let first = shots.first?.image else { return }
         let rows = (shots.count + columns - 1) / columns, width = first.width + 8, height = first.height + 8
         guard let context = CGContext(data: nil, width: width * columns, height: height * rows, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -253,11 +250,14 @@ extension SelfTest {
         say(one, 0...2.5)
         one = await film("mute", from: 0.625) { await tap(.mute); await wait(0.35); await tap(.mute); await wait(0.35) }
         say(one, 0...1)
+        strip("24-mute", one.shots.filter { $0.time - one.began > -0.02 && $0.time - one.began < 0.95 }, every: 4)
         light = 0.25
         one = await film("to-brightness", from: 0.75) { await tap(.brightnessUp); await wait(0.4); down(.brightnessUp); await wait(delay + 0.5); up(.brightnessUp) }
         say(one, 0...2)
+        strip("24-to-brightness", one.shots.filter { $0.time - one.began > -0.02 && $0.time - one.began < 0.6 })
         one = await film("at-the-top", from: 1) { await tap(.volumeUp, times: 3, every: 0.3) }
         say(one, 0...1)
+        strip("24-at-the-top", one.shots.filter { $0.time - one.began > -0.02 && $0.time - one.began < 0.3 }, every: 2)
         one = await film("at-the-bottom", from: 0) { await tap(.volumeDown, times: 3, every: 0.3) }
         say(one, 0...1)
         await wait(1.5)

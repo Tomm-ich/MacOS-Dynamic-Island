@@ -94,18 +94,29 @@ final class AudioMonitor {
         AudioProperty($0, kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeOutput).set(UInt32($1 ? 1 : 0))
     }
 
+    var isAdjustable: Bool { readVolume(current) != nil }
+
+    /// While a key is held. Sound that has moved to another device in the meantime must not get the level of this one.
+    func glide(to level: Double) -> Bool { output() == current && writeVolume(current, level) }
+
+    /// How it is at this level, where a held key brought it.
+    func level(at value: Double) -> Level { face(value, muted: value == 0 || (isMuted(current) ?? (beforeMute != nil))) }
+
+    /// Speakers say how loud with their waves. Headphones are easier to recognize as themselves.
+    private func face(_ level: Double?, muted: Bool, before: Double? = nil) -> Level {
+        Level(symbol: muted ? "speaker.slash.fill" : isWireless(current) ? outputSymbol : "speaker.wave.3.fill", value: level, off: muted, before: before)
+    }
+
     /// Does what the key says, and tells how it is after that. Without a level the device cannot be changed from here.
-    func press(_ key: LevelKey, fine: Bool) -> Level {
+    /// - Parameter known: where this device is, or will be in a moment. Right after a change it may still tell something else.
+    func press(_ key: LevelKey, fine: Bool, from known: Double? = nil) -> Level {
+        var known = known
         // Sound can move to another device at any moment.
-        if output() != current { outputChanged(announce: false) }
+        if output() != current { outputChanged(announce: false); known = nil }
         let device = current, silent = isMuted(device) ?? (beforeMute != nil)
-        // Speakers say how loud with their waves. Headphones are easier to recognize as themselves.
-        func result(_ level: Double?, muted: Bool) -> Level {
-            Level(symbol: muted ? "speaker.slash.fill" : isWireless(device) ? outputSymbol : "speaker.wave.3.fill", value: level, off: muted)
-        }
-        guard let level = readVolume(device) else {
-            guard key == .mute, isMuted(device) != nil else { return result(nil, muted: silent) }
-            return result(nil, muted: mute(device, !silent) ? !silent : silent)
+        guard let level = known ?? readVolume(device) else {
+            guard key == .mute, isMuted(device) != nil else { return face(nil, muted: silent) }
+            return face(nil, muted: mute(device, !silent) ? !silent : silent)
         }
         // Someone turned it up in another way in the meantime.
         if level > 0 { beforeMute = nil }
@@ -115,16 +126,16 @@ final class AudioMonitor {
                 let back = beforeMute
                 beforeMute = back == nil ? level : nil
                 _ = writeVolume(device, back ?? 0)
-                return result(back ?? level, muted: back == nil)
+                return face(back ?? level, muted: back == nil)
             }
-            return result(level, muted: !silent)
+            return face(level, muted: !silent)
         }
         let start = beforeMute ?? level, next = LevelStep.next(start, up: key == .volumeUp, fine: fine)
         beforeMute = nil
         _ = writeVolume(device, next)
         // Louder means that you want to hear it.
         if key == .volumeUp, silent, isMuted(device) != nil { _ = mute(device, false) }
-        return result(next, muted: next == 0 || (silent && key == .volumeDown && isMuted(device) != nil))
+        return face(next, muted: next == 0 || (silent && key == .volumeDown && isMuted(device) != nil), before: start)
     }
 
     private func mute(_ device: AudioObjectID, _ on: Bool) -> Bool {

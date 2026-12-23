@@ -44,6 +44,8 @@ final class IslandModel {
     let duplicates = DuplicateWatch()
     let levels = LevelKeyboard()
     let backlight = Backlight()
+    let levelMotion = LevelMotion()
+    @ObservationIgnored private var heldLight = false
     let awake = KeepAwake()
     let shortcut = ShortcutKeys()
     let agenda = Agenda()
@@ -365,6 +367,9 @@ final class IslandModel {
         playerInFront.onChange = { [weak self] in self?.playerMoved() }
         duplicates.levelsAreOurs = { [weak self] in self?.preferences.takesLevels == true }
         levels.onKey = { [weak self] in self?.changeLevel($0, fine: $1, shift: $2) }
+        levels.onHold = { [weak self] in self?.holdLevel($0, fine: $1) }
+        levels.onRelease = { [weak self] in self?.letGoOfLevel(fine: $0) }
+        levelMotion.onEnd = { [weak self] in self?.levelAtEnd() }
         levels.onSettings = { [weak self] key in
             let page = LevelKey.brightness.contains(key) ? "com.apple.Displays-Settings.extension" : "com.apple.Sound-Settings.extension"
             URL(string: "x-apple.systempreferences:" + page).map { self?.duplicates.openSettings($0) }
@@ -585,15 +590,71 @@ final class IslandModel {
     }
 
     func changeLevel(_ key: LevelKey, fine: Bool, shift: Bool) {
-        if LevelKey.brightness.contains(key) {
-            guard let now = backlight.level else { return }
-            let next = LevelStep.next(now, up: key == .brightnessUp, fine: fine)
-            showLevel(Level(symbol: "sun.max.fill", value: backlight.change(to: next) ? next : now, isBrightness: true))
-        } else {
-            showLevel(audio.press(key, fine: fine))
+        let light = LevelKey.brightness.contains(key), up = key == .volumeUp || key == .brightnessUp
+        // After a held key it may still be on its way. The next step counts from where that ends.
+        let known = levelMotion.finish().flatMap { heldLight == light ? $0 : nil }
+        guard light else {
+            stepLevel(audio.press(key, fine: fine, from: known), up: key == .mute ? nil : up)
             // As macOS does it: with Shift the other way around from what is chosen in the settings for sound.
-            if key != .mute, !muted, !fine, UserDefaults.standard.bool(forKey: "com.apple.sound.beep.feedback") != shift { pop?.stop(); pop?.play() }
+            if key != .mute, !fine { playPop(shift: shift) }
+            return
         }
+        guard let now = known ?? backlight.level else { return }
+        let next = LevelStep.next(now, up: up, fine: fine)
+        stepLevel(Level(symbol: "sun.max.fill", value: backlight.change(to: next) ? next : now, isBrightness: true, before: now), up: up)
+    }
+
+    private func playPop(shift: Bool = false) {
+        if !muted, UserDefaults.standard.bool(forKey: "com.apple.sound.beep.feedback") != shift { pop?.stop(); pop?.play() }
+    }
+
+    /// - Parameter up: nil for a key that has no direction.
+    private func stepLevel(_ level: Level, up: Bool?) {
+        if let value = level.value {
+            // The bar that is there goes on from where it is. A new one begins at the level of before.
+            levelMotion.go(to: value, from: alerts.contains(where: \.isLevel) ? nil : level.before ?? value)
+            if let up, let before = level.before, abs(value - before) < 0.005, value == (up ? 1 : 0) { pressOn(up) }
+        }
+        showLevel(level)
+    }
+
+    /// There is no further, and that is something to feel.
+    private func pressOn(_ up: Bool) {
+        levelMotion.press(up: up)
+        haptic(.alignment)
+    }
+
+    /// The key stays down. The bar glides on, and the sound or the screen along with it.
+    private func holdLevel(_ key: LevelKey, fine: Bool) {
+        heldLight = LevelKey.brightness.contains(key)
+        let up = key == .volumeUp || key == .brightnessUp, goal = levelMotion.glide.goal
+        // Something without a level, or it is there already.
+        guard heldLight ? backlight.isAdjustable : audio.isAdjustable, goal != (up ? 1 : 0) else { return }
+        levelMotion.hold(levels.speed * (fine ? 0.25 : 1) * (up ? 1 : -1)) { [weak self] level in
+            guard let self else { return false }
+            return self.heldLight ? self.backlight.change(to: level) : self.audio.glide(to: level)
+        }
+    }
+
+    private func levelAtEnd() {
+        haptic(.alignment)
+        changeShownLevel(to: levelMotion.glide.goal)
+    }
+
+    private func letGoOfLevel(fine: Bool) {
+        let moved = levelMotion.isFollowed, goal = levelMotion.letGo(steps: fine ? 64 : 16)
+        changeShownLevel(to: goal)
+        // From now on it stays as long as after a single press.
+        if alert?.isLevel == true { runAlerts() }
+        if moved, !heldLight, !fine { playPop() }
+    }
+
+    /// Only the picture beside the bar, and what VoiceOver says when asked. The bar itself is on its way.
+    private func changeShownLevel(to value: Double) {
+        guard let index = alerts.firstIndex(where: \.isLevel), case .level(var level) = alerts[index].kind, level.value != nil, level.isBrightness == heldLight else { return }
+        if heldLight { level.value = value } else { level = audio.level(at: value) }
+        alerts[index].kind = .level(level)
+        alerts[index].created = Date()
     }
 
     /// The same bar moves on for as long as someone keeps pressing.
@@ -1233,8 +1294,8 @@ final class IslandModel {
                 self.alerts[index].kind = .timerMissed(total, ended: alert.created, kind)
                 return self.runAlerts()
             }
-            // Keep it while the pointer rests on it.
-            while !Task.isCancelled, self?.hovering == true, self?.page == nil {
+            // Keep it while the pointer rests on it, or a key for it is still down.
+            while !Task.isCancelled, let self, (self.hovering && self.page == nil) || (alert.isLevel && self.levels.isHeld) {
                 try? await Task.sleep(for: .seconds(0.7))
             }
             guard !Task.isCancelled else { return }

@@ -8,6 +8,9 @@ import EilandCore
 final class LevelKeyboard {
     /// - fine: with Option and Shift, for small steps.
     var onKey: (_ key: LevelKey, _ fine: Bool, _ shift: Bool) -> Void = { _, _, _ in }
+    /// It stays down, until `onRelease`.
+    var onHold: (_ key: LevelKey, _ fine: Bool) -> Void = { _, _ in }
+    var onRelease: (_ fine: Bool) -> Void = { _ in }
     /// Only Option goes to the settings, as macOS has it.
     var onSettings: (LevelKey) -> Void = { _ in }
     /// The keys are about to go out, or have come back.
@@ -16,7 +19,14 @@ final class LevelKeyboard {
     private var hotKeys: [EventHotKeyRef] = []
     private var handler: EventHandlerRef?
     private var helper: Process?
-    private var repeating: Task<Void, Never>?
+    private var holding: Task<Void, Never>?
+    /// The key that is down, and whether that is long enough by now to count as holding it.
+    private var held: (key: LevelKey, fine: Bool, counts: Bool)?
+    var isHeld: Bool { held?.counts == true }
+    /// How long until a key repeats, and how long between two repeats, as set for the keyboard. Replaceable, for a test.
+    var rhythm: () -> (delay: Double, interval: Double) = { (NSEvent.keyRepeatDelay, NSEvent.keyRepeatInterval) }
+    /// How fast a held key goes, in parts of the whole bar per second: a step for every repeat.
+    var speed: Double { 1 / 16 / max(0.05, rhythm().interval) }
 
     /// Replaceable, because a test must stay away from the keyboard of whoever is working on this Mac.
     var turn: (Set<LevelKey>) -> Int = { Keyboards.turn($0) }
@@ -62,7 +72,7 @@ final class LevelKeyboard {
     }
 
     func stop() {
-        repeating?.cancel()
+        release()
         let helper = helper
         self.helper = nil
         if !keys.isEmpty || helper != nil { _ = turn([]); onTurn(false) }
@@ -108,23 +118,37 @@ final class LevelKeyboard {
         }, kinds.count, kinds, Unmanaged.passUnretained(self).toOpaque(), &handler)
     }
 
-    /// A held key goes on by itself, at the pace that is set for the keyboard.
+    /// A press is one step. A key that stays down goes on by itself, at the pace that is set for the keyboard.
     func pressed(_ id: Int, down: Bool) {
-        repeating?.cancel()
-        guard down, let key = LevelKey(rawValue: id / 8), Self.modifiers.indices.contains(id % 8) else { return }
+        guard let key = LevelKey(rawValue: id / 8), Self.modifiers.indices.contains(id % 8) else { return }
+        // Another key took over while this one was still down. Then letting go of this one means nothing.
+        guard down || key == held?.key else { return }
+        release()
+        guard down else { return }
         let modifier = Self.modifiers[id % 8]
         if modifier == optionKey { return onSettings(key) }
-        let fine = modifier == optionKey | shiftKey, shift = modifier == shiftKey
-        onKey(key, fine, shift)
-        guard key != .mute else { return }
-        repeating = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(max(0.2, NSEvent.keyRepeatDelay)))
-            // Never longer than it takes to go all the way, should the release get lost.
-            for _ in 0..<(fine ? 64 : 16) {
-                guard !Task.isCancelled, let self else { return }
-                self.onKey(key, fine, shift)
-                try? await Task.sleep(for: .seconds(max(0.05, NSEvent.keyRepeatInterval)))
-            }
+        let fine = modifier == optionKey | shiftKey
+        onKey(key, fine, modifier == shiftKey)
+        // Whoever turned off the repeating of keys gets a step for a press and nothing more.
+        let rhythm = rhythm()
+        guard key != .mute, rhythm.interval < 1 else { return }
+        held = (key, fine, false)
+        holding = Task { [weak self] in
+            // Sooner than a letter repeats, so that the first step hardly comes to a stop, but later than any tap lasts.
+            try? await Task.sleep(for: .seconds(max(0.2, rhythm.delay * 0.6)))
+            guard !Task.isCancelled, let self else { return }
+            self.held?.counts = true
+            self.onHold(key, fine)
+            // Should the release get lost: by then it has long been all the way.
+            try? await Task.sleep(for: .seconds((fine ? 4 : 1) / self.speed + 2))
+            if !Task.isCancelled { self.release() }
         }
+    }
+
+    private func release() {
+        holding?.cancel()
+        guard let held else { return }
+        self.held = nil
+        if held.counts { onRelease(held.fine) }
     }
 }

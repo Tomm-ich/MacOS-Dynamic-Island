@@ -125,6 +125,7 @@ final class IslandController: NSObject, NSMenuDelegate {
         watchPointer()
         watchUrgency()
         model.mouseIsDown = { [weak self] in self?.mouseIsDown() ?? false }
+        model.levelMotion.screen = { [weak self] in self?.screen ?? NSScreen.main }
     }
 
     /// Not in the self test, which decides for itself how much room there is.
