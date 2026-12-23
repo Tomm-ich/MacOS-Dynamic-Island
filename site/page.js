@@ -73,7 +73,7 @@ zoom();
 
 const SHOTS = {
   music: [[300, i => i.play(1)], [900, i => i.open('music')]],
-  minutes: [[300, i => i.open('home')], [900, i => i.glide(5, 18)]],
+  minutes: [[300, i => i.open('home')], [900, i => i.glide(5, 12)]],
   call: [[300, i => i.task('call', call())], [900, i => i.open('call')]],
   download: [[300, i => i.task('download', { title: 'Road trip.zip', detail: '1.24 GB of 2 GB', icon: 'fetch', color: 'var(--sky)', progress: 0.62, attached: true })], [900, i => i.open('download')]],
   news: [[300, i => i.show(CHARGED, 1e6)], [3200, i => i.show(BUDS, 1e6)]],
@@ -275,11 +275,12 @@ function run(line) {
   switch (verb) {
     case 'timer': {
       if (names[0] === 'stop') return desk.timer ? desk.end('timer') : print('No timer is running');
-      if (names[0] === 'focus') { desk.start(1500, 'Focus'); return desk.open('timer'); }
+      if (names[0] === 'focus') { desk.dismiss(); desk.close(); return desk.start(1500, 'Focus'); }
       const left = length(names[0] ?? '');
       if (!left || left > 86400) return print("give a duration, for example 25, 90s or 1h15m, or 'focus' or 'stop'");
-      desk.start(left);
-      return desk.open('timer');
+      desk.dismiss();
+      desk.close();
+      return desk.start(left);
     }
     case 'run': {
       if (!names.length) return print('usage: eiland run [options] <command>');
@@ -289,7 +290,6 @@ function run(line) {
       desk.close();
       desk.task('run', { title, detail: null, icon: 'terminal', color: COLORS.cyan, dark: true, attached: true, started: seconds, ...own() });
       desk.first('run');
-      setTimeout(() => { if (desk.order[0] === 'run' && !desk.page && !desk.alert) desk.open('run'); }, 900);
       following = setTimeout(() => {
         if (!desk.tasks.run) return;
         const color = desk.tasks.run.color, icon = desk.tasks.run.icon;
@@ -309,7 +309,6 @@ function run(line) {
       if (verb === 'start') desk.first(id);
       const task = desk.tasks[id];
       if (options.alert) desk.show({ icon: task.icon, color: task.color, title: task.title, detail: task.detail ?? '', value: task.value }, 5);
-      else if (verb === 'start') setTimeout(() => { if (desk.order[0] === id && !desk.page && !desk.alert) desk.open(id); }, 900);
       return;
     }
     case 'stop': {

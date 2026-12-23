@@ -948,13 +948,13 @@ function options(island, x, y, button, byKey) {
   menu?.close();
   const { song } = island, liked = island.favorites.has(song), before = document.activeElement;
   const items = [
-    island.order.includes('music') && ['Add to Favorites', liked, () => { liked ? island.favorites.delete(song) : island.favorites.add(song); }],
+    island.order.includes('music') && [liked ? 'Remove from Favorites' : 'Add to Favorites', null, () => { liked ? island.favorites.delete(song) : island.favorites.add(song); }],
     ['Show New Songs', island.newSongs, () => island.setNewSongs(!island.newSongs)],
     ['Keep It Small', island.small, () => { island.setSmall(!island.small); island.close(); }],
   ].filter(Boolean);
   const box = document.createElement('div');
   box.className = 'menu';
-  box.innerHTML = `<div role="menu" aria-label="Options" tabindex="-1">${items.map(([name, on], k) => `${k === 1 && items.length > 2 ? '<hr>' : ''}<button type="button" role="menuitemcheckbox" aria-checked="${on}" tabindex="-1">${name}</button>`).join('')}</div><p>And more in the app.</p>`;
+  box.innerHTML = `<div role="menu" aria-label="Options" tabindex="-1">${items.map(([name, on], k) => `${k === 1 && items.length > 2 ? '<hr>' : ''}<button type="button" ${on == null ? 'role="menuitem"' : `role="menuitemcheckbox" aria-checked="${on}"`} tabindex="-1">${name}</button>`).join('')}</div><p>And more in the app.</p>`;
   (document.fullscreenElement ?? document.body).append(box);
   box.style.left = `${Math.max(8, Math.min(x, innerWidth - box.offsetWidth - 8))}px`;
   box.style.top = `${Math.max(8, Math.min(y, innerHeight - box.offsetHeight - 8))}px`;
