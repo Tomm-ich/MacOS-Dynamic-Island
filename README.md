@@ -60,7 +60,7 @@ That is all. Calls, downloads, alerts and the keys for volume and brightness nee
 
 You do this once for each version. macOS asks because Eiland is not notarized by Apple, which takes a paid developer account. GitHub builds every release from the source code you see here.
 
-Not yet tested on a Mac without a notch (only on a MacBook that has one) or on an Intel Mac (only with Rosetta). The [release notes](https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest) tell what else is new and untested.
+Works on Macs with Apple Silicon and with Intel, with and without a notch. The [release notes](https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest) tell what is new, and what is not tested yet.
 
 Eiland has no Dock icon. Right-click the island for all options.
 
