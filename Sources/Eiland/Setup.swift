@@ -157,6 +157,7 @@ extension IslandModel {
         preferences.sawSetup = true
         // The same question once more, as an alert, would be one too many.
         preferences.setAsked(.levels)
+        for alert in alerts where alert.kind == .setup { dismiss(alert.id) }
         AccessibilityNotification.Announcement(tr("Set up Eiland", "Eiland instellen")).post()
         stay()
     }
@@ -172,7 +173,7 @@ extension IslandModel {
                 guard !Task.isCancelled, let self, self.page == .setup else { return }
                 // A film or a call that begins now has nothing to do with it.
                 if !wasCovered && setup.isCovered() || !wasCalling && self.tasks[Self.callID] != nil { return self.collapse() }
-                let used = self.hovering || self.menuOpen || self.byKeyboard || self.isAway() || NSWorkspace.shared.isVoiceOverEnabled
+                let used = self.hovering || self.menuOpen || self.byKeyboard || NSWorkspace.shared.isVoiceOverEnabled || self.isAway() || setup.macOSAsks()
                 if alone.isHere(quiet: !used, now: Date()) { return self.collapse() }
             }
         }

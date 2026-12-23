@@ -95,6 +95,19 @@ extension SelfTest {
             await press(p.x, p.y)
             await wait(0.6)
             check(model.isOn(choice) == !was && (green(choice) > 200) == !was, "a click turns \(choice) \(was ? "off" : "on")")
+            if choice == .updates {
+                // Held for a moment, the knob is a little longer.
+                move(p.x, p.y)
+                down = true
+                send(.leftMouseDown)
+                await snap("setup-pressed", settle: 0.3)
+                // Let go somewhere else, and nothing happens.
+                move(p.x, p.y + 60)
+                send(.leftMouseUp)
+                down = false
+                await wait(0.3)
+                check(model.isOn(choice) == !was, "letting go beside the switch changes nothing")
+            }
             // The name is as good as the switch.
             await press(-100, p.y - 7)
             await wait(0.6)
@@ -131,6 +144,9 @@ extension SelfTest {
         }
         // Afterwards, because counting takes longer than a frame.
         let seen = film.map { green(choice, in: Shot($0, points: points)) }
+        if ProcessInfo.processInfo.environment["EILAND_FILM"] != nil {
+            for (index, image) in film.enumerated() { save(on(.light, image), String(format: "film-switch-%@-%03d", name, index)) }
+        }
         guard let first = seen.first, let last = seen.last else { return }
         let between = seen.filter { $0 > min(first, last) + 20 && $0 < max(first, last) - 20 }, up = last > first
         let back = zip(seen, seen.dropFirst()).map { up ? $0 - $1 : $1 - $0 }.max() ?? 0
@@ -196,8 +212,8 @@ extension SelfTest {
         model.heard([])
         model.remove(IslandModel.callID)
         model.setup.patience = 0.6
-        await open()
-        check(model.page == nil, "without anyone near it, it goes after a while")
+        model.expand(.setup)
+        await comes("without anyone near it, it goes after a while", within: 4) { self.model.page == nil }
         model.setup.patience = 1.5
         model.expand(.setup)
         move(0, row + 60)

@@ -131,6 +131,12 @@ final class SetupTests: XCTestCase {
         model.clickAlert()
         XCTAssertEqual(model.page, .setup)
         XCTAssertNil(model.alert)
+        // Behind a timer that rings, and in the meantime someone found the page in the menu.
+        model.collapse()
+        model.tellSetup()
+        model.timer.onFinish(60, Date())
+        model.expand(.setup)
+        XCTAssertFalse(model.alerts.contains { $0.kind == .setup })
     }
 
     func testTheWelcomeLeadsToIt() {
