@@ -424,6 +424,9 @@ final class IslandController: NSObject, NSMenuDelegate {
         menu.addItem(ActionItem(tr("Show New Songs", "Toon nieuwe nummers"), on: model.preferences.showsNewSongs) { [model] in
             model.preferences.showsNewSongs.toggle()
         })
+        menu.addItem(ActionItem(tr("Bars Follow the Sound", "Balkjes volgen het geluid"), on: model.preferences.followsSound) { [model] in
+            model.setFollowsSound(!model.preferences.followsSound)
+        })
         menu.addItem(ActionItem(tr("Keep It Small", "Klein houden"), on: model.preferences.keepsSmall) { [model] in
             model.preferences.keepsSmall.toggle()
         })

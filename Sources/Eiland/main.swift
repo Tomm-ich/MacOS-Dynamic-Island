@@ -85,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         model.levels.stop()
+        model.liveSound.quit()
         model.files.quit()
         model.updater.quit()
         server?.stop()

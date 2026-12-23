@@ -30,7 +30,7 @@ final class SelfTest {
     /// 21 about screens that come and go. 26 is about the page with choices.
     /// 23 is about video and other sound.
     /// 25 is about updates.
-    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 20, 21, 23, 25, 26]
+    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 20, 21, 22, 23, 25, 26]
     /// Without a number they all run, one after another.
     let part = CommandLine.arguments.compactMap(Int.init).first
     var count = 0
@@ -98,12 +98,13 @@ final class SelfTest {
             if part == nil || part == 7 { await inTheRoomOfARealMac(); await clearSwaps() }
             if part == nil || part == 8 { await callsAndStates(); await yourOwn() }
             if part == nil || part == 9 { await besideTheMenus() }
-            if part == nil || part == 10 { await pages(); await playerExtras(); await videoPages(); await smallPictures() }
+            if part == nil || part == 10 { await pages(); await playerExtras(); await videoPages(); await smallPictures(); await soundHint() }
             if part == nil || part == 11 { await shapeOnTheWay() }
             if part == nil || part == 12 { await asDrawn(); await dots(); await roundButtons(); await clicks() }
             if part == nil || part == 13 { await duplicates(); await levels() }
             if part == nil || part == 20 { inTheMenu(); await small(); await glass() }
             if part == nil || part == 21 { await screens(); await beside() }
+            if part == nil || part == 22 { await followsSound() }
             if part == nil || part == 23 { await video() }
             if part == nil || part == 25 { await updates() }
             if part == nil || part == 26 { await setup() }

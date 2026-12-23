@@ -11,12 +11,12 @@ struct SoundProcess: Equatable {
     var plays: Bool
     var records: Bool
 
-    /// Everyone who plays or records at this moment.
-    @MainActor static func active() -> [SoundProcess] {
+    /// Everyone who plays or records at this moment, except Eiland itself. macOS takes about 10 ms for the answer.
+    static func active() -> [SoundProcess] {
         AudioProperty.system(kAudioHardwarePropertyProcessObjectList).objects().compactMap { object in
             let plays = AudioProperty(object, kAudioProcessPropertyIsRunningOutput).uint32() == 1
             let records = AudioProperty(object, kAudioProcessPropertyIsRunningInput).uint32() == 1
-            guard plays || records, let pid = AudioProperty(object, kAudioProcessPropertyPID).uint32().map({ pid_t(bitPattern: $0) }) else { return nil }
+            guard plays || records, let pid = AudioProperty(object, kAudioProcessPropertyPID).uint32().map({ pid_t(bitPattern: $0) }), pid != getpid() else { return nil }
             let own = AudioProperty(object, kAudioProcessPropertyBundleID).string() ?? ""
             return SoundProcess(object: object, pid: pid, app: owner(of: pid) ?? own, plays: plays, records: records)
         }
@@ -24,7 +24,7 @@ struct SoundProcess: Equatable {
 
     /// Whoever macOS holds responsible for a process, as it does for permissions. Without an answer, the app that
     /// the program is stored in.
-    @MainActor static func owner(of pid: pid_t) -> String? {
+    static func owner(of pid: pid_t) -> String? {
         if let responsible, let app = bundle(responsible(pid)) { return app }
         if let app = bundle(pid) { return app }
         var path = [CChar](repeating: 0, count: 4096)
