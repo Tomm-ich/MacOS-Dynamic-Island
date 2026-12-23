@@ -6,7 +6,7 @@ Version 3.3 brings your calendar and your files to the island, gives the music p
 - **Drop a file on the island.** Send it with AirDrop, make a picture or a film smaller, or convert it, for example from HEIC to JPEG or from MOV to MP4. Your original stays as it is, and the new file appears next to it.
 - **Shuffle and repeat** in the player. For Apple Music there is **Add to Favorites** in the menu.
 - **Show New Songs.** The island opens for a moment when another song begins. Off until you turn it on.
-- **Slide to a time.** Drag sideways over the times in the overview for a timer of any length, up to three hours.
+- **Slide to a time.** Drag sideways over the times in the overview for a timer of up to three hours.
 - **Keep It Small.** The closed island shows only a picture, with at most one circle beside it.
 - **Liquid Glass**, for the island without a notch on macOS 26 or later. Right-click and choose **Look**. Beside a notch the island stays black, like the notch itself.
 - **Ready-made [examples](https://github.com/Tomm-ich/MacOS-Dynamic-Island/tree/main/examples)** that show a backup, a long build, a git push, GitHub Actions or Claude Code in the island.

@@ -2,7 +2,7 @@
 # Counts down to something, and shows it only when it comes near.
 #
 #   ./countdown.sh "Train to Utrecht" 18:40
-#   ./countdown.sh "Theater" "2026-12-24 20:15" 90      from 90 minutes before, instead of 60
+#   ./countdown.sh "Theater" "2027-06-01 20:15" 90      from 90 minutes before, instead of 60
 #
 # The same title again changes the time. Eiland keeps the plan, also when you restart your Mac, so nothing has to stay
 # open. To call it off, right-click the island and choose Call Off a Planned Activity.
@@ -13,7 +13,7 @@ title="${1:-}" when="${2:-}" before="${3:-60}"
 case "$before" in *[!0-9]* | 0) title="" ;; esac
 [ -n "$title" ] && [ -n "$when" ] || { echo "Usage: $0 <title> <time> [minutes before]" >&2; exit 2; }
 
-seconds() { date -j "$@" "$when:00" +%s 2>/dev/null || { echo "Write the time as 18:40 or \"2026-12-24 18:40\"." >&2; exit 2; }; }
+seconds() { date -j "$@" "$when:00" +%s 2>/dev/null || { echo "Write the time as 18:40 or \"2027-06-01 18:40\"." >&2; exit 2; }; }
 now="$(date +%s)"
 case "$when" in
   *-*) end="$(seconds -f '%Y-%m-%d %H:%M:%S')" ;;

@@ -19,7 +19,7 @@
 <td width="50%" valign="top"><img src="docs/images/glance-delivery.webp" width="100%" alt="The open island with a pizza that arrives in 12 minutes and 40 seconds"><br><b>Deliveries.</b> Count down to anything, from Terminal, a Shortcut or Siri.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/images/glance-timer.webp" width="100%" alt="The open island with 4 minutes and 26 seconds left, and buttons to pause and stop"><br><b>Timers.</b> Slide to any time in the island, or work in rounds with a break in between.</td>
+<td width="50%" valign="top"><img src="docs/images/glance-timer.webp" width="100%" alt="The open island with 4 minutes and 27 seconds left, and buttons to pause and stop"><br><b>Timers.</b> Slide to a time of up to three hours, or work in rounds with a break in between.</td>
 <td width="50%" valign="top"><img src="docs/images/glance-download.webp" width="100%" alt="The open island with a download at 62 percent"><br><b>Downloads.</b> Follow the progress, and find the file in Finder when it is done.</td>
 </tr>
 <tr>
@@ -43,7 +43,7 @@
 | Permission | What for, and when macOS asks | Without it |
 |---|---|---|
 | **Automation**, for Spotify or Apple Music | The artwork and the buttons. When you first play a song | You still see the title and the artist |
-| **Calendars** | Your events, which Eiland only reads. When you turn on **Calendar** in the menu | Everything else works |
+| **Calendars** | Your events, which Eiland only reads. macOS calls it full access, because it has no choice for reading alone. When you turn on **Calendar** in the menu | Everything else works |
 | **Desktop, Documents, Downloads** or another disk | To save a smaller or converted file next to the original. When you first drop a file from there | Eiland asks you where to save |
 
 That is all. Calls, downloads, alerts and the keys for volume and brightness need no permission. Eiland does not ask for your microphone, your camera, your screen or Accessibility.
@@ -79,7 +79,7 @@ macOS does not show that warning for files downloaded this way, so you skip step
 <details>
 <summary>Build it yourself</summary>
 
-You need the Command Line Tools (`xcode-select --install`). Building takes about a minute.
+You need Xcode 26 or later, which is free in the App Store. The Command Line Tools alone are not enough. Building takes about a minute.
 
 ```bash
 git clone https://github.com/Tomm-ich/MacOS-Dynamic-Island.git && cd MacOS-Dynamic-Island && ./scripts/build-app.sh && open dist/Eiland.app
@@ -94,7 +94,7 @@ git clone https://github.com/Tomm-ich/MacOS-Dynamic-Island.git && cd MacOS-Dynam
 | Click the artwork or the round button on it | Go to the app behind the activity, such as your music player |
 | Point at the open island | See buttons for your other activities, the overview and the options |
 | Drag a file to the island | Send it with AirDrop, make it smaller or convert it |
-| Drag sideways over the times | Set a timer of any length |
+| Drag sideways over the times | Set a timer of up to three hours |
 | Swipe sideways with two fingers | Hide the activity under the pointer |
 | Right-click | See all options, such as the calendar, a keyboard shortcut or keeping your Mac awake |
 
@@ -128,7 +128,7 @@ Is there something it should do? [Make a suggestion](https://tomm-ich.github.io/
 
 **Does it work without a notch?** Yes. You get a loose island in the middle of the menu bar.
 
-**Does it use much battery?** At rest it does close to nothing: it waits until macOS says that something has changed. The use of the battery itself was not measured. Activity Monitor shows it for your Mac, under **Energy**.
+**Does it use much battery?** At rest it does close to nothing: it waits until macOS says that something has changed. Without a notch, or with **Hide in Full Screen** on, it also looks once a second whether an app fills the screen. The use of the battery itself was not measured. Activity Monitor shows it for your Mac, under **Energy**.
 
 **Does it replace the notifications of macOS?** No. Those stay where they are, and Eiland does not read them. It can only take the place of the pop-up for volume and brightness, if you want.
 

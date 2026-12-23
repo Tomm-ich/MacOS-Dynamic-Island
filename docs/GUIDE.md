@@ -47,7 +47,7 @@ Right-click the island and choose **Show Demo** to see it in action. Everything 
 
 | Do this | To get this |
 |---|---|
-| Click | Opens the island, with controls. While music plays you get the player, even if you hid the music |
+| Click | Opens the island, with controls. While music plays and nothing else is in front, you get the player, even if you hid the music |
 | Click the artwork, or the round button of a call | Goes to the app behind the activity |
 | Swipe down with two fingers | Opens the island |
 | Swipe up | Closes the island, or dismisses an alert |
@@ -86,7 +86,7 @@ As soon as you type something else, the island closes and these keys belong to y
 
 **Menus make the island step back.** macOS does not tell where the menus of an app end, so in an app with many menus the island can cover the last one. Go to a menu right beside the island, and it steps back into the notch.
 
-**An icon may disappear for a moment.** To find out how much room there is, Eiland now and then adds an invisible icon for a fraction of a second. In a full menu bar that pushes another icon away, so there it happens only while the island shows something, when an app starts or quits, or when you switch to another space or screen.
+**An icon may disappear for a moment.** To find out how much room there is, Eiland now and then adds an invisible icon for a fraction of a second. In a full menu bar that pushes another icon away, so there it happens only while the island shows something, when Eiland starts, or when your screens change.
 
 ## Music
 
@@ -108,15 +108,15 @@ If you do not allow Eiland to control the player, you still see the title and ar
 
 ![The calendar in the open island](images/calendar.webp)
 
-Right-click the island and choose **Calendar**. macOS then asks whether Eiland may read your calendars. Eiland only reads them, and nothing leaves your Mac. Until you turn it on, Eiland does not look at them at all.
+Right-click the island and choose **Calendar**. macOS then asks for full access to your calendars, because it has no choice for reading alone. Eiland only reads them, and nothing leaves your Mac. Until you turn it on, Eiland does not look at them at all.
 
-**Your month and your day.** Open the island and click the round button with the calendar, or swipe to it. On the left is the month, with a dot under every day that has something. On the right are the events of the day. Click another day to see that one, use the arrows for another month, and click the name of the month to go back to today.
+**Your month and your day.** Open the island and click the round button with the calendar, or swipe to it. On the left is the month, with a dot under every day that has something. On the right are the events of the day, and for today only what is still to come. At most four fit, and then you see how many more there are. Click another day to see that one, use the arrows for another month, and click the name of the month to go back to today.
 
 **Five minutes before an event** the island tells you, and then counts down to it. An event for the whole day does not do that. Events that you declined or that were cancelled stay out.
 
 ![The alert for a meeting, with a button to join it](images/event.webp)
 
-**Joining a call.** Does the event have a link for Zoom, Google Meet, Microsoft Teams, Webex, FaceTime, Whereby, Jitsi or Around? Then you get a green button that opens it. It stays until five minutes after the start. Eiland only trusts the real addresses of these services, so a link that merely looks like one gets no button.
+**Joining a call.** Does the event have a link for Zoom, Google Meet, Microsoft Teams, Webex, FaceTime, Whereby, Jitsi or Around? Then you get a green button that opens it. The alert stays until five minutes after the start, and the button on the calendar page until the event ends. Eiland only trusts the real addresses of these services, so a link that merely looks like one gets no button.
 
 The page shows every calendar that is on your Mac, also one that you hide in the Calendar app. macOS does not tell other apps which ones those are.
 
@@ -129,7 +129,7 @@ Drag one or more files to the island. It opens, and you let go on what you want:
 | Drop it on | To get this |
 |---|---|
 | **AirDrop** | The AirDrop window of macOS, with your files in it. Works with every file |
-| **Make Smaller** | A smaller picture or film. Pictures become at most 2560 pixels wide or high, and films at most 1080p |
+| **Make Smaller** | A smaller picture or film. Pictures become at most 2560 pixels wide or high, and films at most 1080p. TIFF, WebP and AVIF become JPEG, or PNG when they are see-through. A photo in PNG may become JPEG |
 | **To JPEG**, **To PNG** | HEIC, PNG, TIFF, WebP and AVIF become JPEG. JPEG becomes PNG |
 | **To MP4** | MOV and M4V become MP4 |
 | **To M4A** | WAV, AIFF, CAF and FLAC become M4A |
@@ -203,21 +203,21 @@ Chrome keeps the name of a file to itself until it has arrived, so there you see
 | **Charging**, **Plugged In**, **On Battery**, **Low Battery** | You plug in or unplug, or the battery runs low |
 | The name of your AirPods, speaker, keyboard, mouse or game controller | It connects over Bluetooth. You also see its battery, if macOS knows it |
 | The name of a speaker or TV | The sound goes there over AirPlay |
-| **Silent**, **Sound On** | You mute your Mac, or turn the sound on again |
-| **Wi-Fi Off** | You turn off Wi-Fi |
-| **No Internet**, **Back Online** | The connection is gone for more than three seconds, and when it returns. Not right after waking |
-| **Personal Hotspot** | Your Mac goes online through a phone |
+| Sound: **Off** or **On** | You mute your Mac, or turn the sound on again |
+| Wi-Fi: **Off** | You turn off Wi-Fi |
+| Internet: **No Connection** or **Back Online** | The connection is gone for more than three seconds, and when it returns. Not right after waking |
+| Internet: **Personal Hotspot** | Your Mac goes online through a phone |
 | **This Link Does Not Work** | An `eiland://` link has a mistake in it. The alert says which |
 | A download, a timer, your own activity | It is done |
 | An open lock | You unlock your Mac |
 
-You can switch each kind off in the menu, under **Live Activities**.
+You can switch most of these off in the menu, under **Live Activities**, and events under **Calendar**. A timer always rings, and a link with a mistake always says so.
 
 **An orange dot** means an app is using the microphone. Open the overview to see which one. **A green dot** in the pill means the camera is on. With a notch you do not get that one, because your Mac has its own green light beside the camera.
 
 Alerts wait while the island is open. When it closes, you see only what is still news: a finished download stays, a charger or headphones only count for a few seconds.
 
-**Away from your Mac?** What matters waits for you: a finished download, timer or command, news about your own activities, and a low battery. It stays in the island until you touch the keyboard or the mouse. A film or a call keeps the screen on, so then Eiland assumes that you are there.
+**Away from your Mac?** What matters waits for you: a finished download, timer or command, files you dropped, an event in your calendar, news about your own activities, and a low battery. It stays in the island until you touch the keyboard or the mouse. A film or a call keeps the screen on, so then Eiland assumes that you are there.
 
 The overview shows the battery of your Mac, and that of your headphones while you use them.
 
@@ -313,8 +313,8 @@ Replace `sleep 1` with your own work.
 | `--icon` | A name from Apple's free app [SF Symbols](https://developer.apple.com/sf-symbols/) |
 | `--color` | green, orange, red, yellow, purple, pink, white or cyan |
 | `--value` | A short text beside the notch, at most 12 characters |
-| `--until` | A time to count down to: `18:40`, `40m` or `"2026-12-24 18:40"` |
-| `--at` | When to start: `20:45`, `2h` or `"2026-12-24 20:45"` |
+| `--until` | A time to count down to: `18:40`, `40m` or `"2027-06-01 18:40"` |
+| `--at` | When to start: `20:45`, `2h` or `"2027-06-01 20:45"`, at most a year ahead |
 | `--alert` | Opens the island for five seconds |
 | `--if-running` | No error when Eiland is not open, or when the activity is not there |
 
@@ -373,16 +373,18 @@ All options from the table above work, without the dashes. Write a space as `%20
 
 A shortcut can also run by itself. Make an automation for your Focus, for example, that opens `eiland://start?name=focus&title=Focus&icon=moon.fill&color=purple` when it turns on, and `eiland://stop?name=focus` when it turns off.
 
-You stay in the app you were working in. A link can only show an activity or set a timer. It cannot run a command, or open an app or a file, so a website that offers you such a link cannot do any harm with it.
+You stay in the app you were working in. A link can show or stop an activity, and set or stop a timer. It cannot run a command, or open an app or a file. A website can put a text in your island this way too, so do not trust a text only because it is there.
 
 ## Settings
 
 Everything is in the menu: right-click the island, or point at the open island and click **…**.
 
+- **Add to Favorites**, while a song of Apple Music is in the island. See [Music](#music).
 - **New Timer**, or **Timer** while one runs. See [Timer](#timer).
 - **Keep Awake**: see [Keep awake](#keep-awake).
 - **Expand By**: click, press and hold, or hover.
-- **Hide**: hide the activity under the pointer, for whoever has a mouse.
+- **Hide**: hide the activity under the pointer, for whoever has a mouse. **Bring Back Hidden Activity** shows it again.
+- **Call Off a Planned Activity**, when you planned one. See [Deliveries, matches and flights](#deliveries-matches-and-flights).
 - **Live Activities**: switch each kind of activity or alert on or off.
 - **Calendar**: see [Calendar](#calendar).
 - **Show New Songs**: a short card when another song begins. See [Music](#music).
@@ -394,6 +396,7 @@ Everything is in the menu: right-click the island, or point at the open island a
 - **Show On**: choose a screen, if you have more than one. **Automatic** takes the screen with the notch.
 - **Open With the Keyboard**: see [Moving around the island](#moving-around-the-island).
 - **Open at Login**: start Eiland with your Mac.
+- **Show Demo**: charging, AirPods and a download, one after another and made up.
 - **Eiland**, with the number of your version: this guide, the latest version, and a place to report a problem.
 
 Eiland follows **Reduce motion**, **Reduce transparency** and **Increase contrast** in System Settings > Accessibility, and describes its contents to VoiceOver. With **Increase contrast** the island also gets a light outline.

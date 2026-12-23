@@ -9,7 +9,7 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 APP="$STAGE/Eiland.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources"
-# One architecture at a time: both at once needs all of Xcode instead of the Command Line Tools.
+# One architecture at a time, and glued together below. Needs Xcode: the Command Line Tools lack what SwiftUI needs.
 for ARCH in ${EILAND_ARCHS:-$(uname -m)}; do
   swift build -c release --arch "$ARCH"
   BIN="$(swift build -c release --arch "$ARCH" --show-bin-path)"

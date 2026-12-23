@@ -10,7 +10,7 @@ The newest version is on top. You download it from the [releases page](https://g
 - **Drop a file on the island** to send it with AirDrop, make it smaller or convert it.
 - **Shuffle and repeat** in the player, and **Add to Favorites** for Apple Music.
 - **Show New Songs.** The island opens for a moment when another song begins. Off until you turn it on.
-- **Slide to a time.** Drag sideways over the times in the overview for a timer of any length, up to three hours.
+- **Slide to a time.** Drag sideways over the times in the overview for a timer of up to three hours.
 - **Keep It Small.** The closed island shows only a picture, with at most one circle beside it.
 - **Liquid Glass** for the island without a notch, on macOS 26 or later.
 - Ready-made [examples](examples/README.md) for scripts, and a page that tells what changed on the [website](https://tomm-ich.github.io/MacOS-Dynamic-Island/whats-new.html).

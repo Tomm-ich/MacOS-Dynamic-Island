@@ -19,7 +19,7 @@ Options:
   --title <text>       --text <text>       second line
   --progress <0-100>   or 'unknown'
   --value <text>       beside the notch, for example "2-1"; at most \(Command.maxValue) characters
-  --until <time>       counts down to 18:40, for 40m, or to "2026-12-24 18:40"
+  --until <time>       counts down to 18:40, for 40m, or to "2027-06-01 18:40"
   --at <time>          starts then, for example 20:45 or 2h
   --alert              opens the island for a few seconds
   --icon <SF Symbol>   for example hammer.fill
@@ -50,7 +50,7 @@ Opties:
   --titel <tekst>      --tekst <tekst>     tweede regel
   --voortgang <0-100>  of 'onbekend'
   --waarde <tekst>     naast de notch, bijvoorbeeld "2-1"; hoogstens \(Command.maxValue) tekens
-  --tot <tijd>         telt af naar 18:40, 40m lang, of naar "2026-12-24 18:40"
+  --tot <tijd>         telt af naar 18:40, 40m lang, of naar "2027-06-01 18:40"
   --om <tijd>          begint dan pas, bijvoorbeeld 20:45 of 2u
   --melding            klapt het eiland een paar tellen open
   --icoon <SF Symbol>  bijvoorbeeld hammer.fill

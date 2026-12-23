@@ -80,7 +80,7 @@ extension Command {
 
     private static func moment(_ name: String, _ value: String?, after date: Date) throws -> Date {
         guard let value, let moment = parseMoment(value, after: date) else {
-            throw OptionError(tr("\(name) needs a time, for example 18:40, 40m or \"2026-12-24 20:45\"", "\(name) heeft een tijd nodig, bijvoorbeeld 18:40, 40m of \"2026-12-24 20:45\""))
+            throw OptionError(tr("\(name) needs a time, for example 18:40, 40m or \"2027-06-01 20:45\"", "\(name) heeft een tijd nodig, bijvoorbeeld 18:40, 40m of \"2027-06-01 20:45\""))
         }
         guard moment.timeIntervalSince(date) < 366 * 86_400 else { throw OptionError(tr("\(name) is more than a year away", "\(name) is meer dan een jaar weg")) }
         return moment
