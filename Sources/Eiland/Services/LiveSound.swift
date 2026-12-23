@@ -26,10 +26,16 @@ final class LiveSound {
     /// macOS needs longer for the answer than a frame may take, so the question is asked in the background.
     @ObservationIgnored var find: (_ app: String, _ isNew: Bool, _ tell: @escaping @MainActor (Found) -> Void) -> Void = { app, isNew, tell in
         LiveSound.background.async {
-            let objects = Set(SoundProcess.active().filter { $0.plays && $0.app == app }.map(\.object))
+            let objects = sounding(app, among: SoundProcess.active())
             let found = Found(objects: objects, route: objects.min().flatMap(SoundRoute.init(of:)), asks: isNew && SoundTap.isAsking())
             DispatchQueue.main.async { MainActor.assumeIsolated { tell(found) } }
         }
+    }
+    /// The processes to listen to for an app. None while it records, because then it may be a call, such as one in the browser
+    /// that also plays the music.
+    nonisolated static func sounding(_ app: String, among processes: [SoundProcess]) -> Set<AudioObjectID> {
+        let own = processes.filter { $0.app == app }
+        return own.contains(where: \.records) ? [] : Set(own.filter(\.plays).map(\.object))
     }
     @ObservationIgnored var openLink: (URL) -> Void = { NSWorkspace.shared.open($0) }
     @ObservationIgnored var now: () -> Date = { Date() }

@@ -159,6 +159,38 @@ final class LiveSoundTests: XCTestCase {
         XCTAssertEqual(view.mode, .dance)
     }
 
+    /// A browser plays its music and its calls through the same process, so there is no hearing one without the other.
+    func testACallIsNeverListenedTo() {
+        let web = "com.google.Chrome", model = model(), view = bars(model), music = model.music
+        func one(_ object: AudioObjectID, _ app: String, plays: Bool = true, records: Bool = false) -> SoundProcess {
+            .init(object: object, pid: 1, app: app, plays: plays, records: records)
+        }
+        var all = [one(7, web), one(8, "com.spotify.client")]
+        model.liveSound.find = { app, _, tell in tell(.init(objects: LiveSound.sounding(app, among: all), route: nil)) }
+        music.sounds.kindOf = { _ in .web }
+        music.everyPlayer.command = ("/bin/cat", [])
+        music.followVideo(true)
+        music.readTitles(true)
+        model.setFollowsSound(true)
+        // A video was paused, and stays in the island. Then a call begins in the same browser, and the video goes on.
+        play(model, false, by: .init(rawValue: web))
+        all = [one(7, web, records: true), one(8, "com.spotify.client")]
+        music.sounds.heard(all)
+        music.told(.init(app: web, playing: true, title: "Video"))
+        XCTAssertEqual(model.soundApp, web, "the island shows that it plays")
+        view.update(color: .white, playing: true, still: false, sound: model.liveSound)
+        model.liveSound.look()
+        XCTAssertEqual(source.heard, [], "but nobody listens to the call")
+        // The microphone can be in another process of the browser. One of somebody else says nothing.
+        all = [one(7, web), one(9, web, plays: false, records: true)]
+        model.liveSound.look()
+        XCTAssertEqual(source.heard, [])
+        all = [one(7, web), one(8, "com.spotify.client", records: true)]
+        model.liveSound.look()
+        XCTAssertEqual(source.heard, [[7]], "after the call it listens again")
+        music.followVideo(false)
+    }
+
     func testAnotherProcessOrDeviceMeansStartingAgain() {
         let model = model(), view = bars(model), sound = model.liveSound
         play(model)
