@@ -203,6 +203,8 @@ public enum UpdateArchive {
         }
 
         private static func isInside(_ name: [UInt8], _ app: [UInt8]) -> Bool {
+            // The marks that macOS puts on the folder of the app. `ditto` keeps those beside it, and puts them back.
+            if name == Array("._".utf8) + app { return true }
             var parts = name.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: false)
             // A folder ends with a slash.
             if parts.count > 1, parts.last?.isEmpty == true { parts.removeLast() }

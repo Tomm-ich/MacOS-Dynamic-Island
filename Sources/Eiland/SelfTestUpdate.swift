@@ -18,11 +18,9 @@ extension SelfTest {
         updater.show = { opened.append($0) }
         updater.isRelease = { false }
         defer { model.alert.map { model.dismiss($0.id) } }
-        let all: [(String, UpdateNews)] = [
-            ("looking", .looking("3.4")), ("up-to-date", .upToDate("3.4")), ("offline", .offline), ("failed", .failed), ("own-build", .ownBuild),
-            ("installing", .installing("3.5")), ("waiting", .waiting("3.5")), ("available", .available("3.5")), ("by-hand", .byHand("3.10")), ("done", .done("3.5")),
-        ]
-        for (name, news) in all {
+        let answers: [(String, UpdateNews)] = [("looking", .looking("3.4")), ("up-to-date", .upToDate("3.4")), ("offline", .offline), ("failed", .failed), ("own-build", .ownBuild)]
+        let steps: [(String, UpdateNews)] = [("installing", .installing("3.5")), ("waiting", .waiting("3.5")), ("available", .available("3.5")), ("by-hand", .byHand("3.10")), ("done", .done("3.5"))]
+        for (name, news) in answers + steps {
             updater.tell(news)
             check(model.alerts.filter(\.isUpdate).count == 1 && model.alert?.kind == .update(news), "one alert about updates: \(name)")
             await look("update-" + name)

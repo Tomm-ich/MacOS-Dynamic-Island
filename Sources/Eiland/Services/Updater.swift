@@ -35,6 +35,8 @@ final class Updater {
     var settlesIn: TimeInterval = 5 * 60
     /// The new version has to run this long before the old one is thrown away.
     var proof: TimeInterval = 5
+    /// Long enough to read the question before the answer takes its place.
+    var reading: TimeInterval = 0.9
     /// How often it looks for a quiet moment.
     var pause: TimeInterval = 15
     var patience: TimeInterval = 20
@@ -147,8 +149,7 @@ final class Updater {
         isBusy = false
         guard ready == nil else { return await install() }
         if asked {
-            // Long enough to read the question before the answer takes its place.
-            try? await Task.sleep(until: start + .seconds(0.9), clock: .continuous)
+            try? await Task.sleep(until: start + .seconds(reading), clock: .continuous)
             asked = false
         }
         if let news { tell(news) }
@@ -401,8 +402,9 @@ private final class Fetch: NSObject, URLSessionDataDelegate, @unchecked Sendable
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
                     completionHandler: @escaping (URLRequest?) -> Void) {
         let isAllowed = request.url.map { Update.isAllowed($0, redirected: true) } ?? false
-        if !isAllowed { problem = Update.Problem.failed }
         completionHandler(isAllowed ? request : nil)
+        // Nothing that comes after this is of any use.
+        if !isAllowed { problem = Update.Problem.failed; task.cancel() }
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
