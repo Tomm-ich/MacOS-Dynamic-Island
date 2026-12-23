@@ -323,13 +323,27 @@ export class Island {
     this.listen();
     this.render();
     new ResizeObserver(([entry]) => this.resize(entry.contentRect.width / 100)).observe(host);
-    // The clocks only run while someone can see them.
     new IntersectionObserver(([entry]) => {
       this.seen = entry.isIntersecting;
       host.classList.toggle('unseen', !this.seen);
-      clearInterval(this.beat);
-      if (this.seen) { this.tick(); this.beat = setInterval(() => this.tick(), 200); }
+      if (this.seen) this.tick(); else this.wind();
+      this.onRender?.();
     }).observe(host);
+  }
+
+  /// Whether something in it changes by itself with the time. An alert covers all of it, but a timer rings through that.
+  counts() {
+    if (this.timer && this.timer.left == null) return true;
+    if (this.alert) return false;
+    const task = this.tasks[this.page ?? this.order[0]];
+    return (this.playing && this.order.includes('music')) || (!!task && (task.until > now() || !!task.counts || (!!this.page && !!task.attached && task.progress == null)));
+  }
+  /// Its clock only runs while something counts and someone can see it.
+  wind() {
+    const runs = !!this.seen && !this.away && this.counts();
+    if (runs === !!this.beat) return;
+    clearInterval(this.beat);
+    this.beat = runs ? setInterval(() => this.tick(), 200) : 0;
   }
 
   resize(u) { if (u && u !== this.u) { this.u = u; this.draw(); this.marquees(); } }
@@ -577,6 +591,8 @@ export class Island {
     // Something that changes by itself may not take the keyboard with it.
     if (held && this.lost()) (this.page ? this.view.querySelector(MAIN) ?? this.handle : this.handle).focus({ preventScroll: true });
     if (this.springs) quick ? this.jump() : (moving.add(this), ask());
+    // For a page that goes along with it.
+    this.onRender?.();
   }
 
   name(id) { return id === 'music' ? this.track.title : id === 'timer' ? this.timer?.name ?? 'Timer' : id === 'home' ? 'Overview' : id === 'calendar' ? 'Calendar' : this.tasks[id]?.title ?? id; }
@@ -814,6 +830,7 @@ export class Island {
     // A clock that gets longer needs more room.
     const wants = this.words(this.order[0])?.length;
     if (wants !== this.wanted) { this.wanted = wants; if (this.key?.startsWith('row')) { this.aim(this.geometry()); still.matches ? this.jump() : (moving.add(this), ask()); } }
+    this.wind();
   }
 
   rang() {

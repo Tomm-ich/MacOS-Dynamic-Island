@@ -419,7 +419,7 @@ Everything is in the menu: right-click the island, or point at the open island a
 
 ![The page with four choices in the open island](images/setup.webp)
 
-The first time, this page comes by itself. It has the four choices that change most: **Bars Follow the Sound**, **Titles From Every App**, **Volume and Brightness** and **Update Automatically**. Later you find it in the menu, under **Set Up…**. It stays open until you click **Done** or click somewhere else. After you turned something on, only **Done** or a swipe up closes it, so that you can answer a question of macOS first.
+The first time, this page comes by itself. It has the four choices that change most: **Bars Follow the Sound**, **Titles From Every App**, **Volume and Brightness** and **Update Automatically**. Later you find it in the menu, under **Set Up…**. It stays open until you click **Done** or click somewhere else. After you turned something on, a click somewhere else leaves it open, so that you can answer a question of macOS first.
 
 ### The menu
 
