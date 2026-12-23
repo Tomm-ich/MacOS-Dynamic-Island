@@ -20,6 +20,7 @@ const intro = perform(hero, [
 
 const bar = new Island($('#bar-island'), { metrics: PILL, label: 'Eiland, on this page' });
 $('#bar-island').classList.add('away');
+bar.away = true;
 
 /// The page has one island at a time. What runs in the first one goes on in the bar while you read.
 function hand(from, to) {
@@ -31,8 +32,8 @@ let above = true;
 new IntersectionObserver(([entry]) => {
   const now = entry.isIntersecting;
   if (now === above) return;
-  above = now;
-  if (now) hand(bar, hero); else hand(hero, bar);
+  above = bar.away = now;
+  if (now) { hand(bar, hero); bar.wind(); } else hand(hero, bar);
   $('#bar-island').classList.toggle('away', now);
 }, { rootMargin: '-52px 0px 0px 0px' }).observe($('#hero'));
 
@@ -88,14 +89,14 @@ for (const shot of $$('[data-shot]')) {
   const island = new Island(host, { label: shot.parentElement.querySelector('h3').textContent });
   shots[shot.dataset.shot] = island;
   const scene = () => { island.clear(); return perform(island, SHOTS[shot.dataset.shot]); };
-  let empty = 0;
+  let soon = 0;
   once(shot, () => {
+    // Nobody finds a bare notch where a call should be: a moment after it is over, the scene comes back.
+    island.onRender = () => {
+      clearTimeout(soon);
+      if (island.seen && !island.order.length && !island.page && !island.alert) soon = setTimeout(scene, 1800);
+    };
     scene();
-    // Nobody finds a bare notch where a call should be: once it is over, the scene comes back.
-    setInterval(() => {
-      empty = island.seen && !island.order.length && !island.page && !island.alert ? empty + 1 : 0;
-      if (empty === 3) scene();
-    }, 600);
   });
 }
 
@@ -146,16 +147,24 @@ $('#round').addEventListener('click', () => {
   say('A focus round of 25 minutes has started.');
   follow();
 });
-/// The first round on the page runs along with the island at the top.
+/// The first round on the page runs along with the island at the top, as long as someone can see it.
+let along = 0, near = false;
 function follow() {
+  // On the smallest screens there is no island at the top that would ring.
+  if (bar.timer?.name === 'Focus' && !bar.left()) return bar.tick();
   const runs = bar.timer?.name === 'Focus', left = runs ? bar.left() : 0, block = blocks[0];
   $('#rounds').classList.toggle('runs', runs);
   block.firstChild.textContent = runs ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '25';
   block.style.setProperty('--done', runs ? `${Math.max(3, (1 - left / bar.timer.total) * 100)}%` : '0%');
   $('#round').textContent = runs ? 'Stop the round' : 'Start a round';
   if (!runs) $('#round-note').textContent = 'It runs in the island at the top of this page, while you read on.';
+  const counts = near && left > 0 && bar.timer.left == null;
+  if (counts === !!along) return;
+  clearInterval(along);
+  along = counts ? setInterval(follow, 500) : 0;
 }
-setInterval(follow, 500);
+bar.onRender = follow;
+new IntersectionObserver(([entry]) => { near = entry.isIntersecting; follow(); }).observe($('#rounds'));
 
 // MARK: Menu bar icons
 
