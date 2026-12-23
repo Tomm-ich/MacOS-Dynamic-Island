@@ -85,7 +85,7 @@ struct DownloadList: View {
             .buttonStyle(.plain)
             .help(tr("Show in Finder", "Toon in Finder"))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([download.shownName, download.progress.map(Download.percent) ?? size ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
+            .accessibilityLabel([download.shownName, download.progress.map(Download.percent) ?? size ?? tr("Waiting", "Wacht")].filter { !$0.isEmpty }.joined(separator: ", "))
             .accessibilityAddTraits(.isButton)
             .accessibilityHint(tr("Shows it in Finder", "Toont het in Finder"))
             .accessibilityAction(.default, action)
