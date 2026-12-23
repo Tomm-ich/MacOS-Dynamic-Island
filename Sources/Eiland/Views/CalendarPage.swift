@@ -67,10 +67,10 @@ struct CalendarPage: View {
                 VStack(spacing: 5) {
                     MonthTitle(agenda: agenda, grid: grid)
                     MonthDays(agenda: agenda, grid: grid, today: agenda.today, day: day)
-                        .id(grid.month).transition(Swap.fade())
+                        .id(agenda.turn).transition(Swap.fade())
                 }
                 .frame(width: 7 * MonthDays.column)
-                .animation(.easeOut(duration: 0.2), value: grid.month)
+                .animation(.easeOut(duration: 0.2), value: agenda.turn)
                 DayEvents(model: model, plan: agenda.plan, day: day, month: grid, isToday: day == agenda.today, now: agenda.now())
                     .id(day).transition(Swap.fade())
                     .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -99,7 +99,7 @@ private struct MonthTitle: View {
         let name = CalendarPage.words(grid.month, calendar) { sameYear ? $0.month(.wide) : $0.month(.wide).year() }
         HStack(spacing: 2) {
             Button { agenda.showToday() } label: {
-                Text(name).font(.system(size: 14, weight: .bold)).foregroundStyle(.white).lineLimit(1).contentShape(Rectangle())
+                Text(name).font(.system(size: 14, weight: .bold)).foregroundStyle(.white).lineLimit(1).contentTransition(.identity).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .allowsHitTesting(!agenda.showsThisMonth)

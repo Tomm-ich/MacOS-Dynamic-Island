@@ -130,6 +130,7 @@ final class IslandController: NSObject, NSMenuDelegate {
             return NSApp.currentSystemPresentationOptions.contains(.fullScreen) || self.film.covers(self.display)
         }
         model.pointerIsNear = { [weak self] in self.map { abs($0.islandPoint.x) < 240 && (-2...120).contains($0.islandPoint.y) } ?? false }
+        model.levelMotion.screen = { [weak self] in self?.screen ?? NSScreen.main }
     }
 
     /// Not in the self test, which decides for itself how much room there is.

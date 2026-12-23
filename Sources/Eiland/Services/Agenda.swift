@@ -187,6 +187,9 @@ final class Agenda {
     var day: Date { pickedDay ?? today }
     var grid: MonthGrid { MonthGrid(pickedMonth ?? now(), calendar()) }
     var showsThisMonth: Bool { pickedMonth == nil }
+    /// Another number for another month, except for one that comes right after the last.
+    private(set) var turn = 0
+    @ObservationIgnored private var turned = Date.distantPast
     var plan: DayPlan {
         let calendar = calendar(), month = MonthGrid(day, calendar).month
         return DayPlan(loaded[month]?.events ?? [], on: day, now: now(), calendar)
@@ -202,11 +205,14 @@ final class Agenda {
     func move(by months: Int) {
         let calendar = calendar(), month = grid.moved(by: months, calendar).month
         pickedMonth = month == MonthGrid(now(), calendar).month ? nil : month
+        // The first one fades in. For whoever keeps pressing, the next ones are there at once, or there would be nothing to see.
+        if Date().timeIntervalSince(turned) > 0.4 { turn += 1 }
+        turned = Date()
         load()
     }
 
     func showToday() {
         if pickedDay != nil { pickedDay = nil }
-        if pickedMonth != nil { pickedMonth = nil }
+        if pickedMonth != nil { pickedMonth = nil; turn += 1 }
     }
 }

@@ -26,11 +26,10 @@ final class SelfTest {
     /// part 1 opens a menu, and macOS shows one menu at a time, so do not run that part twice at once.
     /// 6 is about the menu bar icons and downloads, 7 and 8 about what 2.2 added. 4 and 5 were about the notepad.
     /// 9 is about the menus, 10 pictures every page, 11 and 12 measure the shape, the dots and the round buttons of 3.0,
-    /// 13 is about what macOS shows as well, 20 about how small the island is and what it is made of, and
-    /// 21 about screens that come and go. 26 is about the page with choices.
-    /// 23 is about video and other sound.
-    /// 25 is about updates.
-    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 20, 21, 22, 23, 25, 26]
+    /// 13 is about what macOS shows as well, 20 about how small the island is and what it is made of,
+    /// 21 about screens that come and go, 22 about bars that follow the sound, 23 about video and other sound,
+    /// 24 about motion while keys and clicks keep coming, 25 about updates, and 26 about the page with choices.
+    static let parts = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 20, 21, 22, 23, 24, 25, 26]
     /// Without a number they all run, one after another.
     let part = CommandLine.arguments.compactMap(Int.init).first
     var count = 0
@@ -98,7 +97,7 @@ final class SelfTest {
             if part == nil || part == 7 { await inTheRoomOfARealMac(); await clearSwaps() }
             if part == nil || part == 8 { await callsAndStates(); await yourOwn() }
             if part == nil || part == 9 { await besideTheMenus() }
-            if part == nil || part == 10 { await pages(); await playerExtras(); await videoPages(); await smallPictures(); await soundHint() }
+            if part == nil || part == 10 { await pages(); await playerExtras(); await videoPages(); await levelPictures(); await smallPictures(); await soundHint() }
             if part == nil || part == 11 { await shapeOnTheWay() }
             if part == nil || part == 12 { await asDrawn(); await dots(); await roundButtons(); await clicks() }
             if part == nil || part == 13 { await duplicates(); await levels() }
@@ -106,6 +105,12 @@ final class SelfTest {
             if part == nil || part == 21 { await screens(); await beside() }
             if part == nil || part == 22 { await followsSound() }
             if part == nil || part == 23 { await video() }
+            if part == nil || part == 24 {
+                // The keys, and everything else. One half alone with EILAND_HALF.
+                let half = ProcessInfo.processInfo.environment["EILAND_HALF"]
+                if half != "2" { await motion() }
+                if half != "1" { await repeats() }
+            }
             if part == nil || part == 25 { await updates() }
             if part == nil || part == 26 { await setup() }
             print(failures == 0 ? "SELF TEST PASSED" : "SELF TEST: \(failures) FAILED")

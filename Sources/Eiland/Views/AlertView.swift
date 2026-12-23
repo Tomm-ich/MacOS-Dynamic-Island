@@ -12,7 +12,7 @@ struct AlertView: View {
         } else if let face = alert.face {
             panel(face)
         } else if case .level(let level) = alert.kind {
-            LevelView(level: level).padding(.top, model.metrics.floating ? 0 : model.metrics.height - 2)
+            LevelView(level: level, motion: model.levelMotion).padding(.top, model.metrics.floating ? 0 : model.metrics.height - 2)
                 .padding(.bottom, model.metrics.floating ? 0 : 4)
                 .frame(width: geometry.width, height: geometry.height)
         } else {
@@ -107,23 +107,17 @@ struct AlertView: View {
 /// How loud or how bright: the only thing that matters while a key is down.
 private struct LevelView: View {
     var level: Level
+    var motion: LevelMotion
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: level.symbol, variableValue: level.value ?? 1)
-                .font(.system(size: 17, weight: .medium)).foregroundStyle(.white)
-                .contentTransition(.symbolEffect(.replace))
-                .frame(width: 28)
-            if let value = level.value {
-                GeometryReader { space in
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(.white.opacity(0.28))
-                        Rectangle().fill(.white.opacity(level.off ? 0.45 : 1)).frame(width: space.size.width * value)
-                    }
-                    .clipShape(Capsule())
-                }
-                .frame(height: 7)
-                .animation(.easeOut(duration: 0.12), value: level)
+            TurningSymbol(name: level.symbol) {
+                Image(systemName: $0, variableValue: level.value == nil ? 1 : Double(motion.waves) / 3)
+                    .font(.system(size: 17, weight: .medium)).foregroundStyle(.white)
+            }
+            .frame(width: 28)
+            if level.value != nil {
+                LevelBar(motion: motion, off: level.off).frame(height: 7)
             } else {
                 Text(tr("Not adjustable from here", "Hier niet te regelen")).font(.system(size: 13, weight: .medium)).dimmed(0.63)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -134,6 +128,36 @@ private struct LevelView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(level.isBrightness ? tr("Brightness", "Helderheid") : tr("Volume", "Volume"))
         .accessibilityValue(level.off ? tr("Silent", "Geluid uit") : level.value.map { "\(Int(($0 * 100).rounded()))%" } ?? "")
+    }
+}
+
+/// The only part that changes with every frame.
+private struct LevelBar: View {
+    var motion: LevelMotion
+    var off: Bool
+
+    var body: some View {
+        let glide = motion.glide
+        ZStack {
+            Part(give: glide.give).fill(.white.opacity(0.28))
+            Part(place: glide.place, give: glide.give).fill(.white.opacity(off ? 0.45 : 1)).animation(.easeOut(duration: 0.15), value: off)
+        }
+        // It moves by itself. The spring of the island, which may just be opening, has nothing to add.
+        .transaction { $0.animation = nil }
+    }
+
+    /// Drawn, and not laid out: a view starts and ends on whole pixels, and then a slow bar goes in little steps.
+    private struct Part: Shape {
+        var place = 1.0
+        var give: Double
+
+        func path(in r: CGRect) -> Path {
+            // Where someone presses on, the end gives way, and what gets longer gets a little thinner.
+            let more = r.width * give, long = r.width + abs(more), high = r.height - abs(more) * 0.16
+            let bar = CGRect(x: r.minX + min(0, more), y: r.midY - high / 2, width: long, height: high)
+            let whole = Path(roundedRect: bar, cornerRadius: high / 2)
+            return place >= 1 ? whole : whole.intersection(Path(CGRect(x: bar.minX, y: bar.minY, width: long * place, height: high)))
+        }
     }
 }
 

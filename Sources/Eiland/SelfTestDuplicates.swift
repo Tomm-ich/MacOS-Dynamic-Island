@@ -174,9 +174,10 @@ extension SelfTest {
         keyboard.pressed(LevelKey.volumeUp.rawValue * 8, down: true)
         await wait(NSEvent.keyRepeatDelay + 0.7)
         keyboard.pressed(LevelKey.volumeUp.rawValue * 8, down: false)
+        let there = volume ?? 0
+        await wait(0.6)
         let held = volume ?? 0
-        await wait(0.4)
-        check(held > 0.4 && volume == held, "a held key goes on until you let go: \(held)")
+        check(there > 0.4 && held - there < 0.11 && held * 16 == (held * 16).rounded(), "a held key goes on until you let go, up to a whole step: \(held)")
 
         // Something without a volume or a mute of its own.
         muted = nil

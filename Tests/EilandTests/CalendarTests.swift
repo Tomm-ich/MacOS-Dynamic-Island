@@ -363,6 +363,22 @@ final class CalendarTests: XCTestCase {
         agenda.turnOff()
     }
 
+    func testWhoeverKeepsTurningSeesTheMonths() async {
+        let agenda = model().agenda
+        await agenda.turnOn()
+        let start = agenda.turn, month = agenda.grid.month
+        agenda.move(by: 1)
+        let turn = agenda.turn
+        XCTAssertNotEqual(turn, start, "the first one fades in")
+        for _ in 0..<3 { agenda.move(by: 1) }
+        XCTAssertEqual(agenda.turn, turn, "the next ones are there at once")
+        XCTAssertEqual(calendar.dateComponents([.month], from: month, to: agenda.grid.month).month, 4)
+        agenda.showToday()
+        XCTAssertNotEqual(agenda.turn, turn)
+        XCTAssertEqual(agenda.grid.month, month)
+        agenda.turnOff()
+    }
+
     func testTheArrowKeysAndTheRoundButtonsComeByIt() async {
         let model = model()
         await model.agenda.turnOn()

@@ -25,7 +25,7 @@ struct SoundButtons: View {
     private func button(_ title: String, _ symbol: String?, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                if let symbol { Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).contentTransition(.symbolEffect(.replace)) }
+                if let symbol { TurningSymbol(name: symbol) { Image(systemName: $0).font(.system(size: 14, weight: .semibold)) } }
                 Text(title).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(.white)

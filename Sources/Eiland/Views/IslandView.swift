@@ -168,6 +168,9 @@ struct IslandView: View {
     /// Sooner gone, because the island gets smaller and would cut it off.
     private var closing: AnyTransition { swap(out: 0.045) }
 
+    /// Pressed again while it goes away: as soon as the island is low enough again to show all of it.
+    private var back: AnyTransition { .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.12).delay(0.07)), removal: .opacity.animation(.easeOut(duration: 0.045))) }
+
     private func swap(out: Double) -> AnyTransition {
         reduceMotion ? Swap.fade() : .asymmetric(
             insertion: AnyTransition(.blurReplace).combined(with: .scale(scale: 0.92, anchor: .top))
@@ -193,7 +196,9 @@ struct IslandView: View {
                 .id(id + (strip.minimal ? " minimal" : waves ? " waves" : "")).transition(swap)
         case .alert:
             if let alert = model.alert {
-                AlertView(model: model, alert: alert, geometry: g).padding(.top, top).id(alert.id).transition(closing)
+                // The bar for the volume is always the same one, also when a key brings it back while it goes away.
+                AlertView(model: model, alert: alert, geometry: g).padding(.top, top).id(alert.isLevel ? AnyHashable("level") : alert.id)
+                    .transition(alert.isLevel && model.levelMotion.comesBack ? back : closing)
             }
         case .drop:
             if let offer = model.offer {
