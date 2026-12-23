@@ -4,11 +4,12 @@ import Observation
 
 /// What the user can switch off, like iOS does per app under "Live Activities".
 enum Feature: String, CaseIterable {
-    case music, calls, downloads, files, power, audio, sound, wifi, internet, privacy, unlock, tasks
+    case music, video, calls, downloads, files, power, audio, sound, wifi, internet, privacy, unlock, tasks
 
     var title: String {
         switch self {
         case .music: tr("Music", "Muziek")
+        case .video: tr("Video and Other Sound", "Video en ander geluid")
         case .calls: tr("Calls and Recordings", "Gesprekken en opnames")
         case .downloads: "Downloads"
         case .files: tr("Files You Drop", "Bestanden die je sleept")
@@ -68,6 +69,14 @@ final class Preferences {
     var screen: String? { didSet { defaults.set(screen, forKey: "screen") } }
     /// The user turned the calendar on. Until then Eiland does not even look whether it may.
     var showsCalendar: Bool { didSet { defaults.set(showsCalendar, forKey: "calendar") } }
+    /// The bars beside the music move with the sound itself. macOS asks permission for that.
+    var followsSound: Bool { didSet { defaults.set(followsSound, forKey: "followsSound") } }
+    /// Titles and pictures of what sites play too. Apple has no official way for that, so only for whoever chooses it.
+    var readsEveryPlayer: Bool { didSet { defaults.set(readsEveryPlayer, forKey: "everyPlayer") } }
+    /// A new version is put in place without asking.
+    var updatesItself: Bool { didSet { defaults.set(!updatesItself, forKey: "asksToUpdate") } }
+    /// The page with choices was there once, at the first start of this version or a later one.
+    var sawSetup: Bool { didSet { defaults.set(sawSetup, forKey: "sawSetup") } }
     /// The keys that open the island.
     var shortcut: Shortcut? { didSet { defaults.set(shortcut?.rawValue, forKey: "shortcut") } }
     /// The keys are out right now. Still true at the start means that the last time was cut short.
@@ -87,6 +96,10 @@ final class Preferences {
         showsNewSongs = defaults.bool(forKey: "newSongs")
         screen = defaults.string(forKey: "screen")
         showsCalendar = defaults.bool(forKey: "calendar")
+        followsSound = defaults.bool(forKey: "followsSound")
+        readsEveryPlayer = defaults.bool(forKey: "everyPlayer")
+        updatesItself = !defaults.bool(forKey: "asksToUpdate")
+        sawSetup = defaults.bool(forKey: "sawSetup")
         shortcut = defaults.string(forKey: "shortcut").flatMap(Shortcut.init)
         keysAreOut = defaults.bool(forKey: "keysAreOut")
         asked = Set((defaults.stringArray(forKey: "askedAbout") ?? []).compactMap(Duplicate.init))

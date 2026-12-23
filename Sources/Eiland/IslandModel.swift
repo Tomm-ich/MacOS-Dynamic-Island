@@ -544,6 +544,15 @@ final class IslandModel {
         if duplicate == .levels { setLevels(true) } else { duplicates.open(duplicate) }
     }
 
+    // MARK: Choices, in the menu and on the page for the first start
+
+    func setFollowsSound(_ on: Bool) { preferences.followsSound = on }
+    func setReadsEveryPlayer(_ on: Bool) { preferences.readsEveryPlayer = on }
+    func setUpdatesItself(_ on: Bool) { preferences.updatesItself = on }
+
+    /// Whose sound the island shows right now, if it plays.
+    var soundApp: String? { music.isPlaying ? music.track?.player.rawValue : nil }
+
     // MARK: Volume and brightness
 
     func setLevels(_ on: Bool) {
