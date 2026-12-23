@@ -53,6 +53,8 @@ final class VideoTests: XCTestCase {
         // Says nothing of use until its pipe closes: the tests answer for it.
         music.everyPlayer.command = ("/bin/cat", [])
         model.wire()
+        // What really plays on this Mac has nothing to do with it.
+        model.privacy.onSound = { _ in }
         music.followVideo(true)
         return model
     }
@@ -143,6 +145,41 @@ final class VideoTests: XCTestCase {
         XCTAssertFalse(music.isPlaying)
         hear([safari], on: model)
         XCTAssertTrue(music.isPlaying)
+    }
+
+    /// Music plays, and a site begins that is no player for macOS. So the key for pause goes to the music.
+    func testMusicThatStoppedByAccidentGoesOn() async {
+        for answer in [ScriptRunner.Permission.granted, .denied] {
+            let model = withSpotify(), music = model.music
+            permission[.spotify] = answer
+            music.gripTime = (0.3, 0.3, 0.3)
+            (pressed, scripts) = ([], [])
+            spotify("A", on: model)
+            hear([safari], on: model)
+            XCTAssertEqual(music.track?.player.rawValue, safari)
+            music.playPause()
+            spotify("A", playing: false, on: model)
+            if answer == .granted {
+                await comes("the music goes on") { self.scripts.contains { $0.contains(Player.spotify.rawValue) && $0.contains("play") } }
+                XCTAssertEqual(pressed, [.pause])
+            } else {
+                await comes("without permission with the key") { self.pressed == [.pause, .play] }
+                XCTAssertEqual(scripts, [])
+            }
+            await comes("the button that does not help goes") { !music.hasButton }
+            spotify("A", on: model)
+            // Whoever pauses the music later on means the music.
+            (pressed, scripts) = ([], [])
+            hear([], on: model)
+            XCTAssertEqual(music.track?.player, .spotify)
+            XCTAssertTrue(music.isPlaying)
+            spotify("A", playing: false, on: model)
+            XCTAssertFalse(music.isPlaying)
+            await pass(0.1)
+            XCTAssertEqual(pressed, [])
+            XCTAssertEqual(scripts, [])
+            music.stop()
+        }
     }
 
     func testPlayNeverStartsAnotherApp() async {
@@ -294,6 +331,66 @@ final class VideoTests: XCTestCase {
         XCTAssertEqual(music.track?.artist, Player.quickTime.name)
         music.playPause()
         await comes("that very film") { self.scripts.last?.contains("name of d is \"Birthday 2019.mov\"") == true }
+    }
+
+    /// A film mostly fills the screen, and so does a presentation.
+    func testNoQuestionOverAFilm() async {
+        let model = model(), music = model.music
+        var covered = true
+        model.setup.isCovered = { covered }
+        permission[.tv] = .undecided
+        answers[.tv] = film("playing", "Paddington")
+        hear([Player.tv.rawValue], on: model)
+        await pass(1.3)
+        XCTAssertEqual(questions, [])
+        XCTAssertEqual(music.track?.kind, .sound, "the app shows")
+        XCTAssertFalse(music.controlDenied)
+        covered = false
+        await comes("now it asks") { self.questions == [.tv] }
+        await pass(1.3)
+        XCTAssertEqual(questions, [.tv], "once")
+        music.stop()
+        hear([], on: model)
+        // Someone said yes before: then there is nothing to ask.
+        covered = true
+        (permission[.tv], questions) = (.granted, [])
+        hear([Player.tv.rawValue], on: model)
+        await comes("the title") { music.track?.title == "Paddington" }
+        hear([], on: model)
+    }
+
+    func testNoQuestionAboutASongOverAFilm() async {
+        let model = withSpotify()
+        var covered = true
+        model.setup.isCovered = { covered }
+        permission[.spotify] = .undecided
+        spotify("A", on: model)
+        await pass(0.2)
+        XCTAssertEqual(questions, [])
+        XCTAssertEqual(model.music.track?.title, "A", "it tells its title without")
+        covered = false
+        spotify("B", on: model)
+        await comes("now it asks") { self.questions == [.spotify] }
+        model.music.stop()
+    }
+
+    /// A player that hangs does not get a second question on top of the first.
+    func testOneLookAtATime() async {
+        let model = model()
+        var now = 0, most = 0, all = 0
+        model.music.run = { _ in
+            (now, all) = (now + 1, all + 1)
+            most = max(most, now)
+            try? await Task.sleep(for: .seconds(1.6))
+            now -= 1
+            return .failed(-1712)
+        }
+        model.music.isRunning = { _ in true }
+        hear([Player.quickTime.rawValue], on: model)
+        await pass(5)
+        XCTAssertGreaterThan(all, 1)
+        XCTAssertLessThanOrEqual(most, 2, "the first look and one of every second")
+        hear([], on: model)
     }
 
     func testWithoutPermissionAFilmIsJustSound() async {
@@ -465,6 +562,32 @@ final class VideoTests: XCTestCase {
         every.forgive()
         every.follow(["a"])
         XCTAssertFalse(every.isRunning)
+    }
+
+    /// The switch does not say that it is on when nothing will come of it.
+    func testTheSwitchForTitlesIsHonest() async {
+        let model = model()
+        model.toggle(.video)
+        model.choose(.titles, true)
+        XCTAssertTrue(model.preferences.isOn(.video), "without video there is no place for a title")
+        XCTAssertTrue(model.isOn(.titles))
+        model.toggle(.video)
+        XCTAssertFalse(model.isOn(.titles))
+        model.toggle(.video)
+        XCTAssertTrue(model.isOn(.titles), "the choice stays")
+        model.music.everyPlayer.command = ("/usr/bin/false", [])
+        hear([safari], on: model)
+        await comes("it gives up", within: 20) { model.music.everyPlayer.gaveUp }
+        XCTAssertFalse(model.isOn(.titles))
+        XCTAssertTrue(model.hasFailed(.titles))
+        // A new chance.
+        model.music.everyPlayer.command = ("/bin/cat", [])
+        model.choose(.titles, true)
+        XCTAssertTrue(model.isOn(.titles))
+        XCTAssertTrue(model.music.everyPlayer.isRunning)
+        XCTAssertFalse(model.hasFailed(.titles))
+        model.choose(.titles, false)
+        hear([], on: model)
     }
 
     func testAHelperThatAnswers() async {

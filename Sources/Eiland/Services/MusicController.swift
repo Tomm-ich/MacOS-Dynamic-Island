@@ -85,6 +85,11 @@ final class MusicController {
         /// Its script has no title to give.
         @ObservationIgnored fileprivate var knowsNothing = false
         @ObservationIgnored fileprivate var misses = 0
+        /// Someone looks what it does right now, and what became of that: a player that hangs gets one question at a time.
+        @ObservationIgnored fileprivate var isAsked = false
+        @ObservationIgnored fileprivate var askAgain = false
+        /// macOS still has to ask whether Eiland may control it, but something filled the screen.
+        @ObservationIgnored fileprivate var owesQuestion = false
         /// The user swiped it away. Another player still shows.
         @ObservationIgnored var isAway = false
 
@@ -163,6 +168,8 @@ final class MusicController {
     @ObservationIgnored private var lookTask: Task<Void, Never>?
     /// When the key for play was pressed for an app that may be gone by now.
     @ObservationIgnored private var askedToPlay = Date.distantPast
+    /// And the key for pause, which macOS may give to another app than the one that shows.
+    @ObservationIgnored private var askedToPause = Date.distantPast
     /// Without the disk cache of the shared session: what someone listens to is nobody's business.
     @ObservationIgnored private let session = URLSession(configuration: .ephemeral)
 
@@ -170,6 +177,8 @@ final class MusicController {
     @ObservationIgnored var permission: (Player, _ ask: Bool) async -> ScriptRunner.Permission
     @ObservationIgnored var run: (String) async -> ScriptRunner.Result
     @ObservationIgnored var press: (MediaKeys.Command) -> Void = { MediaKeys.press($0) }
+    /// Something fills the screen, such as a film or a presentation. That is no moment for a question of macOS.
+    @ObservationIgnored var isCovered: () -> Bool = { false }
     @ObservationIgnored var isRunning: (Player) -> Bool = { !NSRunningApplication.runningApplications(withBundleIdentifier: $0.rawValue).isEmpty }
     /// How long an app gets to go quiet, to make sound again, or until macOS tells either of the two. Chrome keeps the
     /// sound open for ten seconds after a pause.
@@ -374,7 +383,7 @@ final class MusicController {
         let pause = one.isPlaying
         // Play goes to the last player there was. When this app is gone, that would be another one.
         guard pause || isRunning(one.player) else { return leave(one.player) }
-        if !pause { askedToPlay = Date() }
+        if pause { askedToPause = Date() } else { askedToPlay = Date() }
         one.grip = .waiting
         setPlaying(!pause, one)
         press(pause ? .pause : .play)
@@ -425,6 +434,12 @@ final class MusicController {
             Task { if await permission(player, false) == .granted { _ = await run(PlayerScripts.script(player, "pause")) } }
             return
         }
+        if !playing, known?.isPlaying == true, shown.isRemote, shown.grip == .waiting, !shown.isPlaying, Date().timeIntervalSince(askedToPause) < 2 {
+            // This was meant for what shows. Nobody asked for the music to stop, so it goes on.
+            askedToPause = .distantPast
+            Task { if await permission(player, false) == .granted { _ = await run(PlayerScripts.script(player, "play")) } else { press(.play) } }
+            return
+        }
         let one = known ?? Playback(player)
         let milliseconds = (info["Duration"] ?? info["Total Time"]) as? NSNumber
         let new = Track(player: player, title: title,
@@ -432,7 +447,11 @@ final class MusicController {
                         duration: (milliseconds?.doubleValue ?? 0) / 1000)
         let position = (info["Playback Position"] as? NSNumber)?.doubleValue
         apply(new, playing: playing, position: position ?? (new.isSameSong(as: one.track) ? one.position(at: Date()) : 0), to: one)
-        Task { if await allowed(one) { await refresh(player, adopt: false) } }
+        let isCovered = isCovered()
+        Task {
+            if isCovered, await permission(player, false) == .undecided { return }
+            if await allowed(one) { await refresh(player, adopt: false) }
+        }
     }
 
     private func apply(_ new: Track, playing: Bool, position: TimeInterval, to one: Playback) {
@@ -649,8 +668,16 @@ final class MusicController {
         // What is known of it by now stays, such as the title of a film that was paused.
         apply(one.track ?? bare(player), playing: true, position: one.position(at: Date()), to: one)
         guard player.isFilms else { return }
-        // Something really plays there, so now it makes sense to ask for permission.
-        Task { if await allowed(one) { await refresh(player, adopt: false) } else { nothingKnown(one) } }
+        meet(one)
+    }
+
+    /// Something really plays there, so now it makes sense to ask for permission.
+    private func meet(_ one: Playback) {
+        let isCovered = isCovered()
+        Task {
+            if isCovered { one.owesQuestion = await permission(one.player, false) == .undecided }
+            if !one.owesQuestion, await allowed(one) { await refresh(one.player, adopt: false) } else { nothingKnown(one) }
+        }
     }
 
     private func ended(_ player: Player) {
@@ -678,7 +705,13 @@ final class MusicController {
     /// VLC says that something changed.
     private func changed(_ player: Player) {
         guard followsVideo, let one = all.first(where: { $0.player == player }), !one.knowsNothing else { return }
-        Task { if await permission(player, false) == .granted { await refresh(player, adopt: false) } }
+        guard !one.isAsked else { return one.askAgain = true }
+        one.isAsked = true
+        Task {
+            if await permission(player, false) == .granted { await refresh(player, adopt: false) }
+            one.isAsked = false
+            if one.askAgain { one.askAgain = false; changed(player) }
+        }
     }
 
     /// TV and QuickTime Player never tell that someone pauses or jumps, so as long as they can be heard, someone has to look.
@@ -690,6 +723,7 @@ final class MusicController {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled, let self else { return }
                 let player = self.shown.player
+                if self.shown.owesQuestion, !self.isCovered() { self.shown.owesQuestion = false; self.meet(self.shown) }
                 // VLC tells itself, except when someone jumps to another place.
                 if self.playing.contains(player.rawValue), player.isFilms, player.notification == nil || second % 5 == 0 { self.changed(player) }
             }

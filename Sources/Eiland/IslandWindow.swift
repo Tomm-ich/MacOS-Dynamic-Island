@@ -396,8 +396,8 @@ final class IslandController: NSObject, NSMenuDelegate {
             })
         }
         // Not Apple's official way, so not for everyone, and only of use for what is above it.
-        let titles = ActionItem(tr("Titles From Every App", "Titels uit elke app"), on: model.preferences.readsEveryPlayer) { [model] in
-            model.setReadsEveryPlayer(!model.preferences.readsEveryPlayer)
+        let titles = ActionItem(tr("Titles From Every App", "Titels uit elke app"), on: model.isOn(.titles)) { [model] in
+            model.setReadsEveryPlayer(!model.isOn(.titles))
         }
         titles.isEnabled = model.preferences.isOn(.video)
         titles.toolTip = tr("Also shows the title and the picture of a video in your browser. Apple has no official way for this, so it can stop working after an update of macOS.",

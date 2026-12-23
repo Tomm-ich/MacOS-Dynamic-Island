@@ -1,25 +1,27 @@
 import EilandCore
 import Foundation
+import Observation
 
 /// Only for whoever turned it on: titles and pictures of what any app or site plays. Since 2025 macOS tells that to its own
 /// programs only, so a program of macOS asks: `osascript`, with the little script below. It says nothing about apps that
 /// were not asked for, writes nothing down, and runs only while there is something to tell. When it fails, or when macOS
 /// closes this way too, nothing happens: the island then shows what it can see without.
-@MainActor
+@MainActor @Observable
 final class EveryPlayer {
     /// Nothing in it: none of these apps is what plays now.
-    var onNews: (NowPlaying) -> Void = { _ in }
+    @ObservationIgnored var onNews: (NowPlaying) -> Void = { _ in }
     /// Replaceable, for a test.
-    var command: (program: String, arguments: [String]) = ("/usr/bin/osascript", ["-l", "JavaScript", "-e", EveryPlayer.script])
+    @ObservationIgnored var command: (program: String, arguments: [String]) = ("/usr/bin/osascript", ["-l", "JavaScript", "-e", EveryPlayer.script])
 
-    private(set) var apps: Set<String> = []
-    private var process: Process?
-    private var input: FileHandle?
+    @ObservationIgnored private(set) var apps: Set<String> = []
+    @ObservationIgnored private var process: Process?
+    @ObservationIgnored private var input: FileHandle?
     /// After so many failures in a row it is clear that it does not work here.
     private(set) var failures = 0
     static let patience = 3
-    private var began = Date()
+    @ObservationIgnored private var began = Date()
     var isRunning: Bool { process != nil }
+    var gaveUp: Bool { failures >= Self.patience }
 
     /// Tells about these apps from now on. Without any, the helper stops.
     func follow(_ new: Set<String>) {
@@ -33,7 +35,7 @@ final class EveryPlayer {
     func forgive() { failures = 0 }
 
     private func start() {
-        guard failures < Self.patience, !apps.isEmpty else { return }
+        guard !gaveUp, !apps.isEmpty else { return }
         let new = Process(), asking = Pipe(), telling = Pipe()
         new.executableURL = URL(fileURLWithPath: command.program)
         new.arguments = command.arguments

@@ -92,7 +92,7 @@ extension IslandModel {
     func isOn(_ choice: SetupChoice) -> Bool {
         switch choice {
         case .sound: preferences.followsSound
-        case .titles: preferences.readsEveryPlayer
+        case .titles: preferences.readsEveryPlayer && preferences.isOn(.video) && !music.everyPlayer.gaveUp
         case .levels: preferences.takesLevels
         case .updates: preferences.updatesItself
         }

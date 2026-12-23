@@ -377,6 +377,7 @@ final class IslandModel {
             if self?.preferences.isOn(.video) == true { self?.music.sounds.heard(processes) }
         }
         privacy.isNeeded = { [weak self] in self.map { model in [.calls, .privacy, .video].contains(where: model.preferences.isOn) } ?? false }
+        music.isCovered = { [weak self] in self?.setup.isCovered() == true }
         playerInFront.onChange = { [weak self] in self?.playerMoved() }
         duplicates.levelsAreOurs = { [weak self] in self?.preferences.takesLevels == true }
         levels.onKey = { [weak self] in self?.changeLevel($0, fine: $1, shift: $2) }
@@ -588,7 +589,14 @@ final class IslandModel {
     // MARK: Choices, in the menu and on the page for the first start
 
     func setFollowsSound(_ on: Bool) { preferences.followsSound = on; liveSound.turned(on) }
-    func setReadsEveryPlayer(_ on: Bool) { preferences.readsEveryPlayer = on; music.readTitles(on) }
+    func setReadsEveryPlayer(_ on: Bool) {
+        preferences.readsEveryPlayer = on
+        // Without video in the island there is no place for a title.
+        if on, !preferences.isOn(.video) { toggle(.video) }
+        // Off first, so that it gets a new chance when it had given up.
+        music.readTitles(false)
+        music.readTitles(on)
+    }
     func setUpdatesItself(_ on: Bool) { preferences.updatesItself = on; updater.turned() }
     /// For someone who had an older version.
     func tellSetup() { show(.setup) }
