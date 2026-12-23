@@ -146,6 +146,12 @@ final class Workshop {
         (self.folder, self.keys) = (folder, keys)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         (certificate, other) = (try Self.certificate("good", in: keys), try Self.certificate("other", in: keys))
+        // An older macOS, as on GitHub, only finds a certificate in a keychain that is on the list. That Mac is thrown
+        // away after this, so nobody's list changes.
+        if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != nil {
+            let chains = ["good", "other"].map { keys.appendingPathComponent($0 + "/test.keychain-db").path }
+            try Self.run("/usr/bin/security", "list-keychains", "-d", "user", "-s", chains[0], chains[1], "login.keychain-db")
+        }
     }
 
     /// In a keychain of its own that no list knows about, so that nothing of whoever runs this is touched.
