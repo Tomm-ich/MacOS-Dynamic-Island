@@ -302,6 +302,27 @@ final class UpdateSwapTests: XCTestCase {
         XCTAssertNil(UpdateSwap.read(state))
     }
 
+    /// The helper always comes from the version before, so two versions read and write the same paper. When this test
+    /// fails, 3.4 can no longer be updated: every new version would seem not to arrive, and be thrown away.
+    func testThePaperOfVersion34StaysAsItIs() throws {
+        let paper: [String: Any] = [
+            "id": "6F9619FF-8B86-D011-B42D-00CF4FC964FF", "from": "3.4", "to": "3.5", "app": app.absoluteString,
+            "backup": app.deletingLastPathComponent().appendingPathComponent(".Eiland-3.4-6F9619FF").absoluteString,
+            "old": 4321, "state": "replaced", "began": 788_000_000.5, "wasTried": false, "patience": 20.0,
+        ]
+        let file = state.appendingPathComponent("updating.json")
+        try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: paper).write(to: file)
+        var swap = try XCTUnwrap(UpdateSwap.read(state), "a new version can read what 3.4 wrote")
+        XCTAssertEqual(swap.to, "3.5")
+        XCTAssertEqual(swap.state, .replaced)
+        try swap.move(to: .arrived, in: state)
+        let answer = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        XCTAssertEqual(answer["state"] as? String, "arrived")
+        XCTAssertEqual(answer["new"] as? Int, Int(getpid()))
+        for (key, value) in paper where key != "state" { XCTAssertEqual(answer[key] as? NSObject, value as? NSObject, "3.4 can read \(key)") }
+    }
+
     func testTheOldOneComesBackWhenNobodyArrives() throws {
         var swap = swap(), opened: [URL] = []
         try swap.replace(with: new, in: state) {}

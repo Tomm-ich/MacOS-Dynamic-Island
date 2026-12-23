@@ -336,6 +336,16 @@ final class UpdaterTests: XCTestCase {
         }
     }
 
+    /// Something else wrote it, or another version did it in another way. Then it starts again, and still works.
+    func testAMemoryThatCannotBeRead() throws {
+        for (number, text) in [#"{"failures":2,"bad":["3.5"]}"#, "{", ""].enumerated() {
+            let state = folder.appendingPathComponent("memory-\(number)")
+            try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: state.appendingPathComponent("update.json"))
+            XCTAssertEqual(Updater(folder: state).memory, UpdateMemory())
+        }
+    }
+
     /// The disk is full, or here: the folder is locked, right after they changed places.
     func testWhenNothingCanBeWrittenDownTheOldOneComesBack() async throws {
         serve(try zip())
