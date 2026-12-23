@@ -3,9 +3,9 @@
 <p align="center"><b>A Dynamic Island for your Mac.</b><br>Music, calls, timers, downloads and your own builds live in the notch.<br>No notch? Then you get a real island.</p>
 <p align="center"><a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/releases/latest/download/Eiland.dmg"><b>Download for macOS</b></a> &nbsp;·&nbsp; <a href="https://tomm-ich.github.io/MacOS-Dynamic-Island/">Try it in your browser</a> &nbsp;·&nbsp; <a href="docs/GUIDE.md">Read the guide</a></p>
 
-<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/film-still.webp"><img src="docs/film.webp" width="100%" alt="A film of 37 seconds. The notch of a MacBook grows into a music player, shows a timer and a download, announces AirPods, shows the volume and follows a build in Terminal. On a Mac without a notch, a loose island opens."></picture>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/film-still.webp"><img src="docs/film.webp" width="100%" alt="A film of 45 seconds. The notch of a MacBook grows into a music player, shows a timer and a download, announces AirPods, shows the volume, makes a photo smaller that is dropped on it, and follows a build in Terminal. On a Mac without a notch, a loose island opens."></picture>
 
-<p align="center"><sub>This is the app itself, filmed at its real speed with made-up content. The Mac, the pointer and Terminal are drawn.<br>Prefer a video you can pause? <a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/raw/main/docs/film.mp4">Download the film</a> (MP4, 4 MB, no sound).</sub></p>
+<p align="center"><sub>This is the app itself, filmed at its real speed with made-up content. The Mac, the pointer, the photo and Terminal are drawn.<br>Prefer a video you can pause? <a href="https://github.com/Tomm-ich/MacOS-Dynamic-Island/raw/main/docs/film.mp4">Download the film</a> (MP4, 5 MB, no sound).</sub></p>
 
 ## At a glance
 
