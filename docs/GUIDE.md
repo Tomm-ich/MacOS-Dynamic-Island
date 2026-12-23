@@ -103,7 +103,7 @@ Works with Spotify and Apple Music. Drag the time bar to jump, or click the artw
 
 **Show New Songs.** Choose this in the menu, and the island opens for a moment when another song begins, with its cover, title and artist. It stays quiet when you skipped to the song in the island yourself. Off until you turn it on.
 
-**Bars Follow the Sound.** The bars beside the cover can move with what you hear: the low tones, the voices and the high tones each have their own. Choose this in the menu or on the page **Set Up**. macOS then asks whether Eiland may record the sound of your Mac, because it has no choice for listening along alone. Eiland measures how loud the sound is and forgets it right away. Nothing is recorded, stored or sent. It only listens to the app that shows in the island, and only while you can see the bars. During that time macOS may show a purple dot in the menu bar, its sign that an app hears the sound of your Mac. Did you say no? Then the bars move on their own, and the open player has a line that brings you to the switch.
+**Bars Follow the Sound.** The bars beside the cover can move with what you hear: the low tones, the voices and the high tones each have their own. Choose this in the menu or on the page **Set Up**. The next time something plays, macOS asks whether Eiland may record the sound of your Mac. It has no smaller permission for this. Eiland measures how loud the sound is and forgets it right away. Nothing is recorded, stored or sent. It only listens to the app that shows in the island, and only while you can see the bars. While it does, macOS may show a purple dot in the menu bar. Did you say no? Then the bars move on their own, and the open player has a line that brings you to the switch: **Allow Eiland to hear the sound…**.
 
 While you look at the player itself, the music leaves the island. It grows back out of the notch as soon as you go to another app or close the window of the player.
 
@@ -113,9 +113,11 @@ If you do not allow Eiland to control the player, you still see the title and ar
 
 ![A film from Apple TV in the open island](images/video.webp)
 
-**Apple TV, QuickTime Player and VLC** get a player of their own. Drag the time bar to jump, or use the buttons to go ten seconds back or forward. The first time you play something there, macOS asks whether Eiland may control that app.
+**Apple TV, QuickTime Player and VLC** get a player of their own. Drag the time bar to jump, or use the buttons to go ten seconds back or forward. A film that you stream may show only the icon of the app.
 
-**Browsers, and other apps for video, music and podcasts,** show with their icon and moving bars as soon as they play for longer than a second. You can pause, or go to the app. This needs no permission.
+The first time you play something there, macOS asks whether Eiland may control that app. It does not ask while something fills the screen. Then you see only the icon of the app.
+
+**Browsers, and other apps for video, music and podcasts,** show with their icon and moving bars once they have played for a second or two. You can pause, or go to the app. This needs no permission.
 
 ![Sound from a browser in the open island](images/sound.webp)
 
@@ -185,7 +187,7 @@ During a call you see the icon of the app and how long the call has been going o
 
 A recording in Voice Memos or QuickTime Player shows in red. QuickTime uses the microphone as soon as its recording window is open, so the time counts from there.
 
-Eiland only sees which app uses the microphone and the speakers. It never listens to a call, and it does not know who you are talking to. That is also why it cannot recognize a call in a browser. It does not show dictation or voice messages. A call ends in the island a few seconds after the sound stops.
+Eiland only sees which app uses the microphone and the speakers. It does not use the microphone itself, and it does not know who you are talking to. That is also why it cannot recognize a call in a browser. It does not show dictation or voice messages. A call ends in the island a few seconds after the sound stops.
 
 ## Timer
 
@@ -415,7 +417,7 @@ Everything is in the menu: right-click the island, or point at the open island a
 
 ![The page with four choices in the open island](images/setup.webp)
 
-The first time, this page comes by itself. It has the four choices that change most: **Bars Follow the Sound**, **Titles From Every App**, **Volume and Brightness** and **Update Automatically**. Later you find it in the menu, under **Set Up…**. It stays open until you click **Done** or click somewhere else. After you turned something on, only **Done**, a swipe up or Escape closes it, so that you can answer a question of macOS first.
+The first time, this page comes by itself. It has the four choices that change most: **Bars Follow the Sound**, **Titles From Every App**, **Volume and Brightness** and **Update Automatically**. Later you find it in the menu, under **Set Up…**. It stays open until you click **Done** or click somewhere else. After you turned something on, only **Done** or a swipe up closes it, so that you can answer a question of macOS first.
 
 ### The menu
 
@@ -463,7 +465,7 @@ Eiland follows **Reduce motion**, **Reduce transparency** and **Increase contras
 
 **The music is not in the island.** While the player itself is in front with a window open, the music stays out of the island. Go to another app and it comes back.
 
-**No events in the calendar.** Allow Eiland in **System Settings** > **Privacy & Security** > **Calendars**. After an update macOS may have forgotten your answer. Then choose **Calendar** in the menu again.
+**No events in the calendar.** Allow Eiland in **System Settings** > **Privacy & Security** > **Calendars**. Did you come from version 3.3 or earlier? Then macOS forgot your answer once. Choose **Calendar** in the menu again.
 
 **Nothing happens when I drag a file to the island.** Check that **Live Activities** > **Files You Drop** is on in the menu. While a timer rings, its buttons go first.
 
@@ -477,13 +479,15 @@ Eiland follows **Reduce motion**, **Reduce transparency** and **Increase contras
 
 Since version 3.4, Eiland updates itself. Once a day it asks GitHub whether there is a new version. Is there one? Then Eiland fetches it, and puts it in place at a quiet moment: when the island is closed, nothing is going on in it, and you have not touched your Mac for a minute. The island tells you when it is done, and a click shows what is new. Your settings stay, and macOS does not ask you to allow the app again.
 
+Was there no quiet moment for a whole day, for example because an activity of your own always shows? Then the island tells you that there is a new version, and a click installs it. While **Keep Awake** is on, Eiland waits until that is off.
+
 Right-click the island and choose **Eiland**, next to the number of your version:
 
-- **Check for Updates…** looks right away.
-- **Update Automatically** turns this off or on. When it is off, the island only tells you that there is a new version, and a click installs it.
+- **Check for Updates…** looks right away, and installs a new version if there is one. Does it wait for **Keep Awake**? Then it says so.
+- **Update Automatically** turns this off or on. When it is off, Eiland still looks once a day, but the island only tells you that there is a new version. A click installs it.
 - **What's New…** opens the page with what changed.
 
-**What it checks.** Every release is signed with the key of this project. Eiland only installs a version that has that signature, that is newer than the one you have, and that arrived in one piece. Does the new version not start? Then the old one comes back by itself.
+**What it checks.** Every release since 3.4 is signed with the key of this project. Eiland only installs a version that has that signature, that is newer than the one you have, and that arrived in one piece. Does the new version not start, or does it stop within its first two minutes? Then the old one comes back by itself. After a week, Eiland tries that version once more.
 
 **When it cannot.** Eiland only replaces itself in a place where macOS lets it do that without a question, such as Applications. If the app is on another disk, still in the disk image, or in Desktop, Documents or Downloads, the island only tells you about the new version. Move the app to Applications first.
 
