@@ -79,7 +79,7 @@ macOS does not show that warning for files downloaded this way, so you skip step
 <details>
 <summary>Build it yourself</summary>
 
-You need Xcode 26 or later, which is free in the App Store. The Command Line Tools alone are not enough. Building takes about a minute.
+You need Xcode 26 or later, which is free in the App Store. The Command Line Tools alone are not enough. Building takes about a minute. If the build cannot find `SwiftUIMacros`, run `sudo xcode-select -s /Applications/Xcode.app` first.
 
 ```bash
 git clone https://github.com/Tomm-ich/MacOS-Dynamic-Island.git && cd MacOS-Dynamic-Island && ./scripts/build-app.sh && open dist/Eiland.app

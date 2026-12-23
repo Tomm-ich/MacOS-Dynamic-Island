@@ -110,13 +110,13 @@ If you do not allow Eiland to control the player, you still see the title and ar
 
 Right-click the island and choose **Calendar**. macOS then asks for full access to your calendars, because it has no choice for reading alone. Eiland only reads them, and nothing leaves your Mac. Until you turn it on, Eiland does not look at them at all.
 
-**Your month and your day.** Open the island and click the round button with the calendar, or swipe to it. On the left is the month, with a dot under every day that has something. On the right are the events of the day, and for today only what is still to come. At most four fit, and then you see how many more there are. Click another day to see that one, use the arrows for another month, and click the name of the month to go back to today.
+**Your month and your day.** Open the island and click the round button with the calendar, or swipe to it. On the left is the month, with a dot under every day that has something. On the right are the events of the day, and for today without those that are over. When they do not all fit, you see how many more there are. Click another day to see that one, use the arrows for another month, and click the name of the month to go back to today.
 
 **Five minutes before an event** the island tells you, and then counts down to it. An event for the whole day does not do that. Events that you declined or that were cancelled stay out.
 
 ![The alert for a meeting, with a button to join it](images/event.webp)
 
-**Joining a call.** Does the event have a link for Zoom, Google Meet, Microsoft Teams, Webex, FaceTime, Whereby, Jitsi or Around? Then you get a green button that opens it. The alert stays until five minutes after the start, and the button on the calendar page until the event ends. Eiland only trusts the real addresses of these services, so a link that merely looks like one gets no button.
+**Joining a call.** Does the event have a link for Zoom, Google Meet, Microsoft Teams, Webex, FaceTime, Whereby, Jitsi or Around? Then you get a green button that opens it. The button stays in the island until five minutes after the start, and on the calendar page until the event ends. Eiland only trusts the real addresses of these services, so a link that merely looks like one gets no button.
 
 The page shows every calendar that is on your Mac, also one that you hide in the Calendar app. macOS does not tell other apps which ones those are.
 
@@ -313,7 +313,7 @@ Replace `sleep 1` with your own work.
 | `--icon` | A name from Apple's free app [SF Symbols](https://developer.apple.com/sf-symbols/) |
 | `--color` | green, orange, red, yellow, purple, pink, white or cyan |
 | `--value` | A short text beside the notch, at most 12 characters |
-| `--until` | A time to count down to: `18:40`, `40m` or `"2027-06-01 18:40"` |
+| `--until` | A time to count down to: `18:40`, `40m` or `"2027-06-01 18:40"`, at most a year ahead |
 | `--at` | When to start: `20:45`, `2h` or `"2027-06-01 20:45"`, at most a year ahead |
 | `--alert` | Opens the island for five seconds |
 | `--if-running` | No error when Eiland is not open, or when the activity is not there |
@@ -385,7 +385,7 @@ Everything is in the menu: right-click the island, or point at the open island a
 - **Expand By**: click, press and hold, or hover.
 - **Hide**: hide the activity under the pointer, for whoever has a mouse. **Bring Back Hidden Activity** shows it again.
 - **Call Off a Planned Activity**, when you planned one. See [Deliveries, matches and flights](#deliveries-matches-and-flights).
-- **Live Activities**: switch each kind of activity or alert on or off.
+- **Live Activities**: switch most kinds of activities and alerts on or off.
 - **Calendar**: see [Calendar](#calendar).
 - **Show New Songs**: a short card when another song begins. See [Music](#music).
 - **Only in the Island**: see things once instead of twice. See [Only in the island](#only-in-the-island).

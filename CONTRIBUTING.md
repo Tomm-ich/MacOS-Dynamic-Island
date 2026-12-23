@@ -12,7 +12,7 @@ First look at [Troubleshooting](docs/GUIDE.md#troubleshooting) in the guide. Not
 
 ## Change something yourself
 
-You need Xcode 26 or later, which is free in the App Store. The Command Line Tools alone are not enough.
+You need Xcode 26 or later, which is free in the App Store. The Command Line Tools alone are not enough. If the build cannot find `SwiftUIMacros`, run `sudo xcode-select -s /Applications/Xcode.app` first.
 
 ```bash
 git clone https://github.com/Tomm-ich/MacOS-Dynamic-Island.git && cd MacOS-Dynamic-Island
