@@ -1,25 +1,32 @@
 // What happens in the islands of this website. Names, scores and files are made up.
 import { cover } from './island.js';
 
-export const CALL = { title: 'Noor', detail: 'FaceTime', icon: 'phone', color: '#30d158', counts: true, attached: true };
+/// A call that began two minutes ago. macOS tells which app it is, and not who you talk to.
+export const call = () => ({ title: 'FaceTime', detail: 'In a call', app: 'facetime', color: 'var(--green)', counts: true, attached: true, started: performance.now() / 1000 - 135 });
 export const CHARGED = { icon: 'bolt', color: 'var(--green)', title: 'Charging', detail: 'Battery 80%', plug: 80 };
 export const BUDS = { icon: 'buds', title: 'AirPods Pro', detail: 'Connected', battery: 84 };
-export const GOAL = { icon: 'ball', color: '#ff453a', title: 'Ajax – PSV', detail: 'Goal, 12th minute', value: '1-0' };
-export const MEETING = { icon: 'calendar', color: '#0a84ff', title: 'Design Review', detail: 'In 5 minutes', join: 'Zoom' };
+export const GOAL = { icon: 'ball', color: 'var(--red)', title: 'Ajax – PSV', detail: 'Goal, 12th minute', value: '1-0' };
+export const MEETING = { title: 'Design Review', join: 'Zoom', color: '#1d99f5' };
 
 const thumb = (index, box) => cover(index).replace('0 0 200 200', box);
+/// What can be done with a file depends on its kind, as in Sources/EilandCore/Files.swift. A sound cannot be made smaller,
+/// and a document can only be sent.
 export const FILES = [
   {
-    title: 'Sunset.heic', size: '8.4 MB', icon: 'photo', art: `<span class="paper">${thumb(0, '0 40 200 140')}</span>`,
-    ways: { send: {}, smaller: { title: 'Sunset small.heic', size: '2.1 MB' }, convert: { label: 'To JPEG', title: 'Sunset.jpg', size: '3.6 MB' } },
+    title: 'Holiday.heic', size: '3 MB', art: `<span class="paper">${thumb(0, '0 40 200 140')}</span>`,
+    ways: { send: {}, smaller: { title: 'Holiday (smaller).heic', size: '1.4 MB' }, convert: { label: 'To JPEG', title: 'Holiday.jpg', size: '4.2 MB' } },
   },
   {
-    title: 'First snow.mov', size: '212 MB', icon: 'film', art: `<span class="paper film">${thumb(2, '0 40 200 112')}</span>`,
-    ways: { send: {}, smaller: { title: 'First snow small.mov', size: '58 MB' }, convert: { label: 'To MP4', title: 'First snow.mp4', size: '131 MB' } },
+    title: 'First snow.mov', size: '212 MB', art: `<span class="paper film">${thumb(2, '0 40 200 112')}</span>`,
+    ways: { send: {}, smaller: { title: 'First snow (smaller).mov', size: '58 MB' }, convert: { label: 'To MP4', title: 'First snow.mp4', size: '212 MB' } },
   },
   {
-    title: 'Interview.wav', size: '48 MB', icon: 'wave', art: '<span class="paper sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5v3M7.5 7v10M12 4v16M16.5 8v8M21 10.5v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>',
-    ways: { send: {}, smaller: { title: 'Interview small.wav', size: '12 MB' }, convert: { label: 'To M4A', title: 'Interview.m4a', size: '4.6 MB' } },
+    title: 'Interview.wav', size: '48 MB', art: '<span class="paper sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5v3M7.5 7v10M12 4v16M16.5 8v8M21 10.5v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>',
+    ways: { send: {}, convert: { label: 'To M4A', title: 'Interview.m4a', size: '8 MB' } },
+  },
+  {
+    title: 'Tickets.pdf', size: '340 KB', art: '<span class="paper page"><svg viewBox="0 0 30 36" aria-hidden="true"><path d="M5 9.5h12M5 15h20M5 20.5h20M5 26h13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>',
+    ways: { send: {} },
   },
 ];
 
@@ -28,7 +35,8 @@ const FILE = 'Road trip.zip';
 export function download(island, from = 0.08) {
   clearInterval(island.loading);
   let progress = from;
-  const step = () => island.task('download', { title: FILE, detail: 'Downloading', icon: 'down', color: '#0a84ff', progress, attached: true });
+  const size = part => part < 0.5 ? `${Math.round(part * 2000)} MB` : `${+(part * 2).toFixed(2)} GB`;
+  const step = () => island.task('download', { title: FILE, detail: `${size(progress)} of 2 GB`, icon: 'fetch', color: 'var(--sky)', progress, attached: true });
   step();
   island.loading = setInterval(() => {
     if (!island.tasks.download) return clearInterval(island.loading);
@@ -36,7 +44,7 @@ export function download(island, from = 0.08) {
     if (progress < 1) return step();
     clearInterval(island.loading);
     island.end('download');
-    island.show({ icon: 'down', color: '#0a84ff', title: FILE, detail: 'Downloaded', good: true });
+    island.show({ icon: 'down', color: 'var(--sky)', title: FILE, detail: 'Downloaded', good: true }, 5);
   }, 160);
 }
 
