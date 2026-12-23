@@ -21,9 +21,13 @@ public struct Download: Equatable, Identifiable, Sendable {
     /// nil when the server does not say how much there is to come.
     public var total: Int64?
 
+    /// More than any disk can hold. An app that names the largest number there is does not know it either, and two of
+    /// those together are too much to count.
+    private static let most: Int64 = 1 << 53
+
     public init(id: UUID = UUID(), name: String?, file: URL? = nil, received: Int64, total: Int64?) {
         (self.id, self.name, self.file) = (id, name, file)
-        (self.received, self.total) = (max(0, received), total.flatMap { $0 > 0 ? $0 : nil })
+        (self.received, self.total) = (min(max(0, received), Self.most), total.flatMap { $0 > 0 && $0 < Self.most ? $0 : nil })
     }
 
     public var progress: Double? { total.map { min(1, Double(received) / Double($0)) } }
