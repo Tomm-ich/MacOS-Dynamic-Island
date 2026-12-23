@@ -31,6 +31,8 @@ jobs:
         env:
           EILAND_IDENTITY: "-"
           EILAND_CERTIFICATE: ${{ secrets.EILAND_CERTIFICATE }}
+      - name: Say how it was signed
+        run: grep -h "^Signed" package.log | sed 's/^/::notice::/'
       - name: Check the signature
         if: github.ref_type == 'tag'
         # The very test that Eiland does before it installs an update.
