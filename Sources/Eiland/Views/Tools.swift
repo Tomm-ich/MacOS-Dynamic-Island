@@ -52,7 +52,7 @@ struct Tools: View {
 
     private func symbol(_ page: IslandModel.Page) -> String {
         switch page {
-        case .activity(IslandModel.musicID): "music.note"
+        case .activity(IslandModel.musicID): model.music.symbol
         case .activity(IslandModel.timerID): "timer"
         case .activity(let id): model.tasks[id]?.symbol ?? "terminal.fill"
         case .calendar: "calendar"

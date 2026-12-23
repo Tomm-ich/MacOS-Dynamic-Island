@@ -48,7 +48,7 @@ cat > "$APP/Contents/Info.plist" <<P
     <key>CFBundleTypeRole</key><string>Viewer</string>
     <key>CFBundleURLSchemes</key><array><string>eiland</string></array>
   </dict></array>
-  <key>NSAppleEventsUsageDescription</key><string>Eiland shows the artwork and controls the music you play.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Eiland shows the artwork and controls the music and films you play.</string>
   <key>NSAudioCaptureUsageDescription</key><string>The bars in the island move with the sound that plays. Eiland does not record, store or send any of it.</string>
   <key>NSCalendarsFullAccessUsageDescription</key><string>Eiland shows your events and tells you when one is about to start. It only reads them.</string>
   <key>NSDesktopFolderUsageDescription</key><string>When you drop a file on Eiland, the smaller or converted copy is saved next to the original.</string>
@@ -61,7 +61,7 @@ P
 # The texts that macOS shows for us, in Dutch. The app itself keeps its languages in the code.
 mkdir -p "$APP/Contents/Resources/nl.lproj"
 cat > "$APP/Contents/Resources/nl.lproj/InfoPlist.strings" <<P
-"NSAppleEventsUsageDescription" = "Eiland toont de albumhoes en bedient de muziek die je afspeelt.";
+"NSAppleEventsUsageDescription" = "Eiland toont de hoes en bedient de muziek en films die je afspeelt.";
 "NSAudioCaptureUsageDescription" = "De balkjes in het eiland bewegen mee met het geluid dat speelt. Eiland neemt niets op, bewaart niets en verstuurt niets.";
 "NSCalendarsFullAccessUsageDescription" = "Eiland toont je activiteiten en meldt wanneer er een begint. Het leest ze alleen.";
 "NSDesktopFolderUsageDescription" = "Als je een bestand op Eiland sleept, komt de kleinere of omgezette kopie naast het origineel.";
