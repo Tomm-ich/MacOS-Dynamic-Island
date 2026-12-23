@@ -28,6 +28,8 @@ enum Shortcut: String, CaseIterable {
 final class ShortcutKeys {
     enum Key: UInt32, CaseIterable {
         case open = 1, left, right, press, close
+        /// Only on the page with choices.
+        case up, down, tab, back
         fileprivate var code: Int {
             switch self {
             case .open: kVK_ANSI_E
@@ -35,6 +37,9 @@ final class ShortcutKeys {
             case .right: kVK_RightArrow
             case .press: kVK_Space
             case .close: kVK_Escape
+            case .up: kVK_UpArrow
+            case .down: kVK_DownArrow
+            case .tab, .back: kVK_Tab
             }
         }
     }
@@ -92,6 +97,14 @@ final class ShortcutKeys {
         borrowsEscape = false
         guard on else { return }
         for key in inside { keys[key] = register(key, 0) }
+    }
+
+    /// The keys that walk through the choices on a page, on top of the others.
+    func takeSteps(_ on: Bool) {
+        let steps: [Key] = [.up, .down, .tab, .back]
+        guard on != steps.contains(where: { keys[$0] != nil }) else { return }
+        release(steps)
+        if on { for key in steps { keys[key] = register(key, key == .back ? shiftKey : 0) } } else { lastTouch = Date() }
     }
 
     /// Escape alone, for as long as a drag takes. Not when it is taken already.

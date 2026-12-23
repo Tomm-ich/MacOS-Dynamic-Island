@@ -54,8 +54,11 @@ final class FilmWatch {
         onChange()
     }
 
-    private func covers() -> Bool {
-        guard let display = display(), hidesMenuBar(), let front = front(), front != getpid() else { return false }
+    private func covers() -> Bool { covers(display()) }
+
+    /// Whether something fills this screen now, also where the island may stay in sight.
+    func covers(_ display: Display?) -> Bool {
+        guard let display, hidesMenuBar(), let front = front(), front != getpid() else { return false }
         let top = mainTop()
         return windows().contains { $0.owner == front && display.isCovered(by: $0.frame, mainTop: top) }
     }

@@ -176,7 +176,7 @@ extension SelfTest {
     }
 
     /// Every word on the glass has a contrast of 4.5:1 or more, also with a white window behind it, which is the worst there is.
-    private func readable(_ name: String, on white: NSWindow) async {
+    func readable(_ name: String, on white: NSWindow) async {
         model.preferences.finish = .black
         await wait(0.9)
         let points = controller.panel.frame.width, g = model.geometry

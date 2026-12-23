@@ -5,7 +5,7 @@ import SwiftUI
 
 @MainActor @Observable
 final class IslandModel {
-    enum Page: Hashable { case activity(String), home, calendar, duplicate(Duplicate) }
+    enum Page: Hashable { case activity(String), home, calendar, duplicate(Duplicate), setup }
     enum Presentation: Equatable { case idle, compact(String), alert(UUID), expanded(Page), drop }
 
     static let musicID = "music"
@@ -50,9 +50,10 @@ final class IslandModel {
     /// Events that were announced. Once is enough.
     @ObservationIgnored private var toldEvents: Set<String> = []
     let slide = TimeSlide()
+    let setup = Setup()
     let newSongs = NewSongs()
     /// Opened with the keyboard, so there is no pointer to keep it open.
-    @ObservationIgnored private var byKeyboard = false { didSet { if byKeyboard != oldValue { shortcut.takeOver(byKeyboard) } } }
+    @ObservationIgnored var byKeyboard = false { didSet { if byKeyboard != oldValue { shortcut.takeOver(byKeyboard); takeSetupKeys() } } }
     @ObservationIgnored private var keysTask: Task<Void, Never>?
     @ObservationIgnored private var offers: [Duplicate: Task<Void, Never>] = [:]
     @ObservationIgnored private var keyboardTask: Task<Void, Never>?
@@ -76,7 +77,7 @@ final class IslandModel {
 
     @ObservationIgnored var mouseIsDown: () -> Bool = { false }
     /// Behind the lock screen nobody sees an alert, so they wait.
-    @ObservationIgnored private var locked = false
+    @ObservationIgnored private(set) var locked = false
     private let alarm = NSSound(named: "Glass")
     /// What macOS plays after a key for the volume, for whoever wants to hear that.
     private let pop = NSSound(contentsOfFile: "/System/Library/LoginPlugins/BezelServices.loginPlugin/Contents/Resources/volume.aiff", byReference: true)
@@ -322,6 +323,7 @@ final class IslandModel {
         case .home: size = floating ? PanelLayout.homeFloating : PanelLayout.home
         case .duplicate: size = floating ? PanelLayout.adviceFloating : PanelLayout.advice
         case .calendar: size = floating ? PanelLayout.calendarFloating : PanelLayout.calendar
+        case .setup: size = floating ? PanelLayout.setupFloating : PanelLayout.setup
         case .activity(Self.musicID):
             size = floating ? PanelLayout.musicFloating : PanelLayout.music
             if music.controlDenied { size.height += 24 }
@@ -411,7 +413,9 @@ final class IslandModel {
         restoreActivities()
         startPlanned()
         if preferences.showsCalendar { Task { await agenda.turnOn(asks: false) } }
-        if preferences.consumeFirstLaunch() { show(.welcome) }
+        let isNew = preferences.consumeFirstLaunch()
+        if isNew { show(.welcome) }
+        planSetup(isNew: isNew)
     }
 
     // MARK: Activities
@@ -549,6 +553,8 @@ final class IslandModel {
     func setFollowsSound(_ on: Bool) { preferences.followsSound = on }
     func setReadsEveryPlayer(_ on: Bool) { preferences.readsEveryPlayer = on }
     func setUpdatesItself(_ on: Bool) { preferences.updatesItself = on }
+    /// For someone who had an older version.
+    func tellSetup() { show(.setup) }
 
     /// Whose sound the island shows right now, if it plays.
     var soundApp: String? { music.isPlaying ? music.track?.player.rawValue : nil }
@@ -1135,9 +1141,10 @@ final class IslandModel {
         case .open:
             // A ringing timer comes first: these keys stop it.
             if let ringing { return dismiss(ringing.id) }
-            if page == nil { expandPrimary() } else { step(1) }
-        case .left: step(-1)
-        case .right: step(1)
+            if page == nil { expandPrimary() } else if page != .setup || byKeyboard { step(1) }
+        case .left, .right: if page == .setup { stepSetup(key == .left ? -1 : 1) } else { step(key == .left ? -1 : 1) }
+        case .up, .back: stepSetup(-1)
+        case .down, .tab: stepSetup(1)
         case .press: pressPage()
         case .close: return collapse()
         }
@@ -1147,7 +1154,8 @@ final class IslandModel {
         // Not the task that closes the island: a pointer on the island stops that one, but these keys must always go back.
         keysTask?.cancel()
         keysTask = Task { [weak self] in
-            for _ in 0..<60 {
+            // On the page with choices there is something to read.
+            for _ in 0..<(page == .setup ? 300 : 60) {
                 try? await Task.sleep(for: .seconds(0.1))
                 guard !Task.isCancelled, let self else { return }
                 if self.shortcut.isTypingElsewhere { break }
@@ -1158,7 +1166,7 @@ final class IslandModel {
             while !Task.isCancelled, self.menuOpen || self.mouseIsDown() { try? await Task.sleep(for: .seconds(0.3)) }
             guard !Task.isCancelled else { return }
             // The pointer may have taken over in the meantime.
-            if !self.hovering { self.collapse() }
+            if !self.hovering, !self.holdsSetup { self.collapse() }
         }
     }
 
@@ -1175,12 +1183,14 @@ final class IslandModel {
         case .activity(Self.timerID): timer.togglePause()
         case .activity(let id): openFromPage(id)
         case .calendar: agenda.openCalendar(); collapse()
+        case .setup: pressSetup()
         default: break
         }
     }
 
     private func pageName(_ page: Page) -> String {
         if page == .calendar { return tr("Calendar", "Agenda") }
+        if page == .setup { return setupSpoken }
         guard case .activity(let id) = page else { return tr("Overview", "Overzicht") }
         if id == Self.musicID, let track = music.track { return [track.title, track.artist].joined(separator: ", ") }
         return name(of: id)
@@ -1189,6 +1199,7 @@ final class IslandModel {
     private func pageChanged() {
         if page != .home { slide.end() }
         if page == nil { byKeyboard = false; keysTask?.cancel() }
+        setupTurned()
         // An open island covers the alerts, so their time stands still.
         if page == nil { leftBehind = nil; runAlerts() } else { alertTask?.cancel() }
     }
@@ -1223,6 +1234,7 @@ final class IslandModel {
             alerts[0] = alert
         }
         if case .duplicate(let duplicate) = alert.kind { preferences.setAsked(duplicate) }
+        if alert.kind == .setup { preferences.sawSetup = true }
         announce(alert)
         alertTask = Task { [weak self] in
             // Nobody there to see it. Then its time only starts when someone is back.
@@ -1279,12 +1291,13 @@ final class IslandModel {
             }
         } else {
             releasePress()
-            guard page != nil else { return }
+            guard page != nil, page != .setup else { return }
             collapseTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(0.6))
                 // Wait for an open menu, and for a drag that started here.
                 while !Task.isCancelled, let self, self.menuOpen || self.mouseIsDown() { try? await Task.sleep(for: .seconds(0.3)) }
-                guard !Task.isCancelled, let self, !self.hovering else { return }
+                // From that menu someone may have gone to the page with choices, which does not go by the pointer.
+                guard !Task.isCancelled, let self, !self.hovering, self.page != .setup else { return }
                 self.collapse()
             }
         }
@@ -1337,7 +1350,7 @@ final class IslandModel {
     func clickAlert() {
         guard let alert else { return }
         switch alert.kind {
-        case .welcome: return expandPrimary()
+        case .welcome, .setup: return expandPrimary()
         case .duplicate(let duplicate): return expand(.duplicate(duplicate))
         // With a call, the activity has the button for it. Joining takes a click on purpose.
         case .event(let event, _) where event.call != nil && stack.contains(Self.eventPrefix + event.id): return expand(.activity(Self.eventPrefix + event.id))
@@ -1377,6 +1390,8 @@ final class IslandModel {
 
     /// Music that plays but is out of sight, swiped away or beside its own app, still comes before the overview.
     private func expandPrimary() {
+        // Whoever answers the welcome, in whatever way, begins with the page for the first start.
+        if alert?.kind == .welcome || alert?.kind == .setup { return expand(.setup) }
         let id = stack.primary ?? (music.isPlaying && stack.contains(Self.musicID) ? Self.musicID : nil)
         expand(id.map(Page.activity) ?? .home)
     }
@@ -1467,6 +1482,7 @@ final class IslandModel {
     private func announce(_ alert: IslandAlert) {
         let text: String = switch alert.kind {
         case .welcome: tr("Eiland is on", "Eiland staat aan")
+        case .setup: tr("Eiland can do more now", "Eiland kan nu meer")
         case .power(let reading):
             (reading.charging ? tr("Charging", "Opladen") : reading.pluggedIn ? tr("Plugged in", "Aangesloten") : tr("On battery", "Op batterij"))
                 + tr(", \(reading.level) percent", ", \(reading.level) procent")

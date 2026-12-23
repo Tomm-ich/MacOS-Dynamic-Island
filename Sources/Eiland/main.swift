@@ -78,7 +78,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Opening the app again in Finder shows the island, because it has no Dock icon or window.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        model.expandBriefly()
+        // Not in the place of the choices, which someone may still be busy with.
+        if model.page != .setup { model.expandBriefly() }
         return false
     }
 
