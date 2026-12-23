@@ -55,13 +55,14 @@ private struct MusicPage: View {
             .onTapGesture(perform: openPlayer)
             .help("Open \(music.track?.player.name ?? tr("the player", "de speler"))")
             TimelineView(.periodic(from: .now, by: 0.5)) { context in
-                Scrubber(position: music.position(at: context.date), duration: music.track?.duration ?? 0) { music.seek(to: $0) }
+                // Not a moment from before someone jumped ahead, or the time would tick back first.
+                Scrubber(position: music.position(at: max(context.date, .now)), duration: music.track?.duration ?? 0) { music.seek(to: $0) }
             }
             .allowsHitTesting(!music.controlDenied)
             .padding(.top, 16)
             HStack(spacing: 32) {
                 button("backward.fill", size: 26, label: tr("Previous", "Vorige")) { music.previous() }
-                button(music.isPlaying ? "pause.fill" : "play.fill", size: music.isPlaying ? 42 : 38,
+                button(music.isPlaying ? "pause.fill" : "play.fill", size: 42,
                        label: music.isPlaying ? tr("Pause", "Pauze") : tr("Play", "Speel af")) { music.playPause() }
                 button("forward.fill", size: 26, label: tr("Next", "Volgende")) { music.next() }
             }
@@ -84,7 +85,8 @@ private struct MusicPage: View {
 
     private func button(_ symbol: String, size: CGFloat, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: size)).foregroundStyle(.white).contentTransition(.symbolEffect(.replace))
+            // The triangle looks as large as the two bars when it is a little smaller.
+            TurningSymbol(name: symbol) { Image(systemName: $0).font(.system(size: $0 == "play.fill" ? 38 : size)).foregroundStyle(.white) }
         }
         .buttonStyle(RoundButton(size: 48))
         .disabled(music.controlDenied)
@@ -137,7 +139,8 @@ private struct Scrubber: View {
                     Rectangle().fill(.white).frame(width: space.size.width * fraction)
                 }
                 .clipShape(Capsule())
-                .frame(height: dragged == nil && !hovering ? 6 : 9)
+                // Only the height springs. The bar itself is where the pointer is, also when that is thrown aside.
+                .animation(.spring(response: 0.25, dampingFraction: 0.75)) { $0.frame(height: dragged == nil && !hovering ? 6 : 9) }
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0)
@@ -147,7 +150,6 @@ private struct Scrubber: View {
                         dragged = nil
                     })
                 .onHover { hovering = $0 }
-                .animation(.spring(response: 0.25, dampingFraction: 0.75), value: dragged == nil && !hovering)
             }
             Text("-" + clockText(max(0, duration - shown))).fixedSize().frame(width: textWidth("-" + widest, Self.font), alignment: .trailing)
         }
@@ -171,8 +173,7 @@ private struct TimerPage: View {
     var body: some View {
         HStack(spacing: 0) {
             Button { timer.togglePause() } label: {
-                Image(systemName: timer.isPaused ? "play.fill" : "pause.fill").font(.system(size: 22)).foregroundStyle(.orange)
-                    .contentTransition(.symbolEffect(.replace))
+                TurningSymbol(name: timer.isPaused ? "play.fill" : "pause.fill") { Image(systemName: $0).font(.system(size: 22)).foregroundStyle(.orange) }
             }
             .buttonStyle(RoundButton(background: .orange.opacity(0.29), size: 48))
             .accessibilityLabel(timer.isPaused ? tr("Resume", "Ga verder") : tr("Pause", "Pauze"))

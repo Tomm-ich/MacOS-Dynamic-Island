@@ -72,7 +72,9 @@ struct Artwork: View {
             .opacity(music.artwork == nil ? 1 : 0)
             .animation(music.artwork == nil ? nil : .linear(duration: 0.01).delay(0.25), value: music.artwork == nil)
             if let image = music.artwork {
-                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill).transition(.opacity)
+                // The old one stays underneath until the new one covers it. Two half ones on top of each other are too light.
+                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill).id(ObjectIdentifier(image))
+                    .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.linear(duration: 0.01).delay(0.25))))
             }
         }
         .frame(width: size, height: size)

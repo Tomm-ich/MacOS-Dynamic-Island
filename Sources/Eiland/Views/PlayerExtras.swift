@@ -29,8 +29,7 @@ struct OrderButtons: View {
     private func button(_ symbol: String, _ label: String, on: Bool?, says: String, action: @escaping () -> Void) -> some View {
         let works = on != nil, isOn = on == true
         return Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 15, weight: .semibold))
-                .contentTransition(.symbolEffect(.replace))
+            TurningSymbol(name: symbol) { Image(systemName: $0).font(.system(size: 15, weight: .semibold)) }
                 .dimmed(isOn ? 1 : 0.55)
                 .overlay {
                     Circle().fill(.white).frame(width: 4, height: 4).offset(y: 13).opacity(isOn ? 1 : 0)

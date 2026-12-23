@@ -99,7 +99,12 @@ final class SelfTest {
             if part == nil || part == 13 { await duplicates(); await levels() }
             if part == nil || part == 20 { inTheMenu(); await small(); await glass() }
             if part == nil || part == 21 { await screens(); await beside() }
-            if part == nil || part == 24 { await motion() }
+            if part == nil || part == 24 {
+                // The keys, and everything else. One half alone with EILAND_HALF.
+                let half = ProcessInfo.processInfo.environment["EILAND_HALF"]
+                if half != "2" { await motion() }
+                if half != "1" { await repeats() }
+            }
             print(failures == 0 ? "SELF TEST PASSED" : "SELF TEST: \(failures) FAILED")
             exit(failures == 0 ? 0 : 1)
         }

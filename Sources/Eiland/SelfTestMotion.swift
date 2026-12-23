@@ -113,12 +113,35 @@ struct BarFilm {
         }
     }
 
-    /// Points per second, between every two frames of this stretch.
+    /// The frames that show the same as the one before, halfway a movement: the Mac was too late with its picture.
+    private var missed: Set<Int> {
+        let front = frames.map { $0.front ?? -1 }
+        return Set(front.indices.dropFirst(2).dropLast().filter { front[$0] == front[$0 - 1] && abs(front[$0 - 1] - front[$0 - 2]) > 0.2 && abs(front[$0 + 1] - front[$0]) > 0.2 })
+    }
+    var late: Int { missed.count }
+
+    /// Points per second, between every two pictures of this stretch.
     func speeds(_ part: ClosedRange<Double>) -> [(time: Double, speed: Double)] {
-        zip(frames, frames.dropFirst()).compactMap { a, b in
+        let missed = missed, frames = frames.indices.filter { !missed.contains($0) }.map { frames[$0] }
+        return zip(frames, frames.dropFirst()).compactMap { a, b in
             guard part.contains(b.time), let from = a.front, let to = b.front, b.time > a.time else { return nil }
             return (b.time, (to - from) / (b.time - a.time))
         }
+    }
+
+    /// Where it comes to rest.
+    var rest: Double { frames.last?.front ?? -1 }
+    /// Whether it rests on one of so many whole steps.
+    func isOnAStep(_ steps: Double) -> Bool {
+        let step = rest / (Self.right - Self.left) * steps
+        return abs(step - step.rounded()) < 0.02 * steps / 16
+    }
+    /// How far the end gives way at most, above or below zero.
+    var give: Double { max((frames.map(\.end).max() ?? 0) - (Self.right - Self.left), -(frames.map(\.start).min() ?? 0)) }
+    /// How often it does so.
+    var gives: Int {
+        let out = frames.map { max($0.end - (Self.right - Self.left), -$0.start) > 2 }
+        return zip(out, out.dropFirst()).filter { !$0 && $1 }.count
     }
 
     /// The largest change of speed from one frame to the next.
@@ -228,38 +251,90 @@ extension SelfTest {
             return film
         }
         func say(_ film: BarFilm, _ part: ClosedRange<Double>) {
-            print(String(format: "        %@: %d frames, moves after %.0f ms, most change of speed %.0f pt/s, %d stops, %d writes", film.name, film.frames.count, (film.delay ?? -1) * 1000, film.jerk(part), film.stops(part), writes))
+            print(String(format: "        %@: %d frames, moves after %.0f ms, most change of speed %.0f pt/s, %d stops, %d late, %d writes", film.name, film.frames.count, (film.delay ?? -1) * 1000, film.jerk(part), film.stops(part), film.late, writes))
         }
         model.alert.map { model.dismiss($0.id) }
         away()
 
+        let start = delay * 0.6 + 0.2, step = (BarFilm.right - BarFilm.left) / 16
+        /// One liquid motion, and nothing else that moves.
+        func liquid(_ film: BarFilm, _ part: ClosedRange<Double>, most: Double = 75) {
+            let jerk = film.jerk(part), others = film.frames.map(\.others).max() ?? 0
+            check(jerk < most, String(format: "no jolts, %@: at most %.0f pt/s from one frame to the next", film.name, jerk))
+            check(film.late < 6, "hardly any frame comes late: \(film.late)")
+            check(others == 0, "and nothing else moves: \(film.name)" + (others > 0 ? " (\(others) pixels)" : ""))
+        }
+        func even(_ film: BarFilm, until end: Double) {
+            let speeds = film.speeds(start...end).map { abs($0.speed) }.sorted(), usual = speeds.isEmpty ? 0 : speeds[speeds.count / 2]
+            let wanted = keyboard.speed * (BarFilm.right - BarFilm.left)
+            check(film.stops(start...end) == 0 && abs(usual - wanted) < wanted / 20 && (speeds.first ?? 0) > usual * 0.8 && (speeds.last ?? 0) < usual * 1.2,
+                  String(format: "a held key goes on evenly, %@: %.0f...%.0f pt/s", film.name, speeds.first ?? 0, speeds.last ?? 0))
+        }
+        func rests(_ film: BarFilm, at place: Double) { check(abs(film.rest - place) < 0.3, String(format: "%@ ends where it should: %.1f", film.name, film.rest)) }
+
         var one = await film("single", from: 0.5) { await tap(.volumeUp) }
         say(one, 0...0.5)
+        liquid(one, 0...0.5)
+        rests(one, at: 9 * step)
+        check((one.delay ?? 1) < 0.04 && writes == 1 && volume == 0.5625, "one press is one step, and starts at once")
         one = await film("five", from: 0.3125) { await tap(.volumeUp, times: 5) }
         say(one, 0...1)
+        liquid(one, 0...1)
+        rests(one, at: 10 * step)
         one = await film("held-up", from: 0.1875) { down(.volumeUp); await wait(delay + 1.35); up(.volumeUp) }
         say(one, 0...delay + 1.6)
-        say(one, delay...delay + 0.85)
+        say(one, start...delay + 0.6)
+        liquid(one, 0...delay + 1.6)
+        even(one, until: delay + 0.6)
+        rests(one, at: 16 * step)
+        check(volume == 1 && writes < 75, "all the way, in \(writes) steps")
         one = await film("held-down", from: 0.875) { down(.volumeDown); await wait(delay + 1.4); up(.volumeDown) }
-        say(one, delay...delay + 0.85)
+        say(one, start...delay + 0.6)
+        liquid(one, 0...delay + 1.6)
+        even(one, until: delay + 0.6)
+        rests(one, at: 0)
         one = await film("held-part", from: 0.25) { down(.volumeUp); await wait(delay + 0.37); up(.volumeUp) }
         say(one, 0...delay + 1)
+        liquid(one, 0...delay + 1)
+        check(one.isOnAStep(16) && volume.map { abs($0 * 16 - one.rest / step) < 0.05 } == true, String(format: "it lands softly on a whole step: %.2f", one.rest / step))
         one = await film("turns", from: 0.5) { for _ in 0..<3 { await tap(.volumeUp, every: 0.09); await tap(.volumeDown, every: 0.09) } }
         say(one, 0...1)
+        liquid(one, 0...1, most: 110)
+        rests(one, at: 8 * step)
         one = await film("fine", from: 0.5) { await tap(.volumeUp, 5, times: 5); down(.volumeUp, 5); await wait(delay + 0.8); up(.volumeUp, 5) }
         say(one, 0...2.5)
+        liquid(one, 0...2.5)
+        check(one.isOnAStep(64), String(format: "with Option and Shift on a quarter of a step: %.2f", one.rest / step * 4))
         one = await film("mute", from: 0.625) { await tap(.mute); await wait(0.35); await tap(.mute); await wait(0.35) }
-        say(one, 0...1)
         strip("24-mute", one.shots.filter { $0.time - one.began > -0.02 && $0.time - one.began < 0.95 }, every: 4)
+        check((one.frames.map(\.others).max() ?? 0) == 0 && one.frames.allSatisfy { $0.front.map { abs($0 - 10 * step) < 0.3 } ?? true }, "the bar stays where it is without sound")
+        one = await film("mute-fast", from: 0.625) { await tap(.mute, times: 6, every: 0.12) }
+        strip("24-mute-fast", one.shots.filter { $0.time - one.began > -0.02 && $0.time - one.began < 1 }, every: 4)
+        let icons = one.frames.map(\.icon), leap = zip(icons, icons.dropFirst()).map { abs($1 - $0) }.max() ?? 0
+        check(leap < (icons.max() ?? 0) * 0.45, String(format: "the picture beside it turns without jumping: at most %.0f of %.0f", leap, icons.max() ?? 0))
         light = 0.25
         one = await film("to-brightness", from: 0.75) { await tap(.brightnessUp); await wait(0.4); down(.brightnessUp); await wait(delay + 0.5); up(.brightnessUp) }
         say(one, 0...2)
+        liquid(one, 0...2, most: 260)
         strip("24-to-brightness", one.shots.filter { $0.time - one.began > -0.02 && $0.time - one.began < 0.6 })
-        one = await film("at-the-top", from: 1) { await tap(.volumeUp, times: 3, every: 0.3) }
-        say(one, 0...1)
-        strip("24-at-the-top", one.shots.filter { $0.time - one.began > -0.02 && $0.time - one.began < 0.3 }, every: 2)
-        one = await film("at-the-bottom", from: 0) { await tap(.volumeDown, times: 3, every: 0.3) }
-        say(one, 0...1)
+        check(one.isOnAStep(16) && volume == 0.75, "from volume to brightness in one go, and the volume stays")
+        for (name, level, key) in [("at-the-top", 1.0, LevelKey.volumeUp), ("at-the-bottom", 0, .volumeDown)] {
+            one = await film(name, from: level) { await tap(key, times: 3, every: 0.3) }
+            say(one, 0...1)
+            strip("24-" + name, one.shots.filter { $0.time - one.began > -0.02 && $0.time - one.began < 0.3 }, every: 2)
+            check(one.gives == 3 && (3...7).contains(one.give) && one.frames.last.map { abs($0.start) < 0.3 && abs($0.end - 16 * step) < 0.3 } == true,
+                  String(format: "%@ it gives way once for every press: %d times, %.1f points", name, one.gives, one.give))
+        }
+        one = await film("held-at-the-top", from: 1) { down(.volumeUp); await wait(delay + 0.8); up(.volumeUp) }
+        check(one.gives == 1 && volume == 1, "and only once for one that is held: \(one.gives)")
+        // For whoever asked for less motion.
+        let calm = model.levelMotion.isCalm
+        model.levelMotion.isCalm = { true }
+        one = await film("calm", from: 0.875) { await tap(.volumeUp, times: 4, every: 0.25) }
+        say(one, 0...1.2)
+        rests(one, at: 16 * step)
+        check(one.give < 0.3 && one.speeds(0.13...0.24).allSatisfy { abs($0.speed) < 5 }, String(format: "with less motion it is there in a moment, and nothing gives way: %.1f", one.give))
+        model.levelMotion.isCalm = calm
         await wait(1.5)
         check(model.alert == nil, "gone soon after the last key")
         one = await film("while-closing", from: 0.5, shown: false) {
@@ -268,15 +343,24 @@ extension SelfTest {
             await wait(0.07)
             await tap(.volumeUp)
         }
-        say(one, 0...2)
         strip("24-while-closing", one.shots.filter { $0.time - one.presses[1] > -0.12 && $0.time - one.presses[1] < 0.42 })
+        let again = one.presses[1] - one.began, dark = one.frames.filter { $0.time > again && $0.front == nil }.map { $0.time - again }.max() ?? 0
+        check(dark < 0.25, String(format: "a key while it closes brings the bar back within %.0f ms", dark * 1000))
         await wait(1.6)
         model.audio.onConnected("AirPods Pro", "airpods.pro", false)
         await wait(0.8)
         one = await film("over-an-alert", from: 0.5, shown: false) { await tap(.volumeUp); await wait(0.1); await tap(.volumeUp) }
         strip("24-over-an-alert", one.shots.filter { $0.time - one.presses[0] > -0.02 && $0.time - one.presses[0] < 0.5 })
+        rests(one, at: 10 * step)
         await wait(1.6)
         while let alert = model.alert { model.dismiss(alert.id) }
+        // An open page stays what it is.
+        model.expand(.home)
+        await wait(0.9)
+        one = await film("behind-a-page", from: 0.5, shown: false) { await tap(.volumeUp); down(.volumeUp); await wait(delay + 0.3); up(.volumeUp) }
+        check(model.page == .home && model.alert == nil && (one.frames.map(\.others).max() ?? 0) == 0 && (volume ?? 0) > 0.6, "an open page stays as it is, and the sound changes")
+        model.collapse()
+        await wait(0.6)
     }
 }
 #endif

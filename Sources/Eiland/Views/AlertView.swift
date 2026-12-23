@@ -111,10 +111,11 @@ private struct LevelView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: level.symbol, variableValue: level.value == nil ? 1 : Double(motion.waves) / 3)
-                .font(.system(size: 17, weight: .medium)).foregroundStyle(.white)
-                .contentTransition(.symbolEffect(.replace, options: .speed(1.8)))
-                .frame(width: 28)
+            TurningSymbol(name: level.symbol) {
+                Image(systemName: $0, variableValue: level.value == nil ? 1 : Double(motion.waves) / 3)
+                    .font(.system(size: 17, weight: .medium)).foregroundStyle(.white)
+            }
+            .frame(width: 28)
             if level.value != nil {
                 LevelBar(motion: motion, off: level.off).frame(height: 7)
             } else {
