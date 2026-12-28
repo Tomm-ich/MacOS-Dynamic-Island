@@ -2,7 +2,7 @@
 
 The newest version is on top. Since 3.4, Eiland updates itself. Do you have an older one? [Updating](docs/GUIDE.md#updating) tells how to replace it.
 
-## 3.5 (not released yet)
+## 3.5 (29 December 2026)
 
 **New**
 

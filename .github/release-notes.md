@@ -1,25 +1,32 @@
-From now on, Eiland updates itself. Version 3.4 also shows video and other sound, and lets the bars move with what you hear.
+Your home, in the notch. Version 3.5 turns off a lamp, sets the fan to another speed or closes the curtains, without leaving what you do.
+
+![The page Home in the open island, with rooms, scenes and tiles for lamps, a fan, the heating and the curtains](https://raw.githubusercontent.com/Tomm-ich/MacOS-Dynamic-Island/v3.5/docs/images/home.webp)
 
 **New**
 
-- **Eiland updates itself.** Once a day it asks GitHub whether there is a new version, and puts it in place at a quiet moment. It only accepts a version that is signed with the key of this project, and the old version comes back if the new one does not start. You can turn it off: right-click the island and choose **Eiland**.
-- **Video and other sound.** Apple TV, QuickTime Player and VLC get a player in the island, with buttons to go ten seconds back or forward. Does something play in a browser? Then you see its icon and the moving bars, with buttons to pause and to go there.
-- **Titles From Every App.** Also shows the title and picture of YouTube, Netflix and other apps. Apple has no official way for this, so it can stop working after an update of macOS. That is why it is off until you turn it on.
-- **Bars Follow the Sound.** The bars beside the music move with what you hear. macOS asks permission for that as soon as something plays. Eiland does not record, store or send the sound. Off until you turn it on.
-- **Each download apart.** Several downloads at once? Open the island and click **4 downloads** (or however many there are). It folds out into a list with the name of every file, how far it is and how large it is.
-- **Set Up.** These choices on one page, at the first start and later in the menu.
+- **Home.** Lamps, fans, heating, curtains, locks, speakers and scenes, in tiles that work as in the Home app of Apple. Click a picture to turn it on or off, drag over a tile to dim it, and click a name for more, such as colors or a temperature.
+- **With Home Assistant** you get everything in it, with your own rooms and scenes. You sign in with your browser. Eiland never sees your password, and talks to your Home Assistant directly.
+- **With Apple Home** your own shortcuts become buttons, without a slider. Apple lets no app outside the App Store into Apple Home, so this is the way that is left.
+- **Doors ask first.** Unlocking a door or opening a garage takes a second click.
+
+Home is off until you turn it on: right-click the island and choose **Home**. Only want to look around? Choose **Demo Home**, in which nothing is real.
 
 **Better**
 
-- The bar for volume and brightness glides while you hold the key, and keeps up when you press quickly.
-- When you click quickly, the buttons, the time bar, the covers and the months of the calendar keep up without a jump.
-- From now on, macOS keeps the permissions you gave when a new version comes.
+- A click against the top edge of the screen always opens a loose island, also when you are very quick.
+- The button of the overview now shows four squares, because the house stands for your home.
 
-The [guide](https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/docs/GUIDE.md) explains all of it.
+**Fixed**
 
-**Update from 3.3 or earlier, by hand for the last time**
+- Without a notch, or with Hide in Full Screen on, a timer that rings, a low battery and the volume now really show over an app that fills the screen. They stayed behind it.
 
-Right-click the island and choose **Quit Eiland**. In version 2.2, hold **Control** and click instead. Then open the new Eiland.dmg and replace the app in Applications. Your settings stay. macOS checks the new version as described below, and asks once more for the permissions you gave before.
+The [guide](https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/docs/GUIDE.md#home) explains how to connect your home.
+
+**Update**
+
+Do you have 3.4? Then Eiland updates itself, at a quiet moment. Rather now? Right-click the island, choose **Eiland** and then **Check for Updates**.
+
+Do you have 3.3 or earlier? Then you do it by hand, for the last time. Right-click the island and choose **Quit Eiland**. In version 2.2, hold **Control** and click instead. Then open the new Eiland.dmg and replace the app in Applications. Your settings stay. macOS checks the new version as described below, and asks once more for the permissions you gave before.
 
 Coming from version 2? The notepad is gone, but [your notes are still there](https://github.com/Tomm-ich/MacOS-Dynamic-Island/blob/main/docs/GUIDE.md#coming-from-version-2).
 
@@ -33,7 +40,7 @@ You do this once. macOS asks because Eiland is not notarized by Apple, which tak
 
 Needs macOS 14.4 or later. Works on Macs with Apple Silicon and with Intel, with and without a notch.
 
-**Not tried in daily use yet:** real films in every player, the titles of every site and app, the bars with AirPods, and the first automatic update. All of it passes the tests that come with the source code.
+**Not tried in daily use yet:** a real Home Assistant, real accessories through Shortcuts, real films in every player, the titles of every site and app, the bars with AirPods, and the first automatic update. All of it passes the tests that come with the source code. Those include a Home Assistant that was built for the tests.
 
 Did you run into something? [Report a problem](https://github.com/Tomm-ich/MacOS-Dynamic-Island/issues/new?template=problem.yml).
 

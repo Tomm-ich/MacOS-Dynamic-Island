@@ -8,7 +8,7 @@ const PILL = { width: 100, height: 24, floating: true, top: 3 };
 const BELOW = { width: 185, height: 0, floating: false, top: 0, below: true };
 const OPEN = { response: 0.42, damping: 0.76 }, CLOSE = { response: 0.34, damping: 0.88 }, HOVER = { response: 0.28, damping: 0.7 };
 /// Half of the area in which the island can move, and its height. In points.
-const HALF = 280, DEEP = 270;
+const HALF = 280, DEEP = 320;
 
 /// Where the keyboard lands on a new page: on what the page is for, not on the small buttons in its corner.
 const MAIN = 'button:not(.tools button, .handle)';
@@ -46,7 +46,8 @@ const PICTURES = {
   shrink: stroke('M3.6 3.6l6.8 6.8M10.4 5v5.4H5M20.4 20.4l-6.8-6.8M13.6 19v-5.4H19', 2.4),
   convert: stroke('M5.43 5.93A8.93 8.93 0 0 1 20.8 10.8M18.4 18.3A8.93 8.93 0 0 1 3.2 13.2', 2.1) + head('M18.4 11h4.9l-2.5 3.3zM5.6 13.2H.7l2.4-3.4z'),
   dots: '<circle cx="4.6" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19.4" cy="12" r="2"/>',
-  house: stroke('M3.5 11.5L12 4l8.5 7.5M6 10v9.5h12V10M10 19.5v-5h4v5', 1.9),
+  house: '<path d="M12.9 3.2l8.6 7.3c.6.5.7 1.3.2 1.8-.4.5-1.2.6-1.7.2l-.5-.4V19a2 2 0 0 1-2 2h-3.2v-5.4a1 1 0 0 0-1-1h-2.6a1 1 0 0 0-1 1V21H6.5a2 2 0 0 1-2-2v-6.9l-.5.4c-.5.4-1.3.3-1.7-.2-.5-.5-.4-1.3.2-1.8l8.6-7.3c.5-.4 1.3-.4 1.8 0z"/>',
+  grid: [3, 13].flatMap(x => [3, 13].map(y => `<rect x="${x}" y="${y}" width="8" height="8" rx="2.2"/>`)).join(''),
   note: '<ellipse cx="7" cy="18" rx="3.4" ry="2.7"/><ellipse cx="17" cy="16" rx="3.4" ry="2.7"/>' + stroke('M9.6 18V6.2l10-2.2v12', 1.8),
   timer: stroke('M12 6.6V3.2a8.8 8.8 0 1 1-6.6 3M12.6 12.6L8.3 8.3', 2.1),
   again: stroke('M19.6 12a7.6 7.6 0 1 1-2.3-5.4l2.5 2.4M20.2 4v5.2H15', 2.2),
@@ -66,6 +67,36 @@ const PICTURES = {
   bulb: '<path d="M12 2.2a7 7 0 0 0-4.2 12.6c.8.6 1.2 1.3 1.2 2.2h6c0-.9.4-1.6 1.2-2.2A7 7 0 0 0 12 2.2zM9.3 18.3h5.4v1.2a2 2 0 0 1-2 2h-1.4a2 2 0 0 1-2-2z"/>',
   bike: stroke('M6 20.3a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6zM18 20.3a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6zM6 16.5l3.2-6.2h6.6l2.2 6.2M9.2 10.3l3.5 6.2 3.1-6.2M8 7.7h3M15.8 10.3l-1-4h2.9', 1.8),
 };
+/// What is in a home, for the tiles of `house.js`.
+Object.assign(PICTURES, {
+  floorlamp: '<path d="M8.3 2.5h7.4l2.3 7H6z"/>' + stroke('M12 9.5v11M8.5 21h7', 2),
+  tablelamp: '<path d="M8 3h8l3 9H5z"/>' + stroke('M12 12v6', 2.4) + '<path d="M8 21a4 3 0 0 1 8 0z"/>',
+  pendant: stroke('M12 2v6', 2) + '<path d="M10 7.5h4c3.5 1.5 6 4.5 6.5 8.5h-17C4 12 6.5 9 10 7.5zM9 17.5h6a3 3 0 0 1-6 0z"/>',
+  strip: '<path d="M12 2.2a6.5 6.5 0 0 0-6.5 6.5c0 1.3.4 2.5 1 3.5h11c.6-1 1-2.2 1-3.5A6.5 6.5 0 0 0 12 2.2zM8.5 13.8h7v2.3h-7zM8.5 17.6h7v1.4a2.6 2.6 0 0 1-2.6 2.6h-1.8a2.6 2.6 0 0 1-2.6-2.6z"/>',
+  spot: '<path d="M3 4h18v3.2H3zM7 8.8h10l-1.5 3h-7z"/>' + stroke('M12 14.5v5M7.5 14.3l-2 4M16.5 14.3l2 4', 1.9),
+  fan: '<path d="M11 10.6c-3-2.2-3.4-7.9.6-8.3 3.8-.4 4.3 4 2 6.9l-.9 1.2a2 2 0 0 0-1.7.2zM13.7 11c2.2-3 7.9-3.4 8.3.6.4 3.8-4 4.3-6.9 2l-1.2-.9a2 2 0 0 0-.2-1.7zM13 13.4c3 2.2 3.4 7.9-.6 8.3-3.8.4-4.3-4-2-6.9l.9-1.2a2 2 0 0 0 1.7-.2zM10.3 13c-2.2 3-7.9 3.4-8.3-.6-.4-3.8 4-4.3 6.9-2l1.2.9a2 2 0 0 0 .2 1.7z"/>',
+  curtains: stroke('M2.5 3.5h19', 2.2) + '<path d="M3.5 6h5c0 5-1 10.5-5 15zM20.5 6h-5c0 5 1 10.5 5 15z"/>',
+  curtainsClosed: stroke('M2.5 3.5h19', 2.2) + '<path d="M3.5 6h7.7v15H3.5zM12.8 6h7.7v15h-7.7z"/>',
+  blinds: stroke('M2.5 3.5h19M4.5 7.5h15M4.5 11.3h15', 2.2), blindsClosed: stroke('M2.5 3.5h19M4.5 7.5h15M4.5 11.5h15M4.5 15.5h15M4.5 19.5h15', 2.2),
+  hifi: '<path fill-rule="evenodd" d="M7.5 2h9A2.5 2.5 0 0 1 19 4.5v15a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 19.5v-15A2.5 2.5 0 0 1 7.5 2zM12 4.5a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4zM12 10a4.7 4.7 0 1 0 0 9.4 4.7 4.7 0 0 0 0-9.4zm0 2.5a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z"/>',
+  tv: '<rect x="2" y="4" width="20" height="13" rx="2.5"/>' + stroke('M8 20.5h8', 2),
+  plug: '<path d="M8 2.5a1.2 1.2 0 0 1 1.2 1.2V7h5.6V3.7a1.2 1.2 0 0 1 2.4 0V7H18a1 1 0 0 1 1 1v3a7 7 0 0 1-5.8 6.9v3.6h-2.4v-3.6A7 7 0 0 1 5 11V8a1 1 0 0 1 1-1h.8V3.7A1.2 1.2 0 0 1 8 2.5z"/>',
+  drop: '<path d="M12 2.5c3.5 4.2 6.5 7.8 6.5 11.7a6.5 6.5 0 0 1-13 0c0-3.9 3-7.5 6.5-11.7z"/>',
+  thermometer: '<path d="M12 2a3 3 0 0 1 3 3v8.3a5 5 0 1 1-6 0V5a3 3 0 0 1 3-3z"/>',
+  purifier: '<path fill-rule="evenodd" d="M8 2h8a2.5 2.5 0 0 1 2.5 2.5v15A2.5 2.5 0 0 1 16 22H8a2.5 2.5 0 0 1-2.5-2.5v-15A2.5 2.5 0 0 1 8 2zm.5 3.5v1.7h7V5.5zM12 10a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>',
+  locked: '<path fill-rule="evenodd" d="M12 2a5 5 0 0 1 5 5v2.5h.5A2.5 2.5 0 0 1 20 12v7.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 19.5V12a2.5 2.5 0 0 1 2.5-2.5H7V7a5 5 0 0 1 5-5zm0 2.3A2.7 2.7 0 0 0 9.3 7v2.5h5.4V7A2.7 2.7 0 0 0 12 4.3z"/>',
+  unlocked: '<path fill-rule="evenodd" d="M17 1.5a5 5 0 0 1 5 5V10h-2.3V6.5a2.7 2.7 0 0 0-5.4 0v3h.2A2.5 2.5 0 0 1 17 12v7.5a2.5 2.5 0 0 1-2.5 2.5h-10A2.5 2.5 0 0 1 2 19.5V12a2.5 2.5 0 0 1 2.5-2.5H12v-3a5 5 0 0 1 5-5z"/>',
+  garage: stroke('M2.5 9.5L12 3.5l9.5 6V20.5', 2) + stroke('M2.5 9.5v11', 2) + '<path d="M6 11h12v2.6H6zM6 14.8h12v2.6H6zM6 18.6h12v2.4H6z"/>',
+  garageOpen: stroke('M2.5 9.5L12 3.5l9.5 6V20.5M2.5 9.5v11', 2) + '<path d="M6 11h12v2.6H6z"/>',
+  sunrise: '<path d="M6.5 16a5.5 5.5 0 0 1 11 0z"/>' + stroke('M2 19.5h20M12 7.5v-5M9.3 4.8L12 2.3l2.7 2.5M3.5 15.5h.6M19.9 15.5h.6M5.8 9.3l.7.7M18.2 9.3l-.7.7', 1.9),
+  popcorn: '<path d="M5 10.5h14l-2 11H7z"/><circle cx="7.5" cy="7.5" r="3"/><circle cx="12" cy="5.5" r="3.4"/><circle cx="16.5" cy="7.5" r="3"/>',
+  moon: '<path d="M10 2.5a9.5 9.5 0 1 0 11.5 11.8A8 8 0 0 1 10 2.5z"/>' + `<path d="${star(18, 5.5, 3.6)}"/>`,
+  tick: stroke('M5 12.5l4.7 5L19 6.5', 3), power: stroke('M12 3v8.5M7.2 5.8a8 8 0 1 0 9.6 0', 2.2),
+  star: stroke('M12 3.2l2.7 5.7 6.2.8-4.6 4.3 1.2 6.2L12 17.2l-5.5 3 1.2-6.2L3.1 9.7l6.2-.8z', 1.9),
+  starred: '<path fill="#ffd600" stroke="#ffd600" stroke-width="1.9" stroke-linejoin="round" d="M12 3.2l2.7 5.7 6.2.8-4.6 4.3 1.2 6.2L12 17.2l-5.5 3 1.2-6.2L3.1 9.7l6.2-.8z"/>',
+  flame: '<path d="M12.5 1.5c.7 3.5 6 6 6 12a6.5 6.5 0 0 1-13 .5c0-3 1.5-4.5 2.5-6.5.8 1 1 1.8 1.2 2.7C11 8 12.5 5 12.5 1.5z"/>',
+  minus: stroke('M5 12h14', 2.8), plus: stroke('M5 12h14M12 5v14', 2.8),
+});
 const picture = name => `<svg class="i" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${PICTURES[name]}</svg>`;
 
 // MARK: Music
@@ -350,6 +381,8 @@ export class Island {
 
   // What someone or a script can do
 
+  /// - Parameter house: gives it a home to control, as a page beside the others.
+  furnish(house) { this.house = house; return house; }
   onUse(call) { this.listeners.push(call); }
 
   /// What plays now: a song, a video, or only a sound.
@@ -382,6 +415,7 @@ export class Island {
     this.settle(); this.dismiss();
     // It always opens at today.
     if (page === 'calendar' && this.page !== page) { this.day = midnight(); this.month = null; }
+    if (page === 'house' && this.page !== page) { this.house.opened = this.house.question = null; }
     this.page = page; this.render();
   }
   close() { this.settle(); this.page = null; this.file = null; this.render(); }
@@ -520,6 +554,7 @@ export class Island {
       if (this.page === 'home') return panel(360, low ? 116 : 136);
       if (this.page === 'drop') return panel(372, low ? 104 : 132);
       if (this.page === 'calendar') return panel(408, low ? 205 : 225);
+      if (this.page === 'house') { const { width, height } = this.house.size(); return panel(width, (low ? 14 : 38) + height); }
       return panel(356, (low ? 76 : 98) + (this.tasks[this.page]?.progress == null ? 0 : 20));
     }
     if (m.below) return { ...row(0, 0), top: 0, corner: 9 };
@@ -557,7 +592,7 @@ export class Island {
 
   render() {
     if (this.page !== 'drop') this.file = null;
-    const key = this.alert ? `alert ${this.alert.key}` : this.page ? `page ${this.page} ${this.file?.title ?? ''}` : this.order.length ? `row ${this.order[0]}` : 'idle';
+    const key = this.alert ? `alert ${this.alert.key}` : this.page ? `page ${this.page} ${this.file?.title ?? (this.page === 'house' ? this.house.key : '')}` : this.order.length ? `row ${this.order[0]}` : 'idle';
     const g = this.geometry(), quick = !this.springs || still.matches;
     let fresh = false;
     const held = !this.clicked && this.host.contains(document.activeElement);
@@ -588,6 +623,7 @@ export class Island {
     this.placeCircles(g);
     this.tick();
     if (fresh) this.marquees();
+    if (fresh) this.house?.paint();
     // Something that changes by itself may not take the keyboard with it.
     if (held && this.lost()) (this.page ? this.view.querySelector(MAIN) ?? this.handle : this.handle).focus({ preventScroll: true });
     if (this.springs) quick ? this.jump() : (moving.add(this), ask());
@@ -595,10 +631,10 @@ export class Island {
     this.onRender?.();
   }
 
-  name(id) { return id === 'music' ? this.track.title : id === 'timer' ? this.timer?.name ?? 'Timer' : id === 'home' ? 'Overview' : id === 'calendar' ? 'Calendar' : this.tasks[id]?.title ?? id; }
-  icon(id) { return id === 'music' ? { video: 'film', sound: 'speaker' }[this.track.kind] ?? 'note' : id === 'timer' ? (this.timer?.name === 'Focus' ? 'target' : 'timer') : id === 'home' ? 'house' : id === 'calendar' ? 'calendar' : this.tasks[id]?.icon ?? 'terminal'; }
+  name(id) { return id === 'music' ? this.track.title : id === 'timer' ? this.timer?.name ?? 'Timer' : id === 'home' ? 'Overview' : id === 'calendar' ? 'Calendar' : id === 'house' ? 'Home' : this.tasks[id]?.title ?? id; }
+  icon(id) { return id === 'music' ? { video: 'film', sound: 'speaker' }[this.track.kind] ?? 'note' : id === 'timer' ? (this.timer?.name === 'Focus' ? 'target' : 'timer') : id === 'home' ? 'grid' : id === 'calendar' || id === 'house' ? id : this.tasks[id]?.icon ?? 'terminal'; }
 
-  pages() { return [...this.order, 'home', ...(this.calendar ? ['calendar'] : [])]; }
+  pages() { return [...this.order, 'home', ...(this.calendar ? ['calendar'] : []), ...(this.house ? ['house'] : [])]; }
   tools() {
     if (this.page === 'drop') return '';
     const pages = this.pages(), at = pages.indexOf(this.page), others = pages.filter(id => id !== this.page);
@@ -651,6 +687,7 @@ export class Island {
         <div class="foot"><span>Battery 62%</span><span>${picture('buds')}84% AirPods Pro</span><em class="hint" aria-hidden="true"></em></div></div>`;
     }
     if (this.page === 'calendar') return `${strip}<div class="agenda"><div class="month">${this.monthView()}</div><div class="day">${this.dayView()}</div></div>`;
+    if (this.page === 'house') return `${strip}${this.house.view()}`;
     if (this.page === 'drop') {
       const { ways, title } = this.file;
       return `<div class="targets">${[['send', 'waves', 'AirDrop'], ['smaller', 'shrink', 'Make Smaller'], ['convert', 'convert', ways.convert?.label]].filter(([how]) => ways[how]).map(([how, icon, label]) => `<button type="button" data-do="handle" data-how="${how}" aria-label="${plain(title)}: ${label}">${picture(icon)}<span>${label}</span></button>`).join('')}</div>`;
@@ -1019,6 +1056,8 @@ export class Island {
   }
   /// What a key does on the minutes and in the month.
   arrows({ key, target }) {
+    const slides = this.house?.arrow({ key, target });
+    if (slides) return slides;
     if (target.closest('.slide')) {
       const up = STOPS.find(stop => stop > this.aimed) ?? MOST, down = STOPS.findLast(stop => stop < this.aimed) ?? 1;
       const to = { ArrowRight: up, ArrowUp: up, ArrowLeft: down, ArrowDown: down, Home: 1, End: MOST }[key];
@@ -1037,7 +1076,7 @@ export class Island {
     // The round buttons show under the pointer. A loose one is a step away from the island.
     if (inside) this.host.classList.add('pointed'); else this.pointing = setTimeout(() => this.host.classList.remove('pointed'), 350);
     // The choices are there to read, so these stay until someone is done with them.
-    if (!inside && this.page && this.page !== 'setup' && this.touched && !menu) this.leaving = setTimeout(() => this.close(), 900);
+    if (!inside && this.page && this.page !== 'setup' && this.touched && !menu && !this.house?.sliding) this.leaving = setTimeout(() => this.close(), 900);
     this.nudge();
   }
   seek(position) { this.position = Math.min(this.track.length - 1, Math.max(0, position)); this.since = now(); this.tick(); }
@@ -1064,6 +1103,7 @@ export class Island {
         return;
       }
       case 'handle': return this.give(data.how);
+      case 'house': return this.house.do(data);
       case 'options': {
         const button = this.host.querySelector('[data-do=options]'), box = button.getBoundingClientRect();
         return options(this, box.x, box.bottom + 4, button, this.byKey);

@@ -2,8 +2,8 @@
 # Builds dist/Eiland.app for this Mac. EILAND_ARCHS="arm64 x86_64" makes one app for every Mac.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION=3.4
-BUILD=10
+VERSION=3.5
+BUILD=11
 # Names that exist only in someone's own network. Home Assistant has no certificate there, so for these macOS has to allow
 # that. Anywhere else it stays forbidden. The same names are in HomeAssistantAddress.
 AT_HOME="lan home internal home.arpa localdomain fritz.box ts.net"
