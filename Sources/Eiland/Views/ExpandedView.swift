@@ -17,6 +17,7 @@ struct ExpandedView: View {
                 case .home: HomePage(model: model).padding(.top, row + 4)
                 case .calendar: CalendarPage(model: model).padding(.top, model.metrics.floating ? row + 4 : row)
                 case .setup: SetupPage(model: model).padding(.top, row)
+                case .house: HousePage(model: model).padding(.top, row)
                 case .duplicate(let duplicate): AdvicePage(model: model, duplicate: duplicate).padding(.top, row)
                 case .activity(IslandModel.musicID): MusicPage(music: model.music) { model.openFromPage(IslandModel.musicID) }
                 case .activity(IslandModel.timerID): TimerPage(timer: model.timer).padding(.top, row)

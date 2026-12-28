@@ -91,7 +91,8 @@ final class IslandController: NSObject, NSMenuDelegate {
         let view = IslandHostingView(rootView: IslandView(model: model) { [weak self] in self?.showMenu() })
         view.sizingOptions = []
         // A second click halfway a drag asks for nothing.
-        view.makeMenu = { [weak self] in self?.model.slide.isDragging == true ? nil : self?.menu() }
+        view.makeMenu = { [weak self] in self?.model.slide.isDragging == true || self?.model.house.sliding != nil ? nil : self?.menu() }
+        model.house.askAddress = { [weak self] in self?.askAddress() }
         view.registerForDraggedTypes([.fileURL])
         view.drag = fileDrag
         fileDrag.isDown = { [weak self] in self?.mouseIsDown() ?? false }
@@ -269,6 +270,7 @@ final class IslandController: NSObject, NSMenuDelegate {
     private func pointerTick() {
         if !mouseIsDown() { model.releaseStalePress() }
         model.slide.watch(mouseIsDown: mouseIsDown())
+        model.house.watch(mouseIsDown: mouseIsDown())
         trackPointer()
         if !model.hovering {
             model.openedFrom = nil
@@ -294,7 +296,7 @@ final class IslandController: NSObject, NSMenuDelegate {
         let point = islandPoint, m = model.metrics, g = model.geometry
         if model.isGone || !panel.isVisible { return false }
         // Whoever holds the slider holds the island.
-        if model.slide.isDragging { return true }
+        if model.slide.isDragging || model.house.sliding != nil { return true }
         if g.contains(point) {
             (model.openedFrom, model.leftBehind) = (nil, nil)
             return true
@@ -327,7 +329,7 @@ final class IslandController: NSObject, NSMenuDelegate {
     }
 
     func followSwipe(dx: CGFloat, dy: CGFloat, began: Bool, natural: Bool) {
-        if model.slide.isDragging { swipe.done = true; return }
+        if model.slide.isDragging || model.house.sliding != nil { swipe.done = true; return }
         if began {
             swipe = (0, 0, false)
             // What the fingers started on, even when it moves away underneath the pointer.
@@ -340,6 +342,8 @@ final class IslandController: NSObject, NSMenuDelegate {
         guard max(abs(swipe.dx), abs(swipe.dy)) > 28 else { return }
         // One action per swipe, however far the fingers travel.
         swipe.done = true
+        // On the page of the house the same two fingers scroll.
+        if model.page == .house, swipedCircle == nil, HousePage.takes(across: swipe.dx, down: swipe.dy, at: islandPoint.y, model) { return }
         if abs(swipe.dx) > abs(swipe.dy) {
             model.swipe(swipe.dx > 0 ? .right : .left, on: swipedCircle)
         } else {
@@ -358,6 +362,7 @@ final class IslandController: NSObject, NSMenuDelegate {
     func menu() -> NSMenu {
         let menu = NSMenu()
         menu.delegate = self
+        tileItems.forEach(menu.addItem)
         menu.autoenablesItems = false
 
         menu.addItem(submenu(model.timer.isActive ? "Timer" : tr("New Timer", "Nieuwe timer"), timerMenu()))
@@ -406,6 +411,7 @@ final class IslandController: NSObject, NSMenuDelegate {
         features.addItem(titles)
         menu.addItem(submenu("Live Activities", features))
         menu.addItem(ActionItem(tr("Calendar", "Agenda"), on: model.agenda.isOn) { [model] in model.toggleCalendar() })
+        menu.addItem(houseItem)
         let twice = Duplicate.allCases.filter { $0.exists(on: model.duplicates.system) }
         if !twice.isEmpty {
             let only = NSMenu()
@@ -536,6 +542,76 @@ final class IslandController: NSObject, NSMenuDelegate {
             NSSound.beep()
             alert.informativeText = tr("“\(field.stringValue)” is not a time. Try 40, 1:30:00, 90s or 1h15.", "“\(field.stringValue)” is geen tijd. Probeer 40, 1:30:00, 90s of 1u15.")
         }
+        if let last, last != .current, !last.isTerminated {
+            NSApp.yieldActivation(to: last)
+            last.activate(from: .current)
+        }
+    }
+
+    /// Off, it is a single click. On, it holds where the house comes from.
+    private var houseItem: NSMenuItem {
+        let house = model.house, title = tr("Home", "Woning")
+        guard house.isOn else { return ActionItem(title) { [model] in model.toggleHouse() } }
+        let menu = NSMenu()
+        menu.addItem(ActionItem("Home Assistant…", on: house.kind == .assistant) { house.askAddress() })
+        for kind in [HouseControl.Kind.shortcuts, .demo] {
+            menu.addItem(ActionItem(kind.title, on: house.kind == kind) { [model] in
+                house.use(kind)
+                model.expandBriefly(.house)
+            })
+        }
+        menu.addItem(.separator())
+        if house.kind == .assistant { menu.addItem(ActionItem(tr("Sign Out of Home Assistant", "Log uit bij Home Assistant")) { house.signOut() }) }
+        menu.addItem(ActionItem(tr("Turn Off", "Zet uit")) { [model] in model.toggleHouse() })
+        let item = submenu(title, menu)
+        item.state = .on
+        return item
+    }
+
+    /// What can be done with the tile under the pointer.
+    private var tileItems: [NSMenuItem] {
+        let house = model.house
+        guard model.page == .house, let id = house.opened ?? house.pointed, let device = house.house.devices.first(where: { $0.id == id }) else { return [] }
+        var items: [NSMenuItem] = []
+        if house.opened == nil, device.hasControls { items.append(ActionItem(tr("Show Controls", "Toon bediening")) { house.show(device) }) }
+        items.append(ActionItem(house.isFavorite(id) ? tr("Remove from Favorites", "Verwijder uit favorieten") : tr("Add to Favorites", "Voeg toe aan favorieten")) { house.toggleFavorite(id) })
+        return items + [.separator()]
+    }
+
+    /// Where Home Assistant is. The ones in this network are in the list by themselves.
+    private func askAddress() {
+        let last = NSWorkspace.shared.frontmostApplication, house = model.house
+        model.collapse()
+        let field = NSComboBox(frame: CGRect(x: 0, y: 0, width: 260, height: 26))
+        field.placeholderString = "homeassistant.local"
+        field.completes = true
+        let alert = NSAlert(), finder = HomeAssistantFinder()
+        alert.messageText = tr("Where is your Home Assistant?", "Waar staat je Home Assistant?")
+        let story = tr("Its address, as you type it in your browser. After that you sign in there. Eiland never sees your password.",
+                       "Het adres, zoals je het in je browser typt. Daarna log je daar in. Eiland ziet je wachtwoord nooit.")
+        alert.informativeText = story
+        alert.accessoryView = field
+        alert.addButton(withTitle: tr("Continue", "Ga verder"))
+        alert.addButton(withTitle: tr("Cancel", "Annuleer"))
+        alert.window.initialFirstResponder = field
+        finder.onFound = { found in
+            let text = found.address.absoluteString
+            guard field.indexOfItem(withObjectValue: text) == NSNotFound else { return }
+            field.addItem(withObjectValue: text)
+            if field.stringValue.isEmpty { field.stringValue = text }
+        }
+        finder.start()
+        NSApp.activate(ignoringOtherApps: true)
+        var isGoing = false
+        while !isGoing, alert.runModal() == .alertFirstButtonReturn {
+            if let problem = house.signIn(at: field.stringValue) {
+                NSSound.beep()
+                alert.informativeText = problem
+            } else { isGoing = true }
+        }
+        finder.stop()
+        if isGoing { model.expandBriefly(.house) }
+        // Signing in brings the browser to the front by itself.
         if let last, last != .current, !last.isTerminated {
             NSApp.yieldActivation(to: last)
             last.activate(from: .current)

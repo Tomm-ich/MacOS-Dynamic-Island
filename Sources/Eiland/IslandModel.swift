@@ -5,7 +5,7 @@ import SwiftUI
 
 @MainActor @Observable
 final class IslandModel {
-    enum Page: Hashable { case activity(String), home, calendar, duplicate(Duplicate), setup }
+    enum Page: Hashable { case activity(String), home, calendar, house, duplicate(Duplicate), setup }
     enum Presentation: Equatable { case idle, compact(String), alert(UUID), expanded(Page), drop }
 
     static let musicID = "music"
@@ -52,6 +52,7 @@ final class IslandModel {
     let awake = KeepAwake()
     let shortcut = ShortcutKeys()
     let agenda = Agenda()
+    let house: HouseControl
     let updater: Updater
     /// Events that were announced. Once is enough.
     @ObservationIgnored private var toldEvents: Set<String> = []
@@ -77,6 +78,8 @@ final class IslandModel {
         schedule = Schedule(folder: folder)
         running = RunningActivities(folder: folder)
         updater = Updater(folder: folder)
+        // A copy with a folder of its own has a key of its own.
+        house = HouseControl(preferences: preferences, keys: .keychain("home-assistant" + (folder == SocketPath.standard ? "" : " " + folder.path)))
     }
 
     /// Nobody at the keyboard or the mouse, and no film either: that keeps the screen awake. Replaceable, for a test.
@@ -225,7 +228,7 @@ final class IslandModel {
 
     /// Music that is hidden, but was opened anyway, belongs to them as long as it is open.
     var pages: [Page] {
-        let all = stack.reachable.map(Page.activity) + [.home] + (agenda.isOn ? [.calendar] : [])
+        let all = stack.reachable.map(Page.activity) + [.home] + (agenda.isOn ? [.calendar] : []) + (house.isOn ? [.house] : [])
         return page.map { all.contains($0) ? all : [$0] + all } ?? all
     }
 
@@ -335,6 +338,7 @@ final class IslandModel {
         case .duplicate: size = floating ? PanelLayout.adviceFloating : PanelLayout.advice
         case .calendar: size = floating ? PanelLayout.calendarFloating : PanelLayout.calendar
         case .setup: size = floating ? PanelLayout.setupFloating : PanelLayout.setup
+        case .house: size = HousePage.size(house, floating: floating)
         case .activity(Self.musicID):
             size = floating ? PanelLayout.musicFloating : PanelLayout.music
             if music.track?.kind == .sound { size.height -= SoundButtons.lower }
@@ -399,6 +403,8 @@ final class IslandModel {
         accessories.onAnything = { [weak self] in self?.keyboardsChanged() }
         duplicates.onSolved = { [weak self] in self?.show(.solved($0)) }
         agenda.onMoment = { [weak self] in self?.agendaChanged() }
+        house.onSignedIn = { [weak self] in self?.expandBriefly(.house) }
+        house.onTick = { [weak self] in self?.haptic(.alignment) }
         updater.tell = { [weak self] in self?.updateChanged($0) }
         updater.isOn = { [weak self] in self?.preferences.updatesItself == true }
         updater.mayRestart = { [weak self] in self?.mayRestart(asked: $0) == true }
@@ -755,6 +761,17 @@ final class IslandModel {
             alerts.insert(IslandAlert(kind: .level(level)), at: 0)
         }
         runAlerts()
+    }
+
+    // MARK: The house
+
+    func toggleHouse() {
+        guard house.isOn else {
+            house.turnOn()
+            return expandBriefly(.house)
+        }
+        if page == .house { collapse() }
+        house.turnOff()
     }
 
     // MARK: Calendar
@@ -1340,6 +1357,7 @@ final class IslandModel {
 
     private func pageName(_ page: Page) -> String {
         if page == .calendar { return tr("Calendar", "Agenda") }
+        if page == .house { return tr("Home", "Woning") }
         if page == .setup { return setupSpoken }
         guard case .activity(let id) = page else { return tr("Overview", "Overzicht") }
         if id == Self.musicID, let track = music.track { return [track.title, track.artist].filter { !$0.isEmpty }.joined(separator: ", ") }
@@ -1350,6 +1368,7 @@ final class IslandModel {
         if page != .home { slide.end() }
         if page == nil { byKeyboard = false; keysTask?.cancel() }
         setupTurned()
+        if page == .house { house.open() } else { house.close() }
         // An open island covers the alerts, so their time stands still.
         if page == nil { leftBehind = nil; runAlerts() } else { alertTask?.cancel() }
     }
@@ -1560,6 +1579,7 @@ final class IslandModel {
             guard agenda.isOn else { return }
             if page != .calendar { agenda.showToday() }
         }
+        if new == .house, !house.isOn { return }
         // Whoever opens the island has seen what was on it.
         if page == nil {
             let g = geometry

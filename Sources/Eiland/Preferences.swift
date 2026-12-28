@@ -71,6 +71,10 @@ final class Preferences {
     var screen: String? { didSet { defaults.set(screen, forKey: "screen") } }
     /// The user turned the calendar on. Until then Eiland does not even look whether it may.
     var showsCalendar: Bool { didSet { defaults.set(showsCalendar, forKey: "calendar") } }
+    /// The page for the house is in the island, and where that house comes from. Until then nothing looks for it.
+    var showsHouse: Bool { didSet { defaults.set(showsHouse, forKey: "showsHouse") } }
+    @ObservationIgnored var house: String? { didSet { defaults.set(house, forKey: "house") } }
+    @ObservationIgnored var houseFavorites: [String] { didSet { defaults.set(houseFavorites, forKey: "houseFavorites") } }
     /// The bars beside the music move with the sound itself. macOS asks permission for that.
     var followsSound: Bool { didSet { defaults.set(followsSound, forKey: "followsSound") } }
     /// Titles and pictures of what sites play too. Apple has no official way for that, so only for whoever chooses it.
@@ -99,6 +103,9 @@ final class Preferences {
         listsDownloads = defaults.bool(forKey: "listsDownloads")
         screen = defaults.string(forKey: "screen")
         showsCalendar = defaults.bool(forKey: "calendar")
+        showsHouse = defaults.bool(forKey: "showsHouse")
+        house = defaults.string(forKey: "house")
+        houseFavorites = defaults.stringArray(forKey: "houseFavorites") ?? []
         followsSound = defaults.bool(forKey: "followsSound")
         readsEveryPlayer = defaults.bool(forKey: "everyPlayer")
         updatesItself = !defaults.bool(forKey: "asksToUpdate")

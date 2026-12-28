@@ -56,11 +56,17 @@ struct Tools: View {
         case .activity(IslandModel.timerID): "timer"
         case .activity(let id): model.tasks[id]?.symbol ?? "terminal.fill"
         case .calendar: "calendar"
-        default: "house"
+        case .house: "house.fill"
+        default: "square.grid.2x2.fill"
         }
     }
 
     private func label(_ page: IslandModel.Page) -> String {
-        if case .activity(let id) = page { model.name(of: id) } else { page == .calendar ? tr("Calendar", "Agenda") : tr("Overview", "Overzicht") }
+        switch page {
+        case .activity(let id): model.name(of: id)
+        case .calendar: tr("Calendar", "Agenda")
+        case .house: tr("Home", "Woning")
+        default: tr("Overview", "Overzicht")
+        }
     }
 }

@@ -85,8 +85,10 @@ public enum SocketPath {
         if let other = ProcessInfo.processInfo.environment["EILAND_FOLDER"], !other.isEmpty {
             return URL(fileURLWithPath: other, isDirectory: true)
         }
-        return FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Eiland", isDirectory: true)
+        return standard
+    }
+    public static var standard: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Eiland", isDirectory: true)
     }
     public static var socket: String { folder.appendingPathComponent("eiland.sock").path }
 
