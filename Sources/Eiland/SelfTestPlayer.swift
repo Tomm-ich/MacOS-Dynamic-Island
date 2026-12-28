@@ -204,6 +204,15 @@ extension SelfTest {
         model.collapse()
         func open() async { model.collapse(); await wait(0.5); model.expand(.home); await wait(0.7) }
 
+        // Behind a film or a game a loose island is really gone, also for VoiceOver. Here that would be the user's own.
+        let film = controller.film, panel = controller.panel, display = film.display, stays = model.metrics.floating
+        if stays {
+            controller.isInFront = { panel.isOnActiveSpace }
+            film.display = { nil }
+            film.look()
+            controller.comeAlong()
+        }
+        defer { if stays { film.display = display; film.look(); controller.stayBehind(); controller.isInFront = { true } } }
         await open()
         // The first question only wakes it up.
         _ = await spokenSlider()

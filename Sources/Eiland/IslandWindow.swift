@@ -80,6 +80,10 @@ final class IslandController: NSObject, NSMenuDelegate {
     private(set) var display: Display?
     private var settling: Task<Void, Never>?
     let film = FilmWatch()
+    /// Whether the window is in the space in front. In the self test it always is, whatever fills the screen of the user.
+    var isInFront: () -> Bool = { true }
+    /// Whether an app in full screen is in front. The self test says no.
+    var filmInFront: () async -> Bool = { false }
     private let menuBarRoom = MenuBarRoom()
     private(set) lazy var menuRetreat = MenuRetreat { [weak self] in self?.placeInMenuBar ?? .elsewhere }
     private(set) lazy var fileDrag = FileDrag(model: model, panel: panel) { [weak self] in self?.islandPoint ?? .zero }
@@ -89,6 +93,8 @@ final class IslandController: NSObject, NSMenuDelegate {
     init(model: IslandModel) {
         self.model = model
         super.init()
+        isInFront = { [panel] in panel.isOnActiveSpace }
+        filmInFront = { [weak self] in await self?.isOverFilm() ?? false }
         let view = IslandHostingView(rootView: IslandView(model: model) { [weak self] in self?.showMenu() })
         view.sizingOptions = []
         // A second click halfway a drag asks for nothing.
@@ -190,15 +196,16 @@ final class IslandController: NSObject, NSMenuDelegate {
     }
 
     /// Another space or another app. macOS once in a while forgets a window that belongs in every space.
-    @objc private func viewChanged() {
+    @objc func viewChanged() {
         film.look()
-        if !panel.isOnActiveSpace { show() }
+        if isAway || !isInFront() { show() } else if mayLinger { followFullScreen(again: true) }
     }
 
     /// Puts the window in front, or away while a film without a space of its own lies over the screen.
     private func show() {
-        guard staysOutOfFilms, !model.isUrgent else { return panel.orderFrontRegardless() }
+        guard staysOutOfFilms, !model.isUrgent else { return comeAlong() }
         if film.isThere { return panel.orderOut(nil) }
+        if isAway { return comeBack() }
         // From a space in full screen macOS itself keeps it away. Asking for it there would put it over the film after all.
         if !NSApp.currentSystemPresentationOptions.contains(.fullScreen) { panel.orderFrontRegardless() }
     }
@@ -208,13 +215,97 @@ final class IslandController: NSObject, NSMenuDelegate {
 
     /// In full screen the notch sits in a black bar anyway, unless someone wants nothing at all there. A loose pill would
     /// lie over the film, so it always stays away. Except for a timer that rings: that needs a button to stop it.
-    private func followFullScreen() {
-        let shows = model.isUrgent || !staysOutOfFilms
-        if film.isThere, shows != panel.isVisible { show() }
-        let wanted: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, shows ? .fullScreenAuxiliary : .fullScreenNone]
-        guard panel.collectionBehavior != wanted else { return }
-        panel.collectionBehavior = wanted
-        if panel.isVisible { panel.orderFrontRegardless() }
+    /// - Parameter again: also when the rules are as they were.
+    private func followFullScreen(again: Bool = false) {
+        if model.isUrgent || !staysOutOfFilms {
+            if panel.collectionBehavior != Self.everywhere || (film.isThere && !panel.isVisible) { comeAlong() }
+        } else {
+            if film.isThere, panel.isVisible { show() }
+            if again || panel.collectionBehavior != Self.notOverFilms { stayBehind() }
+        }
+    }
+
+    private static let everywhere: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+    private static let notOverFilms: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+    /// It once came into a space in full screen by the back door. macOS does not always forget that.
+    private var mayLinger = false
+    /// Taken out of such a space again, until there is another one in front.
+    private var isAway = false
+    private var moving: Task<Void, Never>?
+    /// So long it takes before macOS knows where a window is. That was 5 to 20 milliseconds.
+    private static let settled = Duration.milliseconds(50)
+
+    /// Also into the space of an app in full screen. A window that had to stay out of there before is not let in when that
+    /// changes, however often it asks. Only one that moves to the space in front is, and from there it may go everywhere.
+    func comeAlong() {
+        moving?.cancel()
+        isAway = false
+        panel.collectionBehavior = Self.everywhere
+        panel.orderFrontRegardless()
+        moving = Task { [weak self] in
+            try? await Task.sleep(for: Self.settled)
+            guard !Task.isCancelled, let self, !self.isInFront() else { return }
+            self.mayLinger = true
+            self.panel.collectionBehavior = [.moveToActiveSpace, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+            self.panel.orderFrontRegardless()
+            try? await Task.sleep(for: Self.settled)
+            guard !Task.isCancelled else { return }
+            self.panel.collectionBehavior = Self.everywhere
+            self.panel.orderFrontRegardless()
+        }
+    }
+
+    /// Out of there again. What came in that way has to be taken away first, or it stays over the film. Anywhere else that
+    /// would only be a flicker, so this looks first.
+    func stayBehind() {
+        moving?.cancel()
+        guard mayLinger else {
+            panel.collectionBehavior = Self.notOverFilms
+            if panel.isVisible { panel.orderFrontRegardless() }
+            return
+        }
+        moving = Task { [weak self] in
+            guard let self else { return }
+            let isOver = await self.filmInFront()
+            // In the meantime there may be something urgent again.
+            guard !Task.isCancelled, self.staysOutOfFilms, !self.model.isUrgent else { return }
+            if isOver {
+                self.isAway = true
+                self.panel.orderOut(nil)
+            }
+            guard self.panel.collectionBehavior != Self.notOverFilms else { return }
+            self.panel.collectionBehavior = Self.notOverFilms
+            if self.panel.isVisible { self.panel.orderFrontRegardless() }
+        }
+    }
+
+    /// As soon as there is no film in front any more.
+    private func comeBack() {
+        moving?.cancel()
+        moving = Task { [weak self] in
+            guard let self, await !self.filmInFront(), !Task.isCancelled else { return }
+            self.isAway = false
+            self.show()
+        }
+    }
+
+    /// Whether the space in front belongs to an app in full screen. A game does not always say so, but a new window that
+    /// has to stay out of there knows.
+    func isOverFilm() async -> Bool {
+        let probe = NSPanel(contentRect: CGRect(x: panel.frame.midX, y: panel.frame.maxY - 1, width: 1, height: 1), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        probe.isReleasedWhenClosed = false
+        probe.hidesOnDeactivate = false
+        probe.ignoresMouseEvents = true
+        probe.backgroundColor = .clear
+        probe.collectionBehavior = Self.notOverFilms
+        probe.orderFrontRegardless()
+        defer { probe.orderOut(nil) }
+        // On a busy Mac macOS takes its time to say so. Until then the window seems to be in front.
+        for _ in 0..<8 {
+            try? await Task.sleep(for: Self.settled)
+            if !probe.isOnActiveSpace { return true }
+        }
+        return false
     }
 
     private func watchUrgency() {

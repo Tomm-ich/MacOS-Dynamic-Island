@@ -13,6 +13,10 @@ The newest version is on top. Since 3.4, Eiland updates itself. Do you have an o
 - A click against the top edge of the screen always opens a loose island, also when you are very quick.
 - The button of the overview now shows four squares, because the house stands for your home.
 
+**Fixed**
+
+- Without a notch, or with Hide in Full Screen on, a timer that rings, a low battery and the volume now really show over an app that fills the screen. They stayed behind it.
+
 ## 3.4 (23 December 2026)
 
 **New**

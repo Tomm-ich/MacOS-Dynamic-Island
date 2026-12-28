@@ -110,7 +110,8 @@ extension SelfTest {
         await look("drop-two")
         await letGo()
         // It first waits whether macOS still tells of a drop.
-        await wait(0.5)
+        // While a game runs, macOS gives everything else its turn later.
+        for _ in 0..<30 where model.offer != nil { await wait(0.1) }
         check(model.offer == nil, "letting go without a drop closes it")
         away()
         await wait(0.4)

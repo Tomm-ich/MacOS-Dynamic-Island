@@ -80,6 +80,8 @@ final class SelfTest {
         model.music.press = { _ in }
         // Nor does a film they watch.
         controller.film.hidesMenuBar = { false }
+        controller.isInFront = { true }
+        controller.filmInFront = { false }
         // Far below the screen, so nobody who works on this Mac is bothered. Only the menu of part 1 shows.
         if ProcessInfo.processInfo.environment["EILAND_SHOW"] == nil, var display = controller.display {
             display.frame.origin.y = -4000 + IslandPanel.size.height - display.frame.height

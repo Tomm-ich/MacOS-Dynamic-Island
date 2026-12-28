@@ -8,7 +8,10 @@ extension SelfTest {
     func screens() async {
         // Without a notch by order, every screen is the same.
         let forced = getenv("EILAND_FLOATING") != nil
-        if forced { return await films() }
+        if forced {
+            await films()
+            return await overRealFilm()
+        }
         let before = controller.displays, chosen = model.preferences.screen, panel = controller.panel
         defer { controller.displays = before; model.preferences.screen = chosen; controller.place() }
         model.preferences.screen = nil
@@ -83,6 +86,37 @@ extension SelfTest {
         model.music.stop()
         await wait(3)
         await films()
+    }
+
+    /// With an app in full screen in front there is more to see: whether macOS really lets the window in. The test never
+    /// makes one itself, because that would take the screen away from whoever works there.
+    private func overRealFilm() async {
+        guard await controller.isOverFilm() else { return print("  --    no app in full screen in front, so nothing to see there") }
+        let panel = controller.panel
+        controller.isInFront = { panel.isOnActiveSpace }
+        controller.filmInFront = { [controller] in await controller.isOverFilm() }
+        func shows() -> Bool {
+            let all = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
+            return panel.isOnActiveSpace && all.contains { $0[kCGWindowNumber as String] as? Int == panel.windowNumber }
+        }
+        check(!shows(), "a loose island is not over the app that fills the screen")
+        for time in ["", ", also the second time"] {
+            model.timer.onFinish(300, Date())
+            await wait(0.6)
+            check(shows(), "a timer that rings really shows over it" + time)
+            model.alert.map { model.dismiss($0.id) }
+            await wait(1)
+            check(!shows(), "and really goes away again" + time)
+        }
+        controller.viewChanged()
+        await wait(0.6)
+        check(!panel.isVisible, "another app does not bring it back over the one that fills the screen")
+        // From here on as if there were none.
+        controller.isInFront = { true }
+        controller.filmInFront = { false }
+        controller.viewChanged()
+        await wait(0.3)
+        check(panel.isVisible, "and it is back as soon as nothing fills the screen")
     }
 
     /// Beside a notch it does not look for films at all. That has to begin as soon as it is a loose island on another screen.
