@@ -95,7 +95,7 @@ extension HouseDevice {
     /// Its picture, which for some says how it is.
     public var symbol: String {
         switch kind {
-        case .light: Self.symbol(named: name) ?? "lightbulb.fill"
+        case .light: HousePictures.first(HousePictures.lamps, in: name) ?? "lightbulb.fill"
         case .shortcut: Self.symbol(named: name) ?? "square.2.layers.3d.fill"
         case .outlet: "powerplug.fill"
         case .switchButton: "lightswitch.on.fill"
@@ -103,7 +103,7 @@ extension HouseDevice {
         case .airPurifier: "air.purifier.fill"
         case .humidifier: "humidifier.fill"
         case .thermostat: "thermometer.medium"
-        case .blind: isActive ? "blinds.horizontal.open" : "blinds.horizontal.closed"
+        case .blind: (["curtain", "gordijn"].contains { name.lowercased().contains($0) && !name.lowercased().contains("rolgordijn") } ? "curtains" : "blinds.horizontal") + (isActive ? ".open" : ".closed")
         case .window: isActive ? "window.vertical.open" : "window.vertical.closed"
         case .door: isActive ? "door.left.hand.open" : "door.left.hand.closed"
         case .garage: isActive ? "door.garage.open" : "door.garage.closed"
@@ -133,7 +133,7 @@ extension HouseDevice {
     }
 
     /// A picture that goes with a name, in English and in Dutch.
-    static func symbol(named name: String) -> String? { HousePictures.first(HousePictures.things, in: name) }
+    static func symbol(named name: String) -> String? { HousePictures.first(HousePictures.things, in: name) ?? HousePictures.first(HousePictures.moments, in: name) }
 
     /// The colour of its circle while it is on.
     public var tint: EventColor {
@@ -179,17 +179,20 @@ enum HousePictures {
         return pictures.first { $0.1.contains { $0.count < 4 ? words.contains($0) : name.contains($0) } }?.0
     }
 
-    static let things: [(String, [String])] = [
+    static let lamps: [(String, [String])] = [
         ("lamp.ceiling.fill", ["ceiling", "pendant", "plafond", "hanglamp", "eettafel"]),
         ("lamp.floor.fill", ["floor lamp", "standing", "staande", "vloerlamp", "leeslamp"]),
         ("lamp.desk.fill", ["desk", "bureau"]),
         ("lamp.table.fill", ["table lamp", "bedside", "nachtkast", "tafellamp", "bedlamp"]),
         ("light.recessed.fill", ["spot", "recessed", "inbouw"]),
         ("lightbulb.led.fill", ["strip", "led"]),
+    ]
+    static let things: [(String, [String])] = lamps + [
         ("fan.fill", ["ventilator", "fan", "afzuig"]),
         ("tv.fill", ["televisie", "television", "tv"]),
         ("thermometer.medium", ["thermostaat", "thermostat", "verwarming", "heating", "temperatuur", "temperature"]),
-        ("blinds.horizontal.closed", ["gordijn", "curtain", "blind", "rolluik", "zonwering", "shade"]),
+        ("curtains.closed", ["gordijn", "curtain"]),
+        ("blinds.horizontal.closed", ["blind", "rolluik", "zonwering", "shade"]),
         ("door.garage.closed", ["garage"]),
         ("lock.fill", ["slot", "lock", "voordeur", "front door"]),
         ("powerplug.fill", ["stekker", "plug", "stopcontact", "outlet"]),
@@ -197,11 +200,11 @@ enum HousePictures {
         ("power", ["alles uit", "all off", "everything off"]),
     ]
     static let moments: [(String, [String])] = [
+        ("popcorn.fill", ["movie", "film", "cinema", "bioscoop"]),
         ("sunrise.fill", ["morning", "wake", "ochtend", "goedemorgen", "wakker"]),
         ("moon.stars.fill", ["night", "sleep", "nacht", "slaap", "welterusten"]),
         ("figure.walk.departure", ["leave", "leaving", "away", "ik ga weg", "vertrek", "afwezig"]),
         ("figure.walk.arrival", ["arrive", "i'm home", "i’m home", "aankomst", "thuiskomen", "ik ben thuis"]),
-        ("popcorn.fill", ["movie", "film", "cinema", "bioscoop"]),
         ("fork.knife", ["dinner", "cooking", "eten", "diner", "koken"]),
         ("book.fill", ["reading", "lezen"]),
         ("party.popper.fill", ["party", "feest"]),

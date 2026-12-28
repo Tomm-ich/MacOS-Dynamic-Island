@@ -151,8 +151,8 @@ extension SelfTest {
         let g = model.geometry, m = model.metrics
         guard g.isPanel, let shot = shot() else { return check(false, "\(name) is open") }
         if let whole = on(.plain, shot.image) {
-            let middle = CGFloat(whole.width) / 2
-            save(whole.cropping(to: CGRect(x: middle - 420, y: 0, width: 840, height: max(460, 2 * g.height + 120))), "10-" + name)
+            let middle = CGFloat(whole.width) / 2, half = max(420, g.width + 40)
+            save(whole.cropping(to: CGRect(x: middle - half, y: 0, width: 2 * half, height: max(460, 2 * g.height + 120))), "10-" + name)
         }
         await shape(name)
         if !m.floating {
@@ -166,9 +166,11 @@ extension SelfTest {
         }
         // As close to the edge as a page comes, which is the bar at the bottom.
         let island = CGRect(x: g.minX, y: g.y, width: g.width, height: g.height), edge: CGFloat = 9
+        // Except of what scrolls: that fades away there.
+        let scrolls = model.page == .house && HousePage.content(model.house) == .tiles && HousePage.height(of: model.house.list) > HousePage.most
         let rim = [CGRect(x: island.minX + 1, y: island.minY + 12, width: edge, height: island.height - 40),
                    CGRect(x: island.maxX - 1 - edge, y: island.minY + 12, width: edge, height: island.height - 40),
-                   CGRect(x: island.minX + 40, y: island.maxY - 1 - edge, width: island.width - 80, height: edge)]
+                   CGRect(x: island.minX + 40, y: island.maxY - 1 - (scrolls ? 4 : edge), width: island.width - 80, height: scrolls ? 4 : edge)]
         check(rim.allSatisfy { shot.content($0, above: 0.2) == 0 }, "nothing against the edge: \(name)")
     }
 }

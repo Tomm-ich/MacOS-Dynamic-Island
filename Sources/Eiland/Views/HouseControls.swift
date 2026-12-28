@@ -121,7 +121,7 @@ struct HouseControls: View {
         if fan.swings != nil || fan.isReversed != nil {
             HStack(spacing: 6) {
                 if let swings = fan.swings { chip(tr("Oscillate", "Zwenken"), symbol: "arrow.left.and.right", isOn: swings) { house.ask(.swings(!swings), of: device) } }
-                if let isReversed = fan.isReversed { chip(tr("Reverse", "Andersom"), symbol: "arrow.trianglehead.counterclockwise", isOn: isReversed) { house.ask(.reversed(!isReversed), of: device) } }
+                if let isReversed = fan.isReversed { chip(tr("Reverse", "Andersom"), symbol: "arrow.counterclockwise", isOn: isReversed) { house.ask(.reversed(!isReversed), of: device) } }
             }
         }
     }
@@ -129,7 +129,7 @@ struct HouseControls: View {
     private func chip(_ title: String, symbol: String? = nil, isOn: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                if let symbol, NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil { Image(systemName: symbol) }
+                if let symbol { Image(systemName: symbol) }
                 Text(title).lineLimit(1)
             }
             .font(.system(size: 12, weight: .semibold))

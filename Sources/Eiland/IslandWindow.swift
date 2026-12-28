@@ -72,6 +72,7 @@ final class IslandController: NSObject, NSMenuDelegate {
     var mouseIsDown: () -> Bool = { NSEvent.pressedMouseButtons != 0 }
     private var monitors: [Any] = []
     private var pointerTimer: Timer?
+    private var lastHouse: IslandGeometry?
     private(set) weak var openMenu: NSMenu?
     /// The screens there are. Made up in the self test.
     var displays: () -> [Display] = { NSScreen.screens.map(\.display) }
@@ -92,7 +93,8 @@ final class IslandController: NSObject, NSMenuDelegate {
         view.sizingOptions = []
         // A second click halfway a drag asks for nothing.
         view.makeMenu = { [weak self] in self?.model.slide.isDragging == true || self?.model.house.sliding != nil ? nil : self?.menu() }
-        model.house.askAddress = { [weak self] in self?.askAddress() }
+        // From the run loop: a question inside a task would keep everything else waiting, also what looks for Home Assistant.
+        model.house.askAddress = { [weak self] in RunLoop.main.perform { MainActor.assumeIsolated { self?.askAddress() } } }
         view.registerForDraggedTypes([.fileURL])
         view.drag = fileDrag
         fileDrag.isDown = { [weak self] in self?.mouseIsDown() ?? false }
@@ -297,6 +299,9 @@ final class IslandController: NSObject, NSMenuDelegate {
         if model.isGone || !panel.isVisible { return false }
         // Whoever holds the slider holds the island.
         if model.slide.isDragging || model.house.sliding != nil { return true }
+        // From the tiles to one accessory the page of the house gets lower, underneath the pointer that chose it.
+        if model.page == .house, let last = lastHouse, last != g, last.contains(point) { model.leftBehind = last }
+        lastHouse = model.page == .house ? g : nil
         if g.contains(point) {
             (model.openedFrom, model.leftBehind) = (nil, nil)
             return true
@@ -553,7 +558,7 @@ final class IslandController: NSObject, NSMenuDelegate {
         let house = model.house, title = tr("Home", "Woning")
         guard house.isOn else { return ActionItem(title) { [model] in model.toggleHouse() } }
         let menu = NSMenu()
-        menu.addItem(ActionItem("Home Assistant…", on: house.kind == .assistant) { house.askAddress() })
+        menu.addItem(ActionItem("Home Assistant…", on: house.kind == .assistant) { house.pickAssistant() })
         for kind in [HouseControl.Kind.shortcuts, .demo] {
             menu.addItem(ActionItem(kind.title, on: house.kind == kind) { [model] in
                 house.use(kind)
@@ -576,6 +581,17 @@ final class IslandController: NSObject, NSMenuDelegate {
         if house.opened == nil, device.hasControls { items.append(ActionItem(tr("Show Controls", "Toon bediening")) { house.show(device) }) }
         items.append(ActionItem(house.isFavorite(id) ? tr("Remove from Favorites", "Verwijder uit favorieten") : tr("Add to Favorites", "Voeg toe aan favorieten")) { house.toggleFavorite(id) })
         return items + [.separator()]
+    }
+
+    /// Nobody sees this one, but without it Command-V does nothing.
+    private static var editMenu: NSMenu {
+        let menu = NSMenu(), edit = NSMenu(), item = NSMenuItem()
+        for (title, action, key) in [("Cut", #selector(NSText.cut), "x"), ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste), "v"), ("Select All", #selector(NSText.selectAll), "a")] {
+            edit.addItem(withTitle: title, action: action, keyEquivalent: key)
+        }
+        item.submenu = edit
+        menu.addItem(item)
+        return menu
     }
 
     /// Where Home Assistant is. The ones in this network are in the list by themselves.
@@ -601,6 +617,7 @@ final class IslandController: NSObject, NSMenuDelegate {
             if field.stringValue.isEmpty { field.stringValue = text }
         }
         finder.start()
+        if NSApp.mainMenu == nil { NSApp.mainMenu = Self.editMenu }
         NSApp.activate(ignoringOtherApps: true)
         var isGoing = false
         while !isGoing, alert.runModal() == .alertFirstButtonReturn {

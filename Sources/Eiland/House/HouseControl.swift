@@ -172,6 +172,19 @@ final class HouseControl {
 
     // MARK: Signing in
 
+    /// Whoever was signed in before does not have to do that again.
+    func pickAssistant() {
+        guard kind != .assistant else { return askAddress() }
+        let keys = keys
+        Task { [weak self] in
+            let hasKey = await Task.detached { keys.load() != nil }.value
+            guard let self else { return }
+            guard hasKey else { return self.askAddress() }
+            self.use(.assistant)
+            self.onSignedIn()
+        }
+    }
+
     /// - Returns: what is wrong with this address, if anything.
     func signIn(at text: String) -> String? {
         switch HomeAssistantAddress.parse(text) {
@@ -191,7 +204,13 @@ final class HouseControl {
                 let key = try await login.run(address, session: session, open: openPage)
                 guard !Task.isCancelled, let self else { return }
                 let data = (try? JSONEncoder().encode(key)) ?? Data()
-                let isKept = await Task.detached { keys.save(data) }.value
+                let isKept = await Task.detached {
+                    // The one before this is of no use any more, also not to someone else.
+                    let old = keys.load().flatMap { try? JSONDecoder().decode(HomeAssistantKey.self, from: $0) }
+                    let isKept = keys.save(data)
+                    if let old { Task { await HomeAssistantAccess(address: old.address, session: session).signOut(old) } }
+                    return isKept
+                }.value
                 guard !Task.isCancelled else { return }
                 self.isSigningIn = false
                 self.use(.assistant)

@@ -48,8 +48,8 @@ struct HousePage: View {
     static let edge: CGFloat = 16, header: CGFloat = 30, gap: CGFloat = 8, bottom: CGFloat = 16, tile: CGFloat = 52
     static let title: CGFloat = 25, between: CGFloat = 13, inside = PanelLayout.house - 2 * edge
     static let column = (inside - 2 * gap) / 3
-    /// A bit of the next row says that there is more.
-    static let most: CGFloat = 188, controls: CGFloat = 178
+    /// Scenes and two rows. The top of what comes next says that there is more.
+    static let most: CGFloat = 208, controls: CGFloat = 178
 
     static func content(_ house: HouseControl) -> Content {
         if house.isSigningIn { return .signingIn }
@@ -192,30 +192,42 @@ struct HouseButton: View {
 private struct HouseRooms: View {
     var house: HouseControl
     @State private var content: CGFloat = 0
+    @State private var room: CGFloat = HousePage.inside
 
     var body: some View {
         HStack(spacing: 8) {
+            if house.list.tabs.count == 1 {
+                // One word to choose from is no choice.
+                Text(tr("Home", "Woning")).font(.system(size: 15, weight: .bold)).foregroundStyle(.white).padding(.leading, 4).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+            }
             if case .problem(let problem) = house.state {
                 Button { house.retry() } label: { Image(systemName: "wifi.exclamationmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(.orange) }
                     .buttonStyle(RoundButton(background: .orange.opacity(0.2), size: 28))
                     .help(HouseMessage.words(problem).story)
                     .accessibilityLabel(tr("No connection. Try again", "Geen verbinding. Probeer opnieuw"))
             }
-            ScrollViewReader { reader in
-                ScrollView(.horizontal) {
-                    HStack(spacing: 6) { ForEach(house.list.tabs, id: \.self) { chip($0) } }
-                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { content = $0 }
-                }
-                .scrollIndicators(.never)
-                .onChange(of: house.tab) { withAnimation(.easeOut(duration: 0.25)) { reader.scrollTo(house.tab) } }
-            }
-            // The last one fades away, which says that there are more.
-            .mask { HStack(spacing: 0) { Rectangle(); LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: overflows ? 16 : 0) } }
+            if house.list.tabs.count > 1 { rooms }
         }
         .onChange(of: overflows, initial: true) { house.roomsScroll = overflows }
     }
 
-    private var overflows: Bool { content > HousePage.inside + 1 }
+    private var rooms: some View {
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) { ForEach(house.list.tabs, id: \.self) { chip($0) } }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { content = $0 }
+            }
+            .scrollIndicators(.never)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .onChange(of: house.tab) { withAnimation(.easeOut(duration: 0.25)) { reader.scrollTo(house.tab) } }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
+        // The last one fades away, which says that there are more.
+        .mask { HStack(spacing: 0) { Rectangle(); LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: overflows ? 22 : 0) } }
+    }
+
+    private var overflows: Bool { house.list.tabs.count > 1 && content > room + 1 }
 
     private func chip(_ tab: HouseTab) -> some View {
         let isChosen = house.tab == tab || (tab == .all && !house.list.tabs.contains(house.tab))
@@ -290,7 +302,9 @@ private struct HouseGrid: View {
             VStack(spacing: 0) {
                 LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: HousePage.gap)
                 Rectangle()
-                LinearGradient(colors: [.black, .black.opacity(content > shown ? 0 : 1)], startPoint: .top, endPoint: .bottom).frame(height: HousePage.bottom)
+                // Gone just before the edge, or it would look cut off.
+                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: content > shown ? .clear : .black, location: 0.6)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: HousePage.bottom)
             }
         }
     }
@@ -503,7 +517,7 @@ private struct HouseChoice: View {
             }
             VStack(spacing: HousePage.gap) {
                 ForEach(HouseControl.Kind.allCases, id: \.self) { kind in
-                    Button { if kind == .assistant { house.askAddress() } else { house.use(kind) } } label: { row(kind) }.buttonStyle(HouseRow())
+                    Button { if kind == .assistant { house.pickAssistant() } else { house.use(kind) } } label: { row(kind) }.buttonStyle(HouseRow())
                 }
             }
             .padding(.top, HousePage.gap)
@@ -566,24 +580,27 @@ private struct HouseMessage: View {
     var body: some View {
         let words = words
         VStack(spacing: 0) {
-            HStack(alignment: .top, spacing: 13) {
+            HStack(alignment: content == .loading ? .center : .top, spacing: 13) {
                 if isBusy { Spinner(color: .orange, size: 26, lineWidth: 3).frame(width: 34, height: 34) } else {
                     Image(systemName: "house.fill").font(.system(size: 15.5, weight: .semibold)).foregroundStyle(.white)
                         .frame(width: 34, height: 34).background(Circle().fill(Color.orange.gradient))
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(words.title).font(.system(size: 15, weight: .bold)).foregroundStyle(.white).lineLimit(1)
-                    Text(words.story).font(.system(size: 12, weight: .medium)).dimmed(0.68).lineLimit(2).minimumScaleFactor(0.9).fixedSize(horizontal: false, vertical: true)
+                    // What just went wrong comes first.
+                    Text(house.news ?? words.story).font(.system(size: 12, weight: .medium)).foregroundStyle(house.news == nil ? .white.opacity(0.75) : .orange).lineLimit(2).minimumScaleFactor(0.9).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
             }
-            .frame(height: 58, alignment: .top)
-            .padding(.top, 2)
-            Spacer(minLength: 0)
-            HStack(spacing: 8) {
+            .frame(height: content == .loading ? HouseMessage.height : 58, alignment: content == .loading ? .leading : .top)
+            .padding(.top, content == .loading ? 0 : 2)
+            if content != .loading {
                 Spacer(minLength: 0)
-                buttons
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    buttons
+                }
             }
         }
         .frame(height: Self.height)

@@ -4,6 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION=3.4
 BUILD=10
+# Names that exist only in someone's own network. Home Assistant has no certificate there, so for these macOS has to allow
+# that. Anywhere else it stays forbidden. The same names are in HomeAssistantAddress.
+AT_HOME="lan home internal home.arpa localdomain fritz.box ts.net"
 # Sign outside Documents: iCloud adds file attributes there that codesign refuses.
 STAGE="$(mktemp -d)"
 KEYS="$STAGE/keys.keychain-db"
@@ -56,6 +59,14 @@ cat > "$APP/Contents/Info.plist" <<P
   <key>NSDownloadsFolderUsageDescription</key><string>When you drop a file on Eiland, the smaller or converted copy is saved next to the original.</string>
   <key>NSRemovableVolumesUsageDescription</key><string>When you drop a file on Eiland, the smaller or converted copy is saved next to the original.</string>
   <key>NSNetworkVolumesUsageDescription</key><string>When you drop a file on Eiland, the smaller or converted copy is saved next to the original.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Eiland finds your Home Assistant in your own network and controls your home through it.</string>
+  <key>NSBonjourServices</key><array><string>_home-assistant._tcp</string></array>
+  <key>NSAppTransportSecurity</key><dict>
+    <key>NSAllowsLocalNetworking</key><true/>
+    <key>NSExceptionDomains</key><dict>
+$(for name in $AT_HOME; do echo "      <key>$name</key><dict><key>NSIncludesSubdomains</key><true/><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>"; done)
+    </dict>
+  </dict>
 </dict></plist>
 P
 # The texts that macOS shows for us, in Dutch. The app itself keeps its languages in the code.
@@ -69,6 +80,7 @@ cat > "$APP/Contents/Resources/nl.lproj/InfoPlist.strings" <<P
 "NSDownloadsFolderUsageDescription" = "Als je een bestand op Eiland sleept, komt de kleinere of omgezette kopie naast het origineel.";
 "NSRemovableVolumesUsageDescription" = "Als je een bestand op Eiland sleept, komt de kleinere of omgezette kopie naast het origineel.";
 "NSNetworkVolumesUsageDescription" = "Als je een bestand op Eiland sleept, komt de kleinere of omgezette kopie naast het origineel.";
+"NSLocalNetworkUsageDescription" = "Eiland vindt je Home Assistant in je eigen netwerk en bedient daarmee je huis.";
 P
 xattr -cr "$APP"
 SIGN=(codesign --force --options runtime)

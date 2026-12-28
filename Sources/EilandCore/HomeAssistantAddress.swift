@@ -37,14 +37,16 @@ public enum HomeAssistantAddress {
         if numbers.count == 4, let a = numbers[0], let b = numbers[1], numbers[2] != nil, numbers[3] != nil {
             switch (a, b) {
             case (10, _), (127, _), (192, 168), (169, 254), (172, 16...31): return true
-            // Tailscale, which has a lock of its own on everything.
-            case (100, 64...127): return true
             default: return false
             }
         }
         if !host.contains(".") { return true }
-        return [".local", ".lan", ".home", ".internal", ".home.arpa", ".localdomain", ".fritz.box", ".ts.net"].contains { host.hasSuffix($0) }
+        return host.hasSuffix(".local") || namesAtHome.contains { host.hasSuffix("." + $0) }
     }
+
+    /// Names that routers give out, and that of Tailscale, which has a lock of its own on everything. macOS allows what is not
+    /// secure only for the ones that are in the Info.plist too.
+    public static let namesAtHome = ["lan", "home", "internal", "home.arpa", "localdomain", "fritz.box", "ts.net"]
 
     public static func webSocket(_ address: URL) -> URL? {
         var parts = URLComponents(url: address, resolvingAgainstBaseURL: false)
