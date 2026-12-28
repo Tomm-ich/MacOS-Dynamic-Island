@@ -2,6 +2,17 @@
 
 The newest version is on top. Since 3.4, Eiland updates itself. Do you have an older one? [Updating](docs/GUIDE.md#updating) tells how to replace it.
 
+## 3.5 (not released yet)
+
+**New**
+
+- **Home.** Your lamps, fans, curtains, heating, speakers and scenes in the island, in tiles that work as in the Home app of Apple. Click one to switch it, or drag over it to dim it. It works with Home Assistant, and with Apple Home through your own shortcuts. Off until you turn it on. [How it works](docs/GUIDE.md#home).
+
+**Better**
+
+- A click against the top edge of the screen always opens a loose island, also when you are very quick.
+- The button of the overview now shows four squares, because the house stands for your home.
+
 ## 3.4 (23 December 2026)
 
 **New**

@@ -7,6 +7,7 @@
 - [Music](#music)
 - [Video and other sound](#video-and-other-sound)
 - [Calendar](#calendar)
+- [Home](#home)
 - [Dropping files](#dropping-files)
 - [Calls and recordings](#calls-and-recordings)
 - [Timer](#timer)
@@ -152,6 +153,56 @@ Right-click the island and choose **Calendar**. macOS then asks for full access 
 **Joining a call.** Does the event have a link for Zoom, Google Meet, Microsoft Teams, Webex, FaceTime, Whereby, Jitsi or Around? Then you get a green button that opens it. The button stays in the island until five minutes after the start, and on the calendar page until the event ends. Eiland only trusts the real addresses of these services, so a link that merely looks like one gets no button.
 
 The page shows every calendar that is on your Mac, also one that you hide in the Calendar app. macOS does not tell other apps which ones those are.
+
+## Home
+
+![The page Home in the open island, with rooms, scenes and tiles for lamps, a fan, the heating and the curtains](images/home.webp)
+
+Turn off a lamp, set the fan to another speed or close the curtains, without leaving what you do. Right-click the island and choose **Home**. Then say where your home is:
+
+- **Home Assistant**: everything in it, with sliders, rooms and scenes. See [Home Assistant](#home-assistant).
+- **Apple Home, With Shortcuts**: your own shortcuts as buttons. See [Apple Home](#apple-home).
+- **Demo Home**: look around first. Nothing in it is real.
+
+After that, open the island and click the round button with the house, or swipe to it. Until you turn it on, Eiland does nothing with your home.
+
+**The tiles** work as in the Home app of Apple. White is on, dark is off.
+
+| Do this | To get this |
+|---|---|
+| Click the picture of a tile | On or off, open or closed |
+| Drag sideways over a tile | Brighter, faster, louder or further open |
+| Click the name of a tile | Everything that accessory can do |
+| Click a room | Only what is in that room, with its sensors |
+| Right-click a tile | Put it with your favorites, at the top |
+
+![The controls of a lamp: a large slider, five kinds of white and eight colors](images/home-lamp.webp)
+
+**The controls** depend on the accessory: the color of a lamp, the speed of a fan and whether it oscillates, the temperature, the music on a speaker, or a button that stops the curtains. The cross takes you back, and so does a swipe to the right.
+
+**Doors ask first.** Unlocking a door or opening a garage takes a second click, so that you never do it by accident. A lock that wants a code stays locked: use Home Assistant for that one.
+
+### Home Assistant
+
+1. Right-click the island, choose **Home** and then **Home Assistant**.
+2. Give the address, as you type it in your browser, such as `homeassistant.local`. When Eiland finds one in your network, the address is there already.
+3. Your browser opens the page of your own Home Assistant. Sign in there, and the island continues by itself.
+
+macOS may ask whether Eiland may find devices in your local network. Allow that, because your Home Assistant is one of them.
+
+Eiland never sees your password. Home Assistant gives it a key of its own, which is kept in the keychain of your Mac. You see it in Home Assistant, in the security settings of your profile, and can take it back there. To sign out, right-click the island and choose **Home** > **Sign Out of Home Assistant**. **Turn Off** signs you out as well.
+
+The rooms, names and hidden accessories are those of Home Assistant. Eiland talks to it directly, and only while you look at the page and a few minutes after that. It needs Home Assistant 2023.3 or later. Outside your own network it only accepts an address that starts with `https`.
+
+### Apple Home
+
+Apple lets no app outside the App Store into Apple Home. The Shortcuts app is the way that Apple does leave open, so that is what Eiland uses:
+
+1. Open **Shortcuts** and make a folder with the name **Eiland**.
+2. Make a shortcut in it with one action, **Toggle Accessory or Scene**, and choose a lamp or another accessory.
+3. Open the island. Every shortcut in that folder is a tile, with the name you gave it.
+
+A tile like this is a button: it runs the shortcut, and there is no slider. For half the light, make a scene for that in the Home app, and a shortcut with the same action for that scene. When the last action of a shortcut gives back "on" or "off", or a short text such as a temperature, the tile shows it. Eiland only looks at the folder with this name.
 
 ## Dropping files
 
@@ -431,6 +482,7 @@ The first time, this page comes by itself. It has the four choices that change m
 - **Call Off a Planned Activity**, when you planned one. See [Deliveries, matches and flights](#deliveries-matches-and-flights).
 - **Live Activities**: switch most kinds of activities and alerts on or off.
 - **Calendar**: see [Calendar](#calendar).
+- **Home**: lamps and everything else in your home. See [Home](#home).
 - **Show New Songs**: a short card when another song begins. See [Music](#music).
 - **Only in the Island**: see things once instead of twice. See [Only in the island](#only-in-the-island).
 - **Icons Make Room**: let icons close to the notch step aside. See [Menu bar icons](#menu-bar-icons).
@@ -468,6 +520,12 @@ Eiland follows **Reduce motion**, **Reduce transparency** and **Increase contras
 **The music is not in the island.** While the player itself is in front with a window open, the music stays out of the island. Go to another app and it comes back.
 
 **No events in the calendar.** Allow Eiland in **System Settings** > **Privacy & Security** > **Calendars**. Did you come from version 3.3 or earlier? Then macOS forgot your answer once. Choose **Calendar** in the menu again.
+
+**Home Assistant cannot be reached.** Does the same address work in your browser? Then allow Eiland in **System Settings** > **Privacy & Security** > **Local Network**. An address with `https` needs a certificate that your Mac trusts.
+
+**An accessory is missing in Home.** Eiland shows what Home Assistant shows, except for what is hidden there and for settings and measurements of a device itself. An accessory without a room is under **Other**.
+
+**There are no tiles from Shortcuts.** The folder has to be called **Eiland**, and the shortcuts have to be in it. After a change, close the island and open it again.
 
 **Nothing happens when I drag a file to the island.** Check that **Live Activities** > **Files You Drop** is on in the menu. While a timer rings, its buttons go first.
 
@@ -514,10 +572,11 @@ Do you have everything you need? Then you can move `notes.json` and `Attachments
 | When Eiland last looked for an update | `update.json` in that same folder |
 | How far an update is, only while it is put in place | `updating.json` in that same folder |
 | Notes from version 2 | `notes.json` and `Attachments` in that same folder |
+| The key to your Home Assistant, only while you are signed in | The keychain of your Mac, under **Eiland (Home Assistant)** |
 
-Eiland sends nothing about you. It keeps nothing of your calendar, of the sound or of the files you drop. It fetches two things from the internet: artwork, from the address that the player provides, and its own updates from GitHub. GitHub then sees your IP address, as every website does.
+Eiland sends nothing about you. It keeps nothing of your calendar, of the sound or of the files you drop. With your Home Assistant it talks directly, and with nobody else about your home. It fetches two things from the internet: artwork, from the address that the player provides, and its own updates from GitHub. GitHub then sees your IP address, as every website does.
 
-To uninstall, turn off **Open at Login**, choose **Quit Eiland**, and move the app to the Trash. To remove everything else, delete the `Eiland` folder above, including any notes from version 2, and run `defaults delete local.eiland`.
+To uninstall, sign out of Home Assistant if you use it, turn off **Open at Login**, choose **Quit Eiland**, and move the app to the Trash. To remove everything else, delete the `Eiland` folder above, including any notes from version 2, and run `defaults delete local.eiland`.
 
 ## For developers
 
@@ -526,6 +585,7 @@ To uninstall, turn off **Open at Login**, choose **Quit Eiland**, and move the a
 | `Sources/EilandCore` | Logic without a user interface: activities, geometry, commands and links, plans, calls, network news, languages |
 | `Sources/Eiland` | The app. `IslandModel` decides what shows, `IslandWindow` handles the window, the pointer and the menu |
 | `Sources/Eiland/Services` | Music, video and other sound, updates, the calendar, files you drop, audio, power, network, accessories, downloads, privacy, the keys for volume and brightness, the room in the menu bar and the command server |
+| `Sources/Eiland/House` | The home: Home Assistant, shortcuts and the demo |
 | `Sources/Eiland/Views` | SwiftUI views |
 | `Sources/EilandCLI` | The `eiland` command |
 | `scripts` | Builds the app bundle, its icon and the downloads |
@@ -538,7 +598,9 @@ swift test
 
 They test the logic, the app without its window, and the real `eiland` command against the real server.
 
-The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. The number at the end picks a part: 1, 2, 3, 6 to 13, 20 to 27. Without a number they all run. Only part 1, which opens a menu, asks you to leave the Mac alone. Part 6 checks that the closed island is never drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links. Part 9 checks that icons make room and that the island steps back for a menu, so your own menu bar icons may move for a moment. Part 10 takes a picture of every page and every alert, with made-up songs, files and events. Part 11 follows the outline in every frame while the island moves, part 12 checks sizes, buttons and clicks, and part 13 tests what shows only in the island, with a keyboard and speakers that do not exist. Part 20 looks at Liquid Glass, and part 21 at screens that come and go. Part 22 is about the bars and the sound, 23 about video, 24 about keys that are held, 25 about updates and 26 about the page **Set Up**. Run part 25 only once at a time, because it starts small apps that share a name.
+The tests of Home Assistant start a pretend one on your Mac, `scripts/pretend-home-assistant.py`, which refuses every order that the real one would refuse. They never look for a real one. You can also start it yourself and connect Eiland to it.
+
+The self test plays through every state in the real window, checks the outcome and saves pictures. It stays out of sight. The number at the end picks a part: 1, 2, 3, 6 to 13, 20 to 28. Without a number they all run. Only part 1, which opens a menu, asks you to leave the Mac alone. Part 6 checks that the closed island is never drawn over the menu bar icons, and tests downloads and headphones. Part 7 looks at every frame in the little room of a real Mac, and part 8 tests calls, system alerts, your own activities and links. Part 9 checks that icons make room and that the island steps back for a menu, so your own menu bar icons may move for a moment. Part 10 takes a picture of every page and every alert, with made-up songs, files and events. Part 11 follows the outline in every frame while the island moves, part 12 checks sizes, buttons and clicks, and part 13 tests what shows only in the island, with a keyboard and speakers that do not exist. Part 20 looks at Liquid Glass, and part 21 at screens that come and go. Part 22 is about the bars and the sound, 23 about video, 24 about keys that are held, 25 about updates, 26 about the page **Set Up**, 27 about several downloads at once and 28 about the home. Run part 25 only once at a time, because it starts small apps that share a name.
 
 ```bash
 swift build && mkdir -p .build/pictures/downloads && EILAND_DOWNLOADS=.build/pictures/downloads .build/debug/Eiland --selftest .build/pictures 2

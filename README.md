@@ -26,6 +26,9 @@
 <td width="50%" valign="top"><img src="docs/images/glance-score-alert.webp" width="100%" alt="An alert in the island: goal in the 12th minute, Ajax – PSV 1-0"><br><b>Your own news.</b> A score, a build, a backup: one command puts it in the notch.</td>
 <td width="50%" valign="top"><img src="docs/images/glance-charging.webp" width="100%" alt="An alert in the island: charging, battery at 80 percent"><br><b>Your Mac.</b> Charging, AirPods, silent mode and Wi-Fi, for a moment and then gone.</td>
 </tr>
+<tr>
+<td colspan="2" valign="top"><img src="docs/images/home.webp" width="100%" alt="The open island with the rooms of a house, three scenes, and tiles for lamps, a fan, the heating and the curtains"><br><b>Your home.</b> Lamps, fans, curtains and the heating, from Home Assistant. Drag over a tile to dim it. Apple Home works too, <a href="docs/GUIDE.md#apple-home">through your own shortcuts</a>.</td>
+</tr>
 </table>
 
 ## Why Eiland
@@ -46,11 +49,12 @@
 | **Automation**, for Spotify, Apple Music, Apple TV, QuickTime Player or VLC | The artwork, the timeline and the buttons. When you first play something there | For music you still see the title and the artist, for video the name of the app and a button to pause |
 | **System Audio Recording** | To let the bars move with what you hear. Nothing is recorded, stored or sent. When something plays after you turned on **Bars Follow the Sound** | The bars move on their own |
 | **Calendars** | Your events, which Eiland only reads. macOS calls it full access, because it has no choice for reading alone. When you turn on **Calendar** in the menu | Everything else works |
+| **Local Network** | To reach your Home Assistant at home. When you connect to it | Everything else works |
 | **Desktop, Documents, Downloads** or another disk | To save a smaller or converted file next to the original. When you first drop a file from there | Eiland asks you where to save |
 
 That is all. Calls, downloads, alerts, sound from a browser and the keys for volume and brightness need no permission. Eiland does not ask for your microphone, your camera, a picture of your screen or Accessibility.
 
-**What goes over the internet:** the artwork of a song in Spotify, from the address that Spotify gives. And once a day the question to GitHub whether there is a new version, and that version itself. Eiland tells nothing about you or your Mac, but GitHub does see your IP address, as every website does.
+**What goes over the internet:** the artwork of a song in Spotify, from the address that Spotify gives. And once a day the question to GitHub whether there is a new version, and that version itself. Eiland tells nothing about you or your Mac, but GitHub does see your IP address, as every website does. If you connect Home Assistant, Eiland talks to it directly, at the address you gave.
 
 ## Install
 
@@ -100,13 +104,13 @@ git clone https://github.com/Tomm-ich/MacOS-Dynamic-Island.git && cd MacOS-Dynam
 | Drag a file to the island | Send it with AirDrop, make it smaller or convert it |
 | Drag sideways over the times | Set a timer of up to three hours |
 | Swipe sideways with two fingers | Hide the activity under the pointer |
-| Right-click | See all options, such as the calendar, a keyboard shortcut or keeping your Mac awake |
+| Right-click | See all options, such as the calendar, your home, a keyboard shortcut or keeping your Mac awake |
 
 On a Mac without a notch the island is a loose pill, and it opens into a floating one. You use it the same way:
 
 ![The open island on a Mac without a notch](docs/images/floating.webp)
 
-**The [guide](docs/GUIDE.md) covers everything else**: the calendar, files, calls, your menu bar icons, the terminal command, Shortcuts and Siri, settings and troubleshooting.
+**The [guide](docs/GUIDE.md) covers everything else**: the calendar, your home, files, calls, your menu bar icons, the terminal command, Shortcuts and Siri, settings and troubleshooting.
 
 **The [examples](examples/README.md) are ready to use**: small scripts that show a backup, a build, a git push or Claude Code in the island.
 
@@ -119,6 +123,7 @@ Did you use the notepad of version 2? It is gone, but [your notes are still ther
 - Answer or end a call, or tell who is calling. It shows that you are in a call and for how long. For the rest, a button takes you to the app.
 - Recognize a call in a browser. macOS only says that the browser uses the microphone.
 - Show downloads outside your Downloads folder.
+- Dim a lamp of Apple Home with a slider. Apple keeps Apple Home closed to apps outside the App Store, so there Eiland uses [your own shortcuts](docs/GUIDE.md#apple-home), which are buttons. With Home Assistant the sliders work.
 - Add or change an event, or show your reminders. It only reads your calendar.
 - Keep files for later. What you drop is sent or converted at once.
 - Know the title of what plays in a browser by itself. macOS only tells that to the programs of Apple. You can turn on [Titles From Every App](docs/GUIDE.md#titles-from-every-app), which asks through one of those programs. That is not an official way, so an update of macOS can end it.
