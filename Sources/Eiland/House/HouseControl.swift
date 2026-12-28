@@ -110,7 +110,8 @@ final class HouseControl {
     func open() {
         leaving?.cancel()
         isOpen = true
-        (opened, question, news) = (nil, nil, nil)
+        // What just went wrong stays: signing in happens in the browser, and the island opens to say how that went.
+        (opened, question) = (nil, nil)
         begin()
     }
 
@@ -120,6 +121,10 @@ final class HouseControl {
         isOpen = false
         (question, pointed) = (nil, nil)
         letGo()
+        leaveSoon()
+    }
+
+    private func leaveSoon() {
         leaving?.cancel()
         leaving = Task { [weak self, linger] in
             try? await Task.sleep(for: .seconds(linger), tolerance: .seconds(linger / 10))
@@ -217,6 +222,8 @@ final class HouseControl {
                 self.listen(to: HomeAssistantSource(key: key, session: self.session))
                 if !isKept { self.tell(tr("The key could not be kept. After a restart you sign in again.", "De sleutel kon niet worden bewaard. Na een herstart log je opnieuw in.")) }
                 self.onSignedIn()
+                // Something else may be in the island right now.
+                if !self.isOpen { self.leaveSoon() }
             } catch {
                 guard !Task.isCancelled, let self else { return }
                 self.isSigningIn = false

@@ -126,6 +126,22 @@ final class HomeAssistantTests: XCTestCase {
         XCTAssertEqual(device("media_player.speaker")?.player?.title, "Next Song")
     }
 
+    /// Nobody opened the page, so nobody closes it either.
+    func testTheConnectionEndsAlsoWithoutThePage() async throws {
+        control.linger = 1
+        control.openPage = { [unowned self] in signIn(on: $0) }
+        XCTAssertNil(control.signIn(at: address.absoluteString))
+        try await until("signed in") { control.kind == .assistant }
+        try await until("connected") { (try? await test("log")["connected"]?.int) == 1 || control.state == .ready }
+        try await until("and gone") { (try? await test("log")["connected"]?.int) == 0 }
+    }
+
+    func testSomeoneWithoutEveryRight() async throws {
+        _ = try await test("limit")
+        try await connect()
+        XCTAssertEqual(control.house.rooms.count, 5)
+    }
+
     func testNewsComesInByItself() async throws {
         try await connect()
         _ = try await test("set", ["id": "sensor.temperature", "state": "21.0"])

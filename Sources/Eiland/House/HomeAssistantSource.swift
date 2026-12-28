@@ -94,9 +94,12 @@ final class HomeAssistantSource: HouseSource {
 
     private func read(_ socket: HomeAssistantSocket) async throws {
         for kind in ["area_registry_updated", "device_registry_updated", "entity_registry_updated"] {
-            try await socket.ask("subscribe_events", ["event_type": .string(kind)]) { [weak self, weak socket] _ in
-                if let self, let socket { self.readRoomsSoon(socket) }
-            }
+            do {
+                try await socket.ask("subscribe_events", ["event_type": .string(kind)]) { [weak self, weak socket] _ in
+                    if let self, let socket { self.readRoomsSoon(socket) }
+                }
+                // Not everyone in the house may hear this. Then a new name shows the next time.
+            } catch HomeAssistantError.refused {}
         }
         try await readRooms(socket)
         home.entities = [:]

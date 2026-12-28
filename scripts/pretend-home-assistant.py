@@ -7,13 +7,14 @@ every order that the real one would refuse.
 Usage: python3 scripts/pretend-home-assistant.py [port] [--with-parent]
 Without a port it takes a free one, and says which. With --with-parent it stops as soon as its standard input closes.
 Sign in with the name "test" and the password "test". There is one fixed token too: "long-token".
-Extra addresses for tests: /_test/log, /_test/drop, /_test/set?id=..&state=.., /_test/state?id=..
+Extra addresses for tests: /_test/log, /_test/drop, /_test/limit, /_test/set?id=..&state=.., /_test/state?id=..
 """
 import asyncio, base64, hashlib, html, json, os, secrets, struct, sys, threading, time
 from urllib.parse import parse_qs, urlparse
 
 PORT = next((int(word) for word in sys.argv[1:] if word.isdigit()), 0)
 calls, clients, codes, refresh, access = [], set(), {}, {}, {"long-token"}
+limited = []  # Not empty: whoever signs in has fewer rights.
 
 AREAS = [("living", "Living Room"), ("kitchen", "Kitchen"), ("bedroom", "Bedroom"), ("hall", "Hall")]
 DEVICES = {"dev1": "living", "dev2": "kitchen", "dev3": None}
@@ -196,7 +197,9 @@ class Client:
                 if hidden: entry["hb"] = True
                 out.append(entry)
             return ok({"entity_categories": {"0": "config", "1": "diagnostic"}, "entities": out})
-        if kind == "subscribe_events": self.subs[mid] = m["event_type"]; return ok()
+        if kind == "subscribe_events":
+            if limited: return self.send({"id": mid, "type": "result", "success": False, "error": {"code": "unauthorized", "message": "Unauthorized"}})
+            self.subs[mid] = m["event_type"]; return ok()
         if kind == "subscribe_entities":
             self.subs[mid] = "entities"; ok()
             # More than 1 MB, because a real house is that large too.
@@ -276,6 +279,7 @@ async def http(reader, writer):
         elif url.path == "/auth/revoke": refresh.pop(form.get("token"), None); calls.append({"service": "auth.revoke", "entity": None, "data": {}})
         elif url.path == "/_test/log": out = json.dumps({"calls": calls, "connected": len(clients), "refresh": len(refresh)}); query.get("clear") and calls.clear()
         elif url.path == "/_test/drop": [c.writer.close() for c in list(clients)]
+        elif url.path == "/_test/limit": limited.append(True)
         elif url.path == "/_test/set":
             item = ENT[query["id"]]; change(query["id"], query.get("state", item[0]), {**item[1], **json.loads(query.get("attributes", "{}"))})
         elif url.path == "/_test/state": out = json.dumps({"state": ENT[query["id"]][0], **ENT[query["id"]][1]})

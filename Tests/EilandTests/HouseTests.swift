@@ -104,6 +104,18 @@ final class HouseTests: XCTestCase {
         try await until { source.stops == 1 }
     }
 
+    /// The browser is in front by then, so the island opens by itself. The reason has to be there still.
+    func testWhySigningInFailedShows() async throws {
+        let model = model()
+        model.toggleHouse()
+        model.collapse()
+        XCTAssertNil(model.house.signIn(at: "http://127.0.0.1:9"))
+        try await until { !model.house.isSigningIn }
+        XCTAssertEqual(model.page, .house)
+        XCTAssertNotNil(model.house.news)
+        XCTAssertNil(model.house.kind)
+    }
+
     // MARK: Orders
 
     func testATileAnswersAtOnce() async throws {
