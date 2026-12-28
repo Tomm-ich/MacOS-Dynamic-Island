@@ -129,7 +129,7 @@ struct IslandView: View {
                     .opacity(g.floating || g.topRadius > 0 ? 1 : 0)
             }
             // Whoever pushes the pointer against the top of the screen means the loose island too.
-            .contentShape(Rectangle().inset(by: -g.y))
+            .contentShape(Reach(edge: g.y))
             .gesture(press(IslandModel.mainTarget, size: CGSize(width: g.width, height: g.height)))
             .opacity(model.isGone ? 0 : 1)
             .animation(.easeOut(duration: 0.15), value: model.isGone)
@@ -481,5 +481,13 @@ struct BubblePicture: View {
                     }
                 }
             }
+    }
+}
+
+/// Where a click counts. Always far enough up, also while a loose island is still on its way there.
+private struct Reach: Shape {
+    let edge: CGFloat
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX - edge, y: rect.minY - 12, width: rect.width + 2 * edge, height: rect.height + 12 + edge))
     }
 }
