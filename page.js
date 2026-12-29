@@ -2,6 +2,7 @@
 import { Island, perform, FILM, NOTCH, PILL, BELOW } from './island.js';
 import { call, CHARGED, BUDS, GOAL, MEETING, download, held, louder, once, say } from './scenes.js';
 import { files } from './files.js';
+import { House, around } from './house.js';
 
 const $ = selector => document.querySelector(selector), $$ = selector => [...document.querySelectorAll(selector)];
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -113,6 +114,17 @@ watch.addEventListener('click', () => { take(); if (music.film) music.play(); el
 const desktop = new Island($('#files-island'));
 const shelf = files($('#files'), desktop);
 once($('#files'), shelf.show, 0.75);
+
+// MARK: Home
+
+const living = new Island($('#living-island'), { label: 'A working copy of the page Home' });
+around($('#living'), living.furnish(new House(living)));
+once($('#living'), () => {
+  let soon = 0;
+  // Beside a dark room a bare notch would tell nothing, so the page comes back.
+  living.onRender = () => { clearTimeout(soon); if (living.seen && !living.page && !living.alert) soon = setTimeout(() => living.open('house'), 1800); };
+  living.open('house');
+}, 0.4);
 
 // MARK: With and without a notch
 
@@ -250,7 +262,7 @@ once($('#volume'), press);
 const desk = new Island($('#desk-island')), log = $('#log');
 const COLORS = { green: '#30d158', orange: '#ff9230', red: '#ff4245', yellow: '#ffd600', blue: '#3cd3fe', purple: '#db34f2', pink: '#ff375f', white: '#ffffff', cyan: '#3cd3fe' };
 const DARK = ['yellow', 'white', 'cyan', 'blue'];
-const ICONS = { bicycle: 'bike', 'soccerball': 'ball', 'cup.and.saucer.fill': 'cup', 'timer': 'timer', 'bolt.fill': 'bolt', 'phone.fill': 'phone', 'music.note': 'note', 'house': 'house' };
+const ICONS = { bicycle: 'bike', 'soccerball': 'ball', 'cup.and.saucer.fill': 'cup', 'timer': 'timer', 'bolt.fill': 'bolt', 'phone.fill': 'phone', 'music.note': 'note', house: 'house' };
 function print(text, said = true) {
   const line = document.createElement('p');
   // A command breaks between its words, never inside "--title".
@@ -356,7 +368,7 @@ function run(line) {
       });
       return print(lines.join('\n') || 'Nothing in the island right now');
     }
-    case 'version': case '--version': return print('Eiland 3.4');
+    case 'version': case '--version': return print('Eiland 3.5');
     case 'help': case '--help': case '-h': case undefined: return print('eiland run, start, update, stop, timer, status, demo');
     case 'demo': return perform(desk, [[0, i => i.play(0)], [900, i => i.open('music')], [2200, i => i.show(BUDS, 2.5)], [2900, i => i.show(GOAL, 3)]]);
     default: return print(`unknown command '${verb}'. Try: eiland help`);
